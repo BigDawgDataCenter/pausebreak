@@ -1,2 +1,58 @@
-# pausebreak
-Pause Break: the late-night cartoon network from BigDaddy Data Center. Home of The Mug Network.
+# Pause Break
+
+The late-night cartoon network from BigDaddy Data Center. Home of The Mug Network.
+Live at https://pausebreak.bigdaddydatacenter.com
+
+## The look
+
+By day the site is the BigDaddy Data Center **status page**: putty beige, every system
+working suspiciously well, a countdown, and a giant clay Pause/Break key. At **6 PM
+Eastern** the key presses itself, the screen switches off like an old CRT, and the
+**backup feed** comes on: a dark server aisle, a TV on a school AV cart, and the cartoons.
+At 6 AM the servers come back. Visitors can press the key themselves (or the real
+Pause/Break key on a keyboard); `?mode=day` or `?mode=night` forces either look.
+
+The network jokes: shows are filed as **incidents**, blocks are **services** in rack
+**slots**, bumps are deadpan **notices**. Every character is an original. Fonts: Archivo,
+Archivo Black, IBM Plex Mono and VT323 (all SIL Open Font License, served from this site).
+
+House rules: no politics or religion, no real people's likeness, never another network's
+or show's names, logos, characters or art.
+
+## How it works
+
+- `src/` holds the pages. `src/_partials/` are shared pieces. `{{PLACEHOLDERS}}` are
+  filled by `scripts/build.py` from `data/`.
+- `data/shows.json` is the network: air time, the weekly lineup, the shows, the cast.
+- `data/episodes.json` is the episode archive. `scripts/refresh_episodes.py` fills it from
+  YouTube's public feeds (titles look like `Episode title | Show name, Ep 4`).
+- `src/assets/js/site.js` does only what depends on the clock: day or night, the
+  countdown, tonight's guide, "new" badges, the uptime bars, and the TV player.
+- No cookies, no storage, no trackers, nothing from another site until a visitor presses
+  play (then the episode loads from youtube-nocookie.com). Each page's
+  Content-Security-Policy allows exactly its one inline script.
+
+```
+python3 -m unittest discover -s tests       # tests
+python3 scripts/refresh_episodes.py --dry-run
+python3 scripts/build.py --out _site        # then serve _site/ with any static server
+```
+
+## Deploys
+
+`.github/workflows/pages.yml` builds and deploys to GitHub Pages on every push to `main`,
+and checks YouTube right after each 6 PM drop (Monday to Thursday) plus a few times a day.
+A scheduled run only deploys when the episode list changed. Asset links carry `?v=<commit>`
+because GitHub Pages lets browsers keep files for ten minutes.
+
+## Adding a block
+
+1. Put its art in `src/assets/img/`.
+2. Turn Slot 02 in `src/index.html` from "Reserved" into a live block card.
+3. Give it a page like `src/mug-network/index.html`.
+
+## The address
+
+GoDaddy DNS for bigdaddydatacenter.com has a CNAME record `pausebreak` pointing to
+`bigdawgdatacenter.github.io`. The custom domain and "Enforce HTTPS" are set in the
+repository's Pages settings.

@@ -1,0 +1,133 @@
+<!--
+title: The Mug Network · Pause Break
+desc: A desk of opinionated cartoons arguing about one streamer's week. Slot 01 on Pause Break, two new episodes a night, Monday to Thursday at 6 PM ET.
+path: /mug-network/
+mode: night
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+</head>
+<body data-page="block" data-fixed-mode>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="strip">
+  <div class="wrap strip__in">
+    <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">SYSTEM STATUS / SLOT 01</span></p>
+    <p class="strip__now">
+      <span class="strip__state"><i class="dot" aria-hidden="true"></i>THE MUG NETWORK: ON AIR</span>
+      <span class="strip__feed">NEW EPISODES MON-THU 6 PM ET</span>
+      <span class="strip__clock needs-js" data-clock></span>
+    </p>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    {{> menu}}
+    <nav class="nav" id="nav" aria-label="Main">
+      <ul>
+        <li><a href="{{BASE}}/#blocks">All blocks</a></li>
+        <li><a href="#cast">On the desk</a></li>
+        <li><a href="#shows">Shows</a></li>
+        <li><a href="#archive-title">Archive</a></li>
+        <li><a href="#where">Where it airs</a></li>
+        <li><a class="nav__feed" href="{{PLAY_TONIGHT_HREF}}" data-play="latest">Watch</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section aria-labelledby="mug-title">
+    <div class="wrap bhero">
+      <div class="bhero__copy">
+        <p class="bhero__tags"><span class="pill pill--on">ON AIR</span><span class="kicker">SLOT 01 · A PAUSE BREAK BLOCK</span></p>
+        <h1 id="mug-title" tabindex="-1">The Mug Network</h1>
+        <p class="lede">A desk of opinionated cartoons arguing about one streamer's week. Zoom hosts, Barb keeps the clock, and nobody wins.</p>
+        <p class="chips">
+          <span class="chip"><b>{{SHOW_COUNT}}</b> shows</span>
+          <span class="chip"><b>{{CAST_COUNT}}</b> on the desk</span>
+          <span class="chip"><b>2</b> new a night, Mon to Thu, 6 PM ET</span>
+        </p>
+        <div class="btn-row">
+          <a class="btn btn--go" href="{{PLAY_TONIGHT_HREF}}" data-play="latest">{{> icon-play}}Watch the newest episode</a>
+          <a class="btn btn--line" href="#shows">See the shows</a>
+        </div>
+      </div>
+      <div class="bhero__tv">
+{{MUG_FRAME}}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="cast" aria-labelledby="cast-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="cast-title">On the desk</h2>
+        <p class="label">STAFF DIRECTORY · ALL ORIGINAL CHARACTERS</p>
+      </div>
+      <div class="cast">
+{{CAST}}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="shows" aria-labelledby="shows-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="shows-title">Services on this block</h2>
+        <p class="label">{{SHOW_COUNT}} SERVICES · ALL RECURRING</p>
+      </div>
+      <div class="showlist">
+{{SHOWROWS}}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="archive-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="archive-title">Incident archive</h2>
+        <p class="label">EVERY EPISODE ON FILE · NEWEST FIRST</p>
+      </div>
+      <div class="archive-wrap">
+        <table class="archive is-collapsed" id="archive">
+          <caption class="sr-only">Every Mug Network episode on file, newest first</caption>
+          <thead>
+            <tr><th scope="col">Incident</th><th scope="col">Episode</th><th scope="col">Show</th><th scope="col">Aired</th><th scope="col"><span class="sr-only">Play</span></th></tr>
+          </thead>
+          <tbody>
+{{ARCHIVE_ROWS}}
+          </tbody>
+        </table>
+        <button class="btn btn--line needs-js" id="archive-more" type="button" aria-controls="archive" aria-expanded="false" data-more="Show all {{ARCHIVE_COUNT}} episodes" data-less="Show fewer">Show all {{ARCHIVE_COUNT}} episodes</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="where" aria-labelledby="where-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="where-title">Where it airs</h2>
+        <p class="label">ROUTING TABLE</p>
+      </div>
+      <div class="where">
+        <div class="where__card"><p class="label">MADE FOR</p><h3>CoffeeZoomer's world</h3><p>The jokes aim at debate culture, the cast, and the week's clips.</p></div>
+        <div class="where__card"><p class="label">AIRS ON</p><h3><a href="{{BLOCK_CHANNEL}}">{{BLOCK_CHANNEL_NAME}}</a></h3><p>On YouTube. Every episode lands in its own show's playlist.</p></div>
+        <div class="where__card"><p class="label">CARRIED BY</p><h3><a href="{{BASE}}/">Pause Break</a></h3><p>A BigDaddy Data Center network. Slot 01 of 3.</p></div>
+      </div>
+      <div class="notices">
+        <p class="notice"><b>NOTICE 101</b>Clyde is fine. He is just playing dead.</p>
+        <p class="notice"><b>NOTICE 102</b>The walnut is not a lawyer. Please stop asking the walnut.</p>
+        <p class="notice"><b>NOTICE 103</b>All opinions on this block belong to cartoons.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> foot}}
+{{> tv}}
+{{> overlays}}
+</body>
+</html>

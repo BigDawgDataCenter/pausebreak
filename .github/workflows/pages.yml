@@ -1,0 +1,79 @@
+name: Build and deploy the site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # new episodes go public Monday to Thursday at 6 PM Eastern (22:00 or 23:00 UTC): look right after
+    - cron: "7,27,47 22,23 * * 1-4"
+    - cron: "17 0 * * 2-5"
+    # a few more looks a day catch renamed or removed episodes
+    - cron: "37 3,11,17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test
+        run: python3 -m unittest discover -s tests
+
+      - name: Refresh the episode list from YouTube
+        if: github.event_name != 'push'
+        run: python3 scripts/refresh_episodes.py
+
+      - name: Save the episode list if it changed
+        id: decide
+        run: |
+          if git diff --quiet -- data/episodes.json; then
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "deploy=no" >> "$GITHUB_OUTPUT"
+            else
+              echo "deploy=yes" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh the episode list" -- data/episodes.json
+            git push
+            echo "deploy=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Read the Pages address
+        id: pages
+        if: steps.decide.outputs.deploy == 'yes'
+        uses: actions/configure-pages@v6
+
+      - name: Build
+        if: steps.decide.outputs.deploy == 'yes'
+        run: python3 scripts/build.py --out _site --version "$(git rev-parse --short=8 HEAD)" --base "${{ steps.pages.outputs.base_path }}"
+
+      - name: Upload
+        if: steps.decide.outputs.deploy == 'yes'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

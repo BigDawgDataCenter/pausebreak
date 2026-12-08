@@ -1,0 +1,30 @@
+<!--
+title: No signal · Pause Break
+desc: This channel is off the air.
+path: /404.html
+mode: night
+noindex: yes
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+</head>
+<body data-page="plain" data-fixed-mode>
+{{> plain-top}}
+<main id="main">
+  <div class="wrap page">
+    <p class="err" aria-hidden="true">NO SIGNAL</p>
+    <h1>This channel is off the air.</h1>
+    <p>The page you asked for is not in the rack. Somebody may have unplugged it.</p>
+    <p class="ticket">INC-404 · STATUS: NOT FOUND · ASSIGNED TO: NOBODY</p>
+    <div class="btn-row">
+      <a class="btn btn--go" href="{{BASE}}/">Back to the backup feed</a>
+      <a class="btn btn--line" href="{{BASE}}/mug-network/">The Mug Network</a>
+    </div>
+  </div>
+</main>
+{{> foot}}
+{{> overlays}}
+</body>
+</html>
