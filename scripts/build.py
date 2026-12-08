@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Build the Pause Break site into a folder GitHub Pages can serve.
+
+    python3 scripts/build.py --out _site --version 1a2b3c4d [--base /pausebreak]
+
+What it does:
+- renders every src/*.html page: {{> partial}} includes from src/_partials, then the
+  {{PLACEHOLDERS}} that come from data/shows.json and data/episodes.json;
+- stamps every asset link with ?v=<version> (GitHub Pages lets browsers keep files for
+  ten minutes, so a new version needs a new link);
+- writes a Content-Security-Policy per page that allows exactly that page's one inline
+  script (the day/night switch, which has to run before the first paint);
+- copies everything else from src/ as is, and fails if any {{...}} is left over.
+
+--base is the path the site lives under: empty on its own domain, "/pausebreak" while it
+is served from bigdawgdatacenter.github.io/pausebreak/ (the Pages workflow passes it in).
+
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import html
+import json
+import re
+import shutil
+import sys
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+PARTIALS = SRC / "_partials"
+SHOWS_PATH = ROOT / "data" / "shows.json"
+EPISODES_PATH = ROOT / "data" / "episodes.json"
+
+ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
+
+FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
+INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
+PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
+RAW = {"MODE_SCRIPT", "DATA", "CSP"}  # filled in last, never checked for leftover braces
+
+# images: name -> (file stem, widths, intrinsic size of the largest, sizes)
+IMAGES = {
+    "logo-night": ("logo-night", (700, 1400), (1400, 244), "(max-width: 760px) 100vw, 680px"),
+    "logo-day": ("logo-day", (700, 1400), (1400, 244), "(max-width: 760px) 100vw, 640px"),
+    "cart": ("cart", (600, 1000), (1000, 1143), "(max-width: 600px) 92vw, 520px"),
+    "key-up": ("key-up", (640, 1200), (1200, 900), "(max-width: 640px) 92vw, 560px"),
+    "key-down": ("key-down", (640, 1200), (1200, 900), "(max-width: 640px) 92vw, 560px"),
+}
+CAST_SIZE = {  # intrinsic size of the 440 cut of each cast picture
+    "zoom": (440, 369), "barb": (440, 409), "clyde": (440, 467), "strawman": (440, 418),
+    "walt": (440, 520), "kernel": (440, 471), "zib": (440, 573),
+}
+BLOCK_HEADS = ("zoom", "barb", "clyde", "strawman", "kernel", "zib")
+
+
+class BuildError(Exception):
+    pass
+
+
+def esc(value) -> str:
+    return html.escape(str(value), quote=True)
+
+
+class Site:
+    def __init__(self, version: str, base: str = ""):
+        self.v = version
+        self.base = base
+        self.cfg = json.loads(SHOWS_PATH.read_text(encoding="utf-8"))
+        archive = json.loads(EPISODES_PATH.read_text(encoding="utf-8"))
+        self.tz = ZoneInfo(self.cfg["air"]["tz"])
+        self.shows = sorted(self.cfg["shows"], key=lambda s: s["ch"])
+        self.show = {s["key"]: s for s in self.shows}
+        eps = [e for e in archive["episodes"] if e.get("show") in self.show]
+        for e in eps:
+            e["_t"] = datetime.fromisoformat(e["published"].replace("Z", "+00:00"))
+        self.eps = sorted(eps, key=lambda e: e["_t"], reverse=True)
+        self.latest: dict[str, dict] = {}
+        for e in self.eps:
+            self.latest.setdefault(e["show"], e)
+        if not self.eps:
+            raise BuildError("data/episodes.json has no episodes for the shows in data/shows.json")
+
+    # ---- small helpers ----
+    def asset(self, path: str) -> str:
+        return f"{self.base}/assets/{path}?v={self.v}"
+
+    def srcset(self, stem: str, widths) -> str:
+        return ", ".join(f"{self.asset(f'img/{stem}-{w}.webp')} {w}w" for w in widths)
+
+    def img(self, name: str, cls: str, alt: str, extra: str = "") -> str:
+        stem, widths, (w, h), sizes = IMAGES[name]
+        return (f'<img class="{cls}" src="{self.asset(f"img/{stem}-{widths[-1]}.webp")}" '
+                f'srcset="{self.srcset(stem, widths)}" sizes="{sizes}" width="{w}" height="{h}" '
+                f'alt="{esc(alt)}" loading="lazy" decoding="async"{extra}>')
+
+    def preload(self, *names: str) -> list[list[str]]:
+        return [[self.srcset(IMAGES[n][0], IMAGES[n][1]), IMAGES[n][3]] for n in names]
+
+    @staticmethod
+    def watch(ep: dict) -> str:
+        return f"https://www.youtube.com/watch?v={esc(ep['id'])}"
+
+    @staticmethod
+    def playlist(pid: str) -> str:
+        return f"https://www.youtube.com/playlist?list={esc(pid)}"
+
+    def inc_code(self, ep: dict) -> str:
+        return f"INC-{self.show[ep['show']]['code']}-{int(ep.get('ep') or 0):03d}"
+
+    def aired(self, ep: dict, with_year: bool = True) -> str:
+        t = ep["_t"].astimezone(self.tz)
+        text = f"{t.strftime('%b')} {t.day}"
+        return f"{text}, {t.year}" if with_year else text
+
+    @staticmethod
+    def ch(show: dict) -> str:
+        return f"CH {show['ch']:02d}"
+
+    # ---- the inline head script and the policy that allows it ----
+    def mode_script(self, mode: str, preload: list) -> str:
+        if mode == "night":
+            return '(function(){document.documentElement.setAttribute("data-js","")})();'
+        air = self.cfg["air"]
+        js = (
+            '(function(){var d=document.documentElement,m=null;'
+            'try{m=new URLSearchParams(location.search).get("mode")}catch(e){}'
+            'if(m!=="day"&&m!=="night"){m="night";try{var h=parseInt(new Intl.DateTimeFormat("en-US",'
+            '{timeZone:TZ,hourCycle:"h23",hour:"numeric"}).format(new Date()),10)%24;'
+            'if(h>=ENDS&&h<HOUR)m="day"}catch(e){}}'
+            'd.setAttribute("data-mode",m);d.setAttribute("data-js","");'
+            'var t=document.querySelector(\'meta[name="theme-color"]\');'
+            'if(t)t.setAttribute("content",m==="day"?"#e8dfcb":"#060814");'
+            'var P=PRELOAD;(P[m]||[]).forEach(function(x){var l=document.createElement("link");'
+            'l.rel="preload";l.as="image";l.setAttribute("imagesrcset",x[0]);'
+            'l.setAttribute("imagesizes",x[1]);l.setAttribute("fetchpriority","high");'
+            'document.head.appendChild(l)})})();'
+        )
+        return (js.replace("TZ", json.dumps(air["tz"]))
+                  .replace("ENDS", str(int(air["nightEnds"])))
+                  .replace("HOUR", str(int(air["hour"])))
+                  .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
+
+    @staticmethod
+    def csp(script: str) -> str:
+        digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+        return "; ".join([
+            "default-src 'self'",
+            f"script-src 'self' 'sha256-{digest}'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "frame-src https://www.youtube-nocookie.com",
+            "media-src 'none'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "manifest-src 'self'",
+            "upgrade-insecure-requests",
+        ])
+
+    def data_json(self) -> str:
+        keep = ("key", "ch", "code", "name", "host", "line", "playlist")
+        payload = {
+            "v": self.v,
+            "base": self.base,
+            "air": self.cfg["air"],
+            "lineup": self.cfg["lineup"],
+            "shows": [{k: s[k] for k in keep} for s in self.shows],
+            "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in self.eps],
+        }
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+    # ---- rendered parts ----
+    def guide_static(self) -> str:
+        """What the guide shows before the script runs (or without it): the newest episodes."""
+        rows = []
+        for i, ep in enumerate(self.eps[: int(self.cfg["air"].get("perNight", 2))]):
+            s = self.show[ep["show"]]
+            rows.append(
+                f'<a class="guide__row" href="{self.watch(ep)}" data-play="{esc(ep["id"])}">'
+                f'<span class="guide__label">{"NOW" if i == 0 else "NEXT"}</span>'
+                f'<span class="guide__show">{esc(s["name"])}</span>'
+                f'<span class="guide__tag">LATEST</span>'
+                f'<span class="guide__ep">EP {int(ep.get("ep") or 0)} · {esc(ep["title"])}'
+                f'<i class="guide__play" aria-hidden="true"></i></span></a>'
+            )
+        return "\n".join(rows)
+
+    def incidents(self) -> str:
+        cards = []
+        for s in self.shows:
+            ep = self.latest.get(s["key"])
+            pic = (f'<img src="{self.asset(f"img/show-{s["key"]}-800.webp")}" '
+                   f'srcset="{self.srcset("show-" + s["key"], (480, 800, 1600))}" '
+                   f'sizes="(max-width: 600px) 92vw, (max-width: 980px) 46vw, 300px" width="800" height="450" '
+                   f'alt="" loading="lazy" decoding="async">')
+            if ep:
+                link = (f'<a class="inc__play" href="{self.watch(ep)}" data-play="{esc(ep["id"])}" '
+                        f'aria-label="{esc(s["name"])}. Play episode {int(ep.get("ep") or 0)}: {esc(ep["title"])}">'
+                        f'{esc(s["name"])}</a>')
+                code = f"{self.inc_code(ep)} · RECURRING"
+                latest = f'<span class="inc__latest">EP {int(ep.get("ep") or 0)}: <b>{esc(ep["title"])}</b></span>'
+            else:
+                link = f'<a class="inc__play" href="{self.playlist(s["playlist"])}">{esc(s["name"])}</a>'
+                code = f"INC-{s['code']}-000 · PENDING"
+                latest = '<span class="inc__latest">First episode soon</span>'
+            cards.append(
+                f'<article class="inc" data-show="{esc(s["key"])}">'
+                f'<div class="inc__pic">{pic}<span class="inc__ch">{self.ch(s)}</span>'
+                f'<span class="inc__new pill pill--new" data-new-for="{esc(s["key"])}" hidden>NEW</span>'
+                f'<span class="inc__osd" aria-hidden="true">PLAY</span></div>'
+                f'<div class="inc__body"><p class="inc__code">{code}</p><h3>{link}</h3>'
+                f'<p class="inc__line">{esc(s["line"])}</p>'
+                f'<div class="inc__meta">{latest}'
+                f'<a class="inc__all" href="{self.playlist(s["playlist"])}">All episodes</a></div></div>'
+                f'</article>'
+            )
+        return "\n".join(cards)
+
+    def lineup(self) -> str:
+        days = {1: "MON", 2: "TUE", 3: "WED", 4: "THU"}
+        air = self.cfg["air"]
+        when = f"{air['hour'] % 12 or 12} PM ET" if air["hour"] >= 12 else f"{air['hour']} AM ET"
+        rows = []
+        for dow, label in days.items():
+            keys = [k for k in self.cfg["lineup"].get(str(dow), []) if k in self.show]
+            shows = " + ".join(f"<span>{esc(self.show[k]['name'])}</span>" for k in keys) or "Reruns"
+            rows.append(
+                f'<li data-dows="{dow}"><span class="lineup__day">{label}</span>'
+                f'<span class="lineup__shows">{shows}</span><span class="lineup__time">{when}</span>'
+                f'<span class="lineup__tag" aria-hidden="true"></span></li>'
+            )
+        rows.append(
+            '<li class="lineup__off" data-dows="5,6,0"><span class="lineup__day">FRI-SUN</span>'
+            '<span class="lineup__shows">Reruns. Servers pretend to work.</span>'
+            f'<span class="lineup__time">{when}</span><span class="lineup__tag" aria-hidden="true"></span></li>'
+        )
+        return "\n".join(rows)
+
+    def block_heads(self) -> str:
+        out = []
+        for key in BLOCK_HEADS:
+            w, h = CAST_SIZE[key]
+            out.append(f'<img src="{self.asset(f"img/cast-{key}-220.webp")}" width="{w // 2}" height="{h // 2}" '
+                       f'alt="" loading="lazy" decoding="async">')
+        return "".join(out)
+
+    def cast(self) -> str:
+        cards = []
+        for c in self.cfg.get("cast", []):
+            w, h = CAST_SIZE[c["key"]]
+            cards.append(
+                f'<article class="member"><div class="member__pic">'
+                f'<img src="{self.asset(f"img/cast-{c["key"]}-440.webp")}" '
+                f'srcset="{self.asset(f"img/cast-{c["key"]}-220.webp")} 220w, {self.asset(f"img/cast-{c["key"]}-440.webp")} 440w" '
+                f'sizes="180px" width="{w}" height="{h}" alt="{esc(c["alt"])}" loading="lazy" decoding="async"></div>'
+                f'<h3>{esc(c["name"])}</h3><p>{esc(c["role"])}</p>'
+                f'<p class="member__status">STATUS: {esc(c["status"])}</p></article>'
+            )
+        return "\n".join(cards)
+
+    def showrows(self) -> str:
+        rows = []
+        for s in self.shows:
+            ep = self.latest.get(s["key"])
+            count = sum(1 for e in self.eps if e["show"] == s["key"])
+            pic = (f'<img src="{self.asset(f"img/show-{s["key"]}-480.webp")}" '
+                   f'srcset="{self.srcset("show-" + s["key"], (480, 800))}" sizes="144px" width="480" height="270" '
+                   f'alt="{esc(s["alt"])}" loading="lazy" decoding="async">')
+            if ep:
+                latest = f'<span>LATEST: <b>{esc(ep["title"])}</b></span><span>{self.inc_code(ep)} · {self.aired(ep, False)}</span>'
+                play = (f'<a class="play-btn" href="{self.watch(ep)}" data-play="{esc(ep["id"])}" '
+                        f'aria-label="Play the latest {esc(s["name"])}: {esc(ep["title"])}">Play latest</a>')
+            else:
+                latest = "<span>First episode soon</span>"
+                play = ""
+            rows.append(
+                f'<article class="showrow" id="show-{esc(s["key"])}">'
+                f'<div class="showrow__pic">{pic}<span class="showrow__ch">{self.ch(s)}</span></div>'
+                f'<div class="showrow__main"><h3>{esc(s["name"])}</h3><p>{esc(s["line"])}</p></div>'
+                f'<div class="showrow__meta"><span>HOST: <b>{esc(s["host"])}</b></span>{latest}'
+                f'<span class="showrow__count">{count} episode{"s" if count != 1 else ""} on file · RECURRING</span></div>'
+                f'<div class="showrow__act">{play}<a class="small-link" href="{self.playlist(s["playlist"])}">Playlist</a></div>'
+                f'</article>'
+            )
+        return "\n".join(rows)
+
+    def archive_rows(self) -> str:
+        rows = []
+        for i, ep in enumerate(self.eps):
+            s = self.show[ep["show"]]
+            extra = ' class="is-extra"' if i >= ARCHIVE_VISIBLE else ""
+            rows.append(
+                f'<tr{extra}><td class="archive__code">{self.inc_code(ep)}</td>'
+                f'<td class="archive__title">{esc(ep["title"])}</td>'
+                f'<td class="archive__show">{esc(s["name"])}</td>'
+                f'<td class="archive__date"><time datetime="{esc(ep["published"])}">{self.aired(ep)}</time></td>'
+                f'<td><a class="play-btn" href="{self.watch(ep)}" data-play="{esc(ep["id"])}" '
+                f'aria-label="Play {esc(ep["title"])}, {esc(s["name"])} episode {int(ep.get("ep") or 0)}">Play</a></td></tr>'
+            )
+        return "\n".join(rows)
+
+    def mug_frame(self) -> str:
+        ep = self.eps[0]
+        s = self.show[ep["show"]]
+        return (
+            f'<div class="frame"><img src="{self.asset(f"img/show-{s["key"]}-1600.webp")}" '
+            f'srcset="{self.srcset("show-" + s["key"], (800, 1600))}" sizes="(max-width: 980px) 92vw, 620px" '
+            f'width="1600" height="900" alt="{esc(s["alt"])}" fetchpriority="high" decoding="async">'
+            f'<span class="frame__osd" aria-hidden="true">{self.ch(s)}</span>'
+            f'<span class="frame__bug" aria-hidden="true">PAUSE BREAK</span>'
+            f'<a class="frame__play" href="{self.watch(ep)}" data-play="{esc(ep["id"])}" '
+            f'aria-label="Play the newest episode: {esc(ep["title"])}, {esc(s["name"])} episode {int(ep.get("ep") or 0)}"></a></div>'
+            f'<p class="tvline"><span class="tvline__now">NEWEST: <em>{esc(s["name"])}</em> · EP {int(ep.get("ep") or 0)}</span>'
+            f'<span class="tvline__ch">{self.ch(s)} · {self.aired(ep, False).upper()}</span></p>'
+        )
+
+    # ---- pages ----
+    def values(self, meta: dict) -> dict[str, str]:
+        url = self.cfg["network"]["url"].rstrip("/") + meta.get("path", "/")
+        mode = meta.get("mode", "clock")
+        preload = {"day": self.preload("logo-day", "key-up"), "night": self.preload("logo-night", "cart")} if meta.get("hero") == "home" else {}
+        script = self.mode_script(mode, preload)
+        blk = self.cfg["block"]
+        net = self.cfg["network"]
+        eps = len(self.eps)
+        return {
+            "V": self.v,
+            "BASE": self.base,
+            "ROBOTS": '<meta name="robots" content="noindex">\n' if meta.get("noindex") == "yes" else "",
+            "TITLE": esc(meta.get("title", "Pause Break")),
+            "DESC": esc(meta.get("desc", "")),
+            "URL": esc(url),
+            "OG_IMAGE": esc(net["url"].rstrip("/") + "/assets/img/share-1200x630.jpg"),
+            "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
+            "MODE_SCRIPT": script,
+            "CSP": self.csp(script),
+            "DATA": self.data_json(),
+            "YOUTUBE": esc(net["youtube"]),
+            "X": esc(net["x"]),
+            "BLOCK_PLAYLIST": self.playlist(blk["playlist"]),
+            "BLOCK_CHANNEL": esc(blk["channelUrl"]),
+            "BLOCK_CHANNEL_NAME": esc(blk["channelName"]),
+            "PLAY_TONIGHT_HREF": self.watch(self.eps[0]),
+            "GUIDE": self.guide_static(),
+            "INCIDENTS": self.incidents(),
+            "LINEUP": self.lineup(),
+            "BLOCK_HEADS": self.block_heads(),
+            "CAST": self.cast(),
+            "SHOWROWS": self.showrows(),
+            "ARCHIVE_ROWS": self.archive_rows(),
+            "ARCHIVE_COUNT": str(eps),
+            "MUG_FRAME": self.mug_frame(),
+            "SHOW_COUNT": str(len(self.shows)),
+            "CAST_COUNT": str(len(self.cfg.get("cast", []))),
+            "IMG_LOGO_NIGHT": self.img("logo-night", "hero__logo", "Pause Break"),
+            "IMG_LOGO_DAY": self.img("logo-day", "day-hero__logo", "Pause Break"),
+            "IMG_CART": self.img("cart", "cart__img", "A clay TV and VCR on a school AV cart, parked in a dark server aisle"),
+            "IMG_KEY_UP": self.img("key-up", "key__up", ""),
+            "IMG_KEY_DOWN": self.img("key-down", "key__down", ""),
+        }
+
+    def render(self, path: Path) -> str:
+        text = path.read_text(encoding="utf-8")
+        m = FRONT_RE.match(text)
+        if not m:
+            raise BuildError(f"{path.relative_to(SRC)}: missing the <!-- front matter --> block")
+        meta = {}
+        for line in m.group(1).splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip()
+        text = text[m.end():]
+
+        def include(match: re.Match) -> str:
+            part = PARTIALS / f"{match.group(1)}.html"
+            if not part.exists():
+                raise BuildError(f"{path.relative_to(SRC)}: no partial named {match.group(1)}")
+            return part.read_text(encoding="utf-8").rstrip("\n")
+
+        for _ in range(3):  # partials may include partials
+            text = INCLUDE_RE.sub(include, text)
+        values = self.values(meta)
+
+        def fill(match: re.Match) -> str:
+            key = match.group(1)
+            if key not in values:
+                raise BuildError(f"{path.relative_to(SRC)}: unknown placeholder {{{{{key}}}}}")
+            # script and data may hold braces of their own: put them in after the leftover check
+            return f"\x00{key}\x00" if key in RAW else values[key]
+
+        text = PLACEHOLDER_RE.sub(fill, text)
+        if "{{" in text or "}}" in text:
+            line = text[: text.find("{{") if "{{" in text else text.find("}}")].count("\n") + 1
+            raise BuildError(f"{path.relative_to(SRC)}: something is left over near line {line}")
+        return re.sub(r"\x00([A-Z_]+)\x00", lambda m: values[m.group(1)], text)
+
+
+def build(out: Path, version: str, base: str = "") -> list[str]:
+    site = Site(version, base)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    written = []
+    for path in sorted(SRC.rglob("*")):
+        rel = path.relative_to(SRC)
+        if rel.parts[0] == "_partials" or path.is_dir():
+            continue
+        dest = out / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix == ".html":
+            dest.write_text(site.render(path), encoding="utf-8")
+            written.append(str(rel))
+        else:
+            shutil.copy2(path, dest)
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+    return written
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default="_site", help="output folder (default _site)")
+    ap.add_argument("--version", default="dev", help="stamped on every asset link as ?v=")
+    ap.add_argument("--base", default="", help='path the site is served under, e.g. /pausebreak (default: none)')
+    args = ap.parse_args(argv)
+    base = args.base.rstrip("/")
+    if base and not re.fullmatch(r"(/[A-Za-z0-9._-]+)+", base):
+        print("error: --base must look like /name", file=sys.stderr)
+        return 2
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", args.version):
+        print("error: --version may only use letters, digits, dot, dash and underscore", file=sys.stderr)
+        return 2
+    try:
+        pages = build((ROOT / args.out) if not Path(args.out).is_absolute() else Path(args.out), args.version, base)
+    except BuildError as exc:
+        print(f"build failed: {exc}", file=sys.stderr)
+        return 1
+    print(f"built {len(pages)} pages: {', '.join(pages)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

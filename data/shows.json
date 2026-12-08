@@ -1,0 +1,215 @@
+{
+  "network": {
+    "name": "Pause Break",
+    "url": "https://pausebreak.bigdaddydatacenter.com",
+    "youtube": "https://www.youtube.com/@PauseBreakTV",
+    "x": "https://x.com/PauseBreakTV"
+  },
+  "air": {
+    "tz": "America/New_York",
+    "hour": 18,
+    "nightEnds": 6,
+    "days": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "perNight": 2
+  },
+  "block": {
+    "key": "mug_network",
+    "name": "The Mug Network",
+    "playlist": "PLUKJh0bj1O1s",
+    "channelId": "UC6GuTWuNv_yDzPG2I785A4A",
+    "channelName": "CoffeeZoomer Clips",
+    "channelUrl": "https://www.youtube.com/channel/UC6GuTWuNv_yDzPG2I785A4A"
+  },
+  "lineup": {
+    "1": [
+      "morning_brew",
+      "top10"
+    ],
+    "2": [
+      "gfd",
+      "small_correction"
+    ],
+    "3": [
+      "dead_air",
+      "source"
+    ],
+    "4": [
+      "home_planet",
+      "ten_seconds"
+    ]
+  },
+  "shows": [
+    {
+      "key": "gfd",
+      "ch": 1,
+      "code": "GFD",
+      "name": "Grounds for Debate",
+      "long": "Grounds for Debate with Zoom and Barb",
+      "host": "Zoom and Barb",
+      "line": "The whole desk argues the week. Barb rules on vibes and volume.",
+      "playlist": "PLfBKUIUn1XY0",
+      "alt": "Clyde, Zoom and Strawman at the Grounds for Debate desk",
+      "match": [
+        "grounds for debate"
+      ]
+    },
+    {
+      "key": "small_correction",
+      "ch": 2,
+      "code": "SC",
+      "name": "Small Correction",
+      "long": "Small Correction with Kernel",
+      "host": "Kernel",
+      "line": "Kernel explains what really happened, kindly.",
+      "playlist": "PLHw-uLQUhJUo",
+      "alt": "Kernel the robot in the lobby",
+      "match": [
+        "small correction"
+      ]
+    },
+    {
+      "key": "dead_air",
+      "ch": 3,
+      "code": "DA",
+      "name": "Dead Air",
+      "long": "Dead Air with Clyde",
+      "host": "Clyde",
+      "line": "Clyde explains why none of it was impressive. Then he plays dead.",
+      "playlist": "PLHS18UUx0rLA",
+      "alt": "Clyde the possum at his radio desk",
+      "match": [
+        "dead air"
+      ]
+    },
+    {
+      "key": "source",
+      "ch": 4,
+      "code": "SRC",
+      "name": "Source?",
+      "long": "Source? with Strawman and Walt",
+      "host": "Strawman and Walt",
+      "line": "Bad faith readings, one whiteboard, and a walnut taking notes.",
+      "playlist": "PLLHQmYD9qmu0",
+      "alt": "Strawman with Walt the walnut on his shoulder",
+      "match": [
+        "source?",
+        "source"
+      ]
+    },
+    {
+      "key": "home_planet",
+      "ch": 5,
+      "code": "HP",
+      "name": "Report to the Home Planet",
+      "long": "Report to the Home Planet with Zib",
+      "host": "Zib",
+      "line": "Zib files the weekly report on Earth. Findings: inconclusive, but loud.",
+      "playlist": "PLCiyaA5GN9bg",
+      "alt": "Zib the alien intern waving",
+      "match": [
+        "report to the home planet",
+        "home planet"
+      ]
+    },
+    {
+      "key": "ten_seconds",
+      "ch": 6,
+      "code": "10S",
+      "name": "Ten Seconds",
+      "long": "Ten Seconds with Barb",
+      "host": "Barb Gavel",
+      "line": "Barb gives every topic ten seconds and a verdict.",
+      "playlist": "PLdrugBGUFKyA",
+      "alt": "Barb Gavel at the anchor desk",
+      "match": [
+        "ten seconds"
+      ]
+    },
+    {
+      "key": "morning_brew",
+      "ch": 7,
+      "code": "MB",
+      "name": "The Morning Brew",
+      "long": "The Morning Brew with Zoom",
+      "host": "Zoom",
+      "line": "Zoom's own take on whatever the desk argued about.",
+      "playlist": "PLWMZOaKdxrmg",
+      "alt": "Zoom the mug by the coffee pot",
+      "match": [
+        "the morning brew",
+        "morning brew"
+      ]
+    },
+    {
+      "key": "top10",
+      "ch": 8,
+      "code": "T10",
+      "name": "Weekly Top 10",
+      "long": "Weekly Top 10 with Zoom",
+      "host": "Zoom",
+      "line": "Zoom counts down the week's ten best clips.",
+      "playlist": "PLPFEiXIM-5Tw",
+      "alt": "Zoom the mug on the Top 10 stage",
+      "match": [
+        "weekly top 10",
+        "top 10"
+      ]
+    }
+  ],
+  "cast": [
+    {
+      "key": "zoom",
+      "name": "Zoom",
+      "role": "Host. A mug with a microphone and opinions.",
+      "status": "CAFFEINATED",
+      "alt": "Zoom, a blue clay coffee mug with a yellow lightning bolt"
+    },
+    {
+      "key": "barb",
+      "name": "Barb Gavel",
+      "role": "Moderator. Runs the clock and the desk.",
+      "status": "TEN SECONDS LEFT",
+      "alt": "Barb Gavel, a gray-haired clay anchor in a magenta blazer and pearls"
+    },
+    {
+      "key": "clyde",
+      "name": "Clyde",
+      "role": "Contrarian possum. Unimpressed by all of it.",
+      "status": "PLAYING DEAD",
+      "alt": "Clyde, a clay possum in a navy suit and red tie"
+    },
+    {
+      "key": "strawman",
+      "name": "Strawman",
+      "role": "Chaos debate bro. Hears you wrong on purpose.",
+      "status": "MISREADING YOU",
+      "alt": "Strawman, a clay scarecrow in a brown hat"
+    },
+    {
+      "key": "walt",
+      "name": "Walt",
+      "role": "A sentient walnut. Rides on Strawman.",
+      "status": "THAT IS NUTS",
+      "alt": "Walt, a grinning clay walnut"
+    },
+    {
+      "key": "kernel",
+      "name": "Kernel",
+      "role": "Robot analyst. Nice about it.",
+      "status": "UM, ACTUALLY",
+      "alt": "Kernel, a clay robot with a screen for a face"
+    },
+    {
+      "key": "zib",
+      "name": "Zib",
+      "role": "Alien intern. Reports home every week.",
+      "status": "FILING A REPORT",
+      "alt": "Zib, a purple clay alien intern, waving"
+    }
+  ]
+}

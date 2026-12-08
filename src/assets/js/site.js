@@ -1,0 +1,722 @@
+/* Pause Break: the page script.
+   By day the site is the BigDaddy Data Center status page. At 6 PM Eastern somebody presses
+   Pause/Break, the data center pauses and the backup feed (the cartoons) runs until 6 AM.
+   No cookies, no storage, no network requests of its own. YouTube loads only when you press play. */
+(() => {
+  'use strict';
+
+  const root = document.documentElement;
+  const body = document.body;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  let DATA;
+  try { DATA = JSON.parse($('#pb-data').textContent); } catch (err) { return; }
+
+  const AIR = DATA.air;
+  const V = DATA.v;
+  const BASE = DATA.base || '';
+  const PAGE = body.dataset.page || 'plain';
+  const FIXED = body.hasAttribute('data-fixed-mode');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- small DOM helpers ---------- */
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else el.setAttribute(k, v === true ? '' : String(v));
+      }
+    }
+    for (const kid of kids.flat()) {
+      if (kid == null || kid === false) continue;
+      el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  function setText(sel, text) {
+    const el = typeof sel === 'string' ? $(sel) : sel;
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  /* ---------- Eastern time, without any library ---------- */
+  const DAY = 86400000;
+  const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const WD_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const etFmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: AIR.tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric'
+  });
+
+  function et(ms) {
+    const p = {};
+    for (const part of etFmt.formatToParts(new Date(ms))) p[part.type] = part.value;
+    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second };
+  }
+  const dayNum = (y, mo, d) => Math.round(Date.UTC(y, mo - 1, d) / DAY);
+  const dowOf = (n) => (((n + 4) % 7) + 7) % 7; // day 0 (1 Jan 1970) was a Thursday
+  function dayParts(n) {
+    const dt = new Date(n * DAY);
+    return { y: dt.getUTCFullYear(), mo: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+  }
+  function offsetAt(ms) {
+    const e = et(ms);
+    return Date.UTC(e.y, e.mo - 1, e.d, e.h, e.mi, e.s) - Math.floor(ms / 1000) * 1000;
+  }
+  /* the instant that is h:mi Eastern on day n */
+  function etAt(n, hour, minute = 0) {
+    const p = dayParts(n);
+    const guess = Date.UTC(p.y, p.mo - 1, p.d, hour, minute);
+    return guess - offsetAt(guess - offsetAt(guess));
+  }
+  function todayNum(ms) { const e = et(ms); return dayNum(e.y, e.mo, e.d); }
+  /* 6 PM to 6 AM belongs to the evening's date; daytime belongs to the night ahead */
+  function nightOf(ms) {
+    const e = et(ms);
+    const n = dayNum(e.y, e.mo, e.d);
+    return e.h < AIR.nightEnds ? n - 1 : n;
+  }
+  function clockMode(ms) {
+    const hr = et(ms).h;
+    return hr >= AIR.hour || hr < AIR.nightEnds ? 'night' : 'day';
+  }
+  const isAirDay = (n) => AIR.days.includes(dowOf(n));
+  const pad = (x, w = 2) => String(x).padStart(w, '0');
+  const hourText = (hr) => `${hr % 12 || 12} ${hr >= 12 ? 'PM' : 'AM'}`;
+  const AIR_AT = `${hourText(AIR.hour)} ET`;
+  const AIR_AT_LONG = `${AIR.hour % 12 || 12}:00 ${AIR.hour >= 12 ? 'PM' : 'AM'} ET`;
+  const ENDS_AT = `${hourText(AIR.nightEnds)} ET`;
+  function clockText(ms) {
+    const e = et(ms);
+    return `${e.h % 12 || 12}:${pad(e.mi)}:${pad(e.s)} ${e.h >= 12 ? 'PM' : 'AM'} ET`;
+  }
+  function hms(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  }
+  function dateText(n) {
+    const p = dayParts(n);
+    const wd = WD[dowOf(n)];
+    return `${wd.charAt(0)}${wd.slice(1).toLowerCase()} ${MON[p.mo - 1]} ${p.d}`;
+  }
+
+  /* ---------- shows and episodes ---------- */
+  const SHOWS = DATA.shows.slice().sort((a, b) => a.ch - b.ch);
+  const SHOW = Object.fromEntries(SHOWS.map((s) => [s.key, s]));
+  const EPS = DATA.episodes
+    .filter((ep) => SHOW[ep.show])
+    .map((ep) => Object.assign({}, ep, { t: Date.parse(ep.published) }))
+    .filter((ep) => !Number.isNaN(ep.t))
+    .sort((a, b) => b.t - a.t);
+  const BY_ID = {};
+  const LATEST = {};
+  for (const ep of EPS) {
+    ep.night = nightOf(ep.t);
+    BY_ID[ep.id] = ep;
+    if (!LATEST[ep.show]) LATEST[ep.show] = ep;
+  }
+  const byChannel = (a, b) => SHOW[a.show].ch - SHOW[b.show].ch;
+  const chText = (s) => `CH ${pad(s.ch)}`;
+  const incCode = (ep) => `INC-${SHOW[ep.show].code}-${pad(ep.ep || 0, 3)}`;
+  const watchUrl = (ep) => `https://www.youtube.com/watch?v=${encodeURIComponent(ep.id)}`;
+  const listUrl = (id) => `https://www.youtube.com/playlist?list=${encodeURIComponent(id)}`;
+  const names = (list) => list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+
+  const weekStart = (n) => n - ((dowOf(n) + 6) % 7); // the Monday of that week
+  /* what the lineup promises for night n, minus shows that already aired earlier that week */
+  function planFor(n) {
+    const keys = (DATA.lineup[String(dowOf(n))] || []).filter((k) => SHOW[k]);
+    const ws = weekStart(n);
+    return keys.filter((k) => !EPS.some((ep) => ep.show === k && ep.night >= ws && ep.night < n));
+  }
+  function nextAirNight(after) {
+    for (let n = after + 1; n <= after + 14; n += 1) if (isAirDay(n) && planFor(n).length) return n;
+    return null;
+  }
+  function whenText(n, now) {
+    const today = todayNum(now);
+    if (n === today) return `TONIGHT ${AIR_AT}`;
+    if (n === today + 1) return `TOMORROW ${AIR_AT}`;
+    return `${WD[dowOf(n)]} ${AIR_AT}`;
+  }
+
+  /* tonight on the backup feed: what aired, what is coming, or reruns */
+  function tonight(now) {
+    const n = nightOf(now);
+    const started = now >= etAt(n, AIR.hour);
+    const rows = [];
+    if (isAirDay(n)) {
+      const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
+      const airedShows = new Set(aired.map((ep) => ep.show));
+      for (const ep of aired) rows.push({ kind: 'new', show: SHOW[ep.show], ep });
+      for (const k of planFor(n)) {
+        if (airedShows.has(k)) continue;
+        // after 6 PM the list may lag the upload by a few minutes; before 6 PM the old episode is on
+        rows.push(started ? { kind: 'rewind', show: SHOW[k], ep: null } : { kind: 'early', show: SHOW[k], ep: LATEST[k] || null });
+      }
+      rows.sort((a, b) => a.show.ch - b.show.ch);
+    }
+    const fresh = rows.length > 0;
+    if (!fresh) for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
+    const nx = nextAirNight(n);
+    return { n, started, fresh, rows, next: nx == null ? null : { n: nx, shows: planFor(nx).map((k) => SHOW[k]) } };
+  }
+
+  /* ---------- mode: day (status page) or night (backup feed) ---------- */
+  let mode = root.dataset.mode === 'day' ? 'day' : 'night';
+  let busy = false;
+  let lastClock = clockMode(Date.now());
+  let lastMinute = -1;
+  const themeMeta = $('meta[name="theme-color"]');
+  const isForced = (now) => mode !== clockMode(now);
+
+  function applyMode(m) {
+    mode = m;
+    root.dataset.mode = m;
+    if (themeMeta) themeMeta.setAttribute('content', m === 'day' ? '#e8dfcb' : '#060814');
+  }
+
+  /* services on the status page: [state, text] by situation */
+  const SVC = {
+    main: { day: ['ok', 'WORKING'], hand: ['ok', 'WORKING, BARELY'], pause: ['paused', 'PAUSED'] },
+    feed: { day: ['idle', 'STANDING BY'], hand: ['ok', 'STILL ON AIR'], pause: ['ok', 'ON AIR'] },
+    snacks: { day: ['warn', 'DEGRADED'], hand: ['warn', 'DEGRADED'], pause: ['warn', 'DEGRADED'] },
+    lights: { day: ['warn', 'INTERMITTENT'], hand: ['warn', 'INTERMITTENT'], pause: ['idle', 'OFF'] },
+    key: { day: ['idle', 'UNTOUCHED'], hand: ['warn', 'PRESSED TWICE'], pause: ['paused', 'PRESSED'] }
+  };
+  function setSvc(el, which, animate) {
+    const row = SVC[el.dataset.svc];
+    if (!row) return;
+    const [state, text] = row[which];
+    if (el.dataset.state === state && el.textContent === text) return;
+    el.dataset.state = state;
+    el.textContent = text;
+    if (animate && !reduceMotion.matches) {
+      el.classList.remove('is-flip');
+      void el.offsetWidth;
+      el.classList.add('is-flip');
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  function guideRow(r, i) {
+    const s = r.show;
+    let label = i === 0 ? 'NOW' : i === 1 ? 'NEXT' : 'LATER';
+    let tag;
+    let isNew = false;
+    let line;
+    let href = null;
+    if (r.kind === 'new') { tag = 'NEW TONIGHT'; isNew = true; line = `EP ${r.ep.ep} · ${r.ep.title}`; }
+    else if (r.kind === 'rerun') { tag = 'RERUN'; line = `EP ${r.ep.ep} · ${r.ep.title}`; }
+    else if (r.kind === 'rewind') { tag = 'ON AIR'; isNew = true; line = 'The tape is rewinding. Open the playlist'; href = listUrl(s.playlist); }
+    else { label = hourText(AIR.hour); tag = 'NEW TONIGHT'; line = r.ep ? `LAST TIME · EP ${r.ep.ep} · ${r.ep.title}` : 'First episode tonight'; }
+    const kids = [
+      h('span', { class: 'guide__label', text: label }),
+      h('span', { class: 'guide__show', text: s.name }),
+      h('span', { class: `guide__tag${isNew ? ' is-new' : ''}`, text: tag }),
+      h('span', { class: 'guide__ep' }, line, (r.ep || href) ? h('i', { class: 'guide__play', 'aria-hidden': 'true' }) : null)
+    ];
+    if (r.ep) {
+      return h('a', { class: 'guide__row', href: watchUrl(r.ep), 'data-play': r.ep.id }, kids);
+    }
+    if (href) return h('a', { class: 'guide__row', href, target: '_blank', rel: 'noopener' }, kids);
+    return h('div', { class: 'guide__row' }, kids);
+  }
+
+  function renderNight(now) {
+    const g = tonight(now);
+    const forced = isForced(now);
+    setText('#night-kicker', `CHANNEL 01 · BACKUP FEED · ${forced ? 'EARLY CARTOONS' : g.fresh ? 'LATE CARTOONS' : 'LATE RERUNS'}`);
+    const guide = $('#guide');
+    if (guide) {
+      const rows = g.rows.map(guideRow);
+      if (g.next) {
+        rows.push(h('div', { class: 'guide__row guide__row--next' },
+          h('span', { class: 'guide__label', text: WD[dowOf(g.next.n)] }),
+          h('span', { class: 'guide__show', text: g.next.shows.map((s) => s.name).join(' + ') }),
+          h('span', { class: 'guide__tag', text: whenText(g.next.n, now) })));
+      }
+      guide.replaceChildren(...rows);
+    }
+    const resume = $('#hero-resume');
+    if (resume) {
+      const btn = h('button', { class: 'linklike', type: 'button', 'data-action': 'resume' }, forced ? 'Put it back' : 'resume them now');
+      resume.replaceChildren(...(forced
+        ? ['You paused the data center by hand. ', btn, '.']
+        : [`The servers come back at ${ENDS_AT}. Or `, btn, '.']));
+    }
+    setText('#strip-night-state', forced ? 'ALL SERVERS PAUSED BY HAND' : `ALL SERVERS PAUSED SINCE ${AIR_AT_LONG}`);
+    setText('#strip-night-feed', forced ? 'BACKUP FEED: EARLY' : g.fresh ? 'BACKUP FEED: ON AIR' : 'BACKUP FEED: RERUNS');
+  }
+
+  function renderDay(now) {
+    const forced = isForced(now);
+    setText('#day-kicker', forced ? 'STATUS: RESUMED BY HAND · THIS WILL NOT LAST' : 'STATUS: OPERATIONAL · NOTHING TO SEE HERE');
+    setText('#day-title', forced ? 'Everything is working again. Allegedly.' : 'Everything is working. Suspiciously well.');
+    setText('#strip-day-state', forced ? 'SERVERS RESUMED BY HAND' : 'ALL SYSTEMS WORKING');
+    setText('#strip-day-feed', forced ? 'BACKUP FEED: STILL ON AIR' : `NEXT BREAK ${AIR_AT_LONG}`);
+    setText('#count-label', forced ? 'ON BREAK FOR' : 'BREAK STARTS IN');
+
+    const tonightLine = $('#count-tonight');
+    if (tonightLine) {
+      if (forced) {
+        tonightLine.replaceChildren('You resumed the servers by hand. The cartoons are still on. ', h('b', { text: 'Press the key' }), ' to go back.');
+      } else {
+        const n = todayNum(now);
+        const plan = isAirDay(n) ? planFor(n) : [];
+        if (plan.length) {
+          const bits = [];
+          plan.forEach((k, i) => {
+            if (i) bits.push(i === plan.length - 1 ? ' and ' : ', ');
+            bits.push(h('b', { text: SHOW[k].name }));
+          });
+          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: `, ...bits, plan.length > 1 ? ', both new.' : ', new.');
+        } else {
+          const nx = nextAirNight(n);
+          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns.`, ...(nx == null ? [] : [' New episodes ', h('b', { text: WD_LONG[dowOf(nx)] }), '.']));
+        }
+      }
+    }
+    const hint = $('#key-hint');
+    if (hint) {
+      hint.replaceChildren(forced ? 'Press it again. The cartoons miss you.' : 'Do not press. (Press it.)',
+        h('small', { text: forced ? `Or wait. It goes back on its own at ${ENDS_AT}.` : `Or wait. It presses itself at ${AIR_AT}.` }));
+    }
+    for (const el of $$('.svc__state')) setSvc(el, forced ? 'hand' : 'day', false);
+    renderUptime(now);
+  }
+
+  function renderUptime(now) {
+    const list = $('#uptime-bars');
+    if (!list) return;
+    const n = nightOf(now);
+    const dayTime = clockMode(now) === 'day';
+    let incidents = 0;
+    const bars = [];
+    for (let k = n - 29; k <= n; k += 1) {
+      const eps = EPS.filter((ep) => ep.night === k).sort(byChannel);
+      let cls = null;
+      let tip;
+      if (k === n && dayTime && !eps.length) {
+        cls = 'is-today';
+        tip = `${dateText(k)}, tonight: ${isAirDay(k) && planFor(k).length ? 'new cartoons' : 'reruns'} at ${AIR_AT}.`;
+      } else if (eps.length) {
+        cls = 'is-incident';
+        incidents += 1;
+        tip = `${dateText(k)}: ${eps.length} cartoon incident${eps.length > 1 ? 's' : ''}. ${names(eps.map((ep) => SHOW[ep.show].name))}.`;
+      } else {
+        tip = `${dateText(k)}: no incidents.`;
+      }
+      bars.push(h('li', { class: cls, 'data-tip': tip }));
+    }
+    list.replaceChildren(...bars);
+    const uptime = Math.round(((30 - incidents) / 30) * 100);
+    const sum = `${incidents} incident${incidents === 1 ? '' : 's'} in 30 nights · ${uptime}% uptime, allegedly`;
+    setText('#uptime-sum', sum);
+    list.setAttribute('aria-label', `${incidents} of the last 30 nights had new cartoons.`);
+  }
+
+  function renderLineup(now) {
+    const n = nightOf(now);
+    const dw = dowOf(n);
+    const night = clockMode(now) === 'night';
+    for (const li of $$('.lineup li[data-dows]')) {
+      const on = li.dataset.dows.split(',').map(Number).includes(dw);
+      li.classList.toggle('is-today', on);
+      setText($('.lineup__tag', li), on ? (night ? 'ON NOW' : 'TONIGHT') : '');
+    }
+    const lt = $('#localtime');
+    if (lt) {
+      let t = etAt(todayNum(now), AIR.hour);
+      if (t < now) t = etAt(todayNum(now) + 1, AIR.hour);
+      const local = -new Date(t).getTimezoneOffset() * 60000;
+      if (local === offsetAt(t)) setText(lt, `You are on Eastern time, so ${hourText(AIR.hour)} is ${hourText(AIR.hour)}. Easy.`);
+      else {
+        const there = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t);
+        setText(lt, `${AIR_AT} is ${there} where you are.`);
+      }
+    }
+  }
+
+  function renderBadges(now) {
+    const n = nightOf(now);
+    for (const el of $$('[data-new-for]')) {
+      const ep = LATEST[el.dataset.newFor];
+      const age = ep ? n - ep.night : 99;
+      const on = !!ep && age >= 0 && age <= 2;
+      el.hidden = !on;
+      if (on) setText(el, age === 0 ? 'NEW TONIGHT' : 'NEW');
+    }
+  }
+
+  function updateClocks(now) {
+    for (const el of $$('[data-clock]')) setText(el, clockText(now));
+    if (busy || PAGE !== 'home') return;
+    const clock = $('#count-clock');
+    if (!clock) return;
+    if (isForced(now) && mode === 'day') setText(clock, hms(now - etAt(nightOf(now), AIR.hour)));
+    else setText(clock, hms(etAt(todayNum(now), AIR.hour) - now));
+  }
+
+  function render(now) {
+    if (PAGE === 'home') {
+      renderNight(now);
+      renderDay(now);
+      renderLineup(now);
+    }
+    renderBadges(now);
+    updateClocks(now);
+  }
+
+  /* ---------- the break: key press, CRT off, swap, CRT on ---------- */
+  const crt = $('.crt');
+  const crtEls = crt && {
+    top: $('.crt__top', crt), bot: $('.crt__bot', crt), line: $('.crt__line', crt),
+    noise: $('.crt__noise', crt), osd: $('.crt__osd', crt), fade: $('.crt__fade', crt)
+  };
+  let crtAnims = [];
+  let crtTimer = 0;
+  let stopCrtNoise = null;
+
+  function anim(el, frames, opts) {
+    const a = el.animate(frames, Object.assign({ fill: 'both' }, opts));
+    crtAnims.push(a);
+    return a;
+  }
+  function resetCrt() {
+    clearTimeout(crtTimer);
+    crtAnims.forEach((a) => a.cancel());
+    crtAnims = [];
+    if (stopCrtNoise) { stopCrtNoise(); stopCrtNoise = null; }
+  }
+  function runNoise(canvas, ms) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return () => {};
+    const img = ctx.createImageData(canvas.width, canvas.height);
+    const px = new Uint32Array(img.data.buffer);
+    const end = performance.now() + ms;
+    let raf = 0;
+    const frame = (t) => {
+      for (let i = 0; i < px.length; i += 1) {
+        const v = (Math.random() * 256) | 0;
+        px[i] = 0xff000000 | (v << 16) | (v << 8) | v;
+      }
+      ctx.putImageData(img, 0, 0);
+      if (t < end) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }
+
+  function pressKey() {
+    const key = $('#day-key');
+    if (key) key.setAttribute('aria-pressed', 'true');
+    body.classList.add('is-pausing');
+    setText('#day-kicker', 'STATUS: PAUSING · THIS IS NORMAL');
+    setText('#day-title', 'Somebody pressed it.');
+    setText('#strip-day-state', 'PAUSING…');
+    setText('#strip-day-feed', 'BACKUP FEED: WARMING UP');
+    setText('#count-label', 'PAUSING IN');
+    const clock = $('#count-clock');
+    let k = 3;
+    if (clock) clock.textContent = hms(k * 1000);
+    const iv = setInterval(() => {
+      k -= 1;
+      if (clock) clock.textContent = hms(Math.max(k, 0) * 1000);
+      if (k <= 0) clearInterval(iv);
+    }, 290);
+    $$('.svc__state').forEach((el, i) => setTimeout(() => setSvc(el, 'pause', true), 140 + i * 130));
+    return wait(1150);
+  }
+
+  function crtOff() {
+    resetCrt();
+    crt.classList.add('is-on');
+    const shut = 'cubic-bezier(.6,0,.9,.45)';
+    anim(crtEls.top, [{ transform: 'translateY(-101%)' }, { transform: 'translateY(0)' }], { duration: 230, easing: shut });
+    anim(crtEls.bot, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: 230, easing: shut });
+    anim(crtEls.line, [
+      { opacity: 0, transform: 'scaleX(1)' },
+      { opacity: 0, transform: 'scaleX(1)', offset: 0.3 },
+      { opacity: 1, transform: 'scaleX(1)', offset: 0.42 },
+      { opacity: 1, transform: 'scaleX(0.006)', offset: 0.86 },
+      { opacity: 0, transform: 'scaleX(0.006)' }
+    ], { duration: 560 });
+    return wait(720);
+  }
+
+  function crtOn(osdText) {
+    const open = 'cubic-bezier(.15,.75,.25,1)';
+    anim(crtEls.line, [
+      { opacity: 1, transform: 'scaleX(0.006)' },
+      { opacity: 1, transform: 'scaleX(1)', offset: 0.5 },
+      { opacity: 0, transform: 'scaleX(1)' }
+    ], { duration: 360, easing: 'ease-out' });
+    anim(crtEls.top, [{ transform: 'translateY(0)' }, { transform: 'translateY(-101%)' }], { duration: 430, delay: 150, easing: open });
+    anim(crtEls.bot, [{ transform: 'translateY(0)' }, { transform: 'translateY(101%)' }], { duration: 430, delay: 150, easing: open });
+    stopCrtNoise = runNoise(crtEls.noise, 950);
+    anim(crtEls.noise, [{ opacity: 0.55 }, { opacity: 0.22, offset: 0.45 }, { opacity: 0 }], { duration: 950, delay: 150 });
+    crtEls.osd.textContent = osdText;
+    anim(crtEls.osd, [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2100, delay: 150 });
+    crtTimer = setTimeout(() => { resetCrt(); crt.classList.remove('is-on'); }, 2300);
+    return wait(600);
+  }
+
+  function fadeOut() {
+    resetCrt();
+    crt.classList.add('is-on');
+    anim(crtEls.fade, [{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+    return wait(170);
+  }
+  function fadeIn() {
+    anim(crtEls.fade, [{ opacity: 1 }, { opacity: 0 }], { duration: 150 });
+    crtTimer = setTimeout(() => { resetCrt(); crt.classList.remove('is-on'); }, 180);
+    return wait(180);
+  }
+
+  function swap(target, byHand) {
+    body.classList.remove('is-pausing');
+    const key = $('#day-key');
+    if (key) key.setAttribute('aria-pressed', 'false');
+    applyMode(target);
+    render(Date.now());
+    if (byHand || window.scrollY < window.innerHeight * 0.8) window.scrollTo(0, 0);
+  }
+
+  const announcer = $('#announce');
+  function announce(text) {
+    if (!announcer) return;
+    announcer.textContent = '';
+    setTimeout(() => { announcer.textContent = text; }, 60);
+  }
+
+  async function switchTo(target, opts = {}) {
+    if (FIXED || busy || target === mode) return;
+    busy = true;
+    const byHand = !opts.auto;
+    const toNight = target === 'night';
+    try {
+      if (!crt || reduceMotion.matches || typeof crt.animate !== 'function') {
+        if (crt && crtEls.fade.animate) await fadeOut();
+        swap(target, byHand);
+        if (crt && crtEls.fade.animate) await fadeIn();
+      } else {
+        if (toNight && mode === 'day' && PAGE === 'home') await pressKey();
+        await crtOff();
+        swap(target, byHand);
+        await crtOn(toNight ? 'CH 01  BACKUP FEED' : 'CH 00  STATUS PAGE');
+      }
+    } finally {
+      busy = false;
+      render(Date.now());
+    }
+    announce(toNight
+      ? 'Pause Break pressed. The servers are on break and the cartoons are on.'
+      : 'The servers are back. Everything is working, suspiciously well.');
+    if (byHand) {
+      const title = $(toNight ? '#night-title' : '#day-title') || $('h1');
+      if (title) title.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- the TV ---------- */
+  const tv = $('#tv');
+  const tvEls = tv && {
+    screen: $('.tv__screen', tv), poster: $('.tv__poster', tv), stat: $('.tv__static', tv), osd: $('.tv__osd', tv),
+    code: $('.tv__code', tv), title: $('.tv__title', tv), show: $('.tv__show', tv),
+    watch: $('[data-tv-link="watch"]', tv), list: $('[data-tv-link="list"]', tv)
+  };
+  let channels = [];
+  let chIndex = 0;
+  let opener = null;
+  let tuneTimer = 0;
+  let osdTimer = 0;
+  let stopTvNoise = null;
+  let frame = null;
+
+  function staticOn() {
+    tvEls.stat.classList.add('is-on');
+    if (!stopTvNoise && !reduceMotion.matches) stopTvNoise = runNoise(tvEls.stat, Infinity);
+  }
+  function staticOff() {
+    tvEls.stat.classList.remove('is-on');
+    const stop = stopTvNoise;
+    stopTvNoise = null;
+    if (stop) setTimeout(stop, 160);
+  }
+  function showOSD(text) {
+    tvEls.osd.textContent = text;
+    tvEls.osd.classList.add('is-on');
+    clearTimeout(osdTimer);
+    osdTimer = setTimeout(() => tvEls.osd.classList.remove('is-on'), 1700);
+  }
+  function dropFrame() {
+    if (frame) { frame.remove(); frame = null; }
+  }
+  function tune(i, ep) {
+    if (!channels.length) return;
+    chIndex = ((i % channels.length) + channels.length) % channels.length;
+    const s = SHOW[channels[chIndex]];
+    const pick = ep || LATEST[s.key];
+    setText(tvEls.code, `${incCode(pick)} · ${chText(s)}`);
+    setText(tvEls.title, pick.title);
+    setText(tvEls.show, `${s.name}, episode ${pick.ep}. ${s.line}`);
+    tvEls.watch.href = watchUrl(pick);
+    tvEls.list.href = listUrl(s.playlist);
+    tvEls.poster.src = `${BASE}/assets/img/show-${s.key}-800.webp?v=${V}`;
+    dropFrame();
+    showOSD(chText(s));
+    staticOn();
+    clearTimeout(tuneTimer);
+    tuneTimer = setTimeout(() => {
+      frame = h('iframe', {
+        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pick.id)}?autoplay=1&rel=0&playsinline=1`,
+        title: `${s.name}, episode ${pick.ep}: ${pick.title}`,
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        referrerpolicy: 'strict-origin-when-cross-origin'
+      });
+      tvEls.screen.insertBefore(frame, tvEls.stat);
+      staticOff();
+    }, reduceMotion.matches ? 0 : 260 + Math.random() * 160);
+  }
+  function openTV(ep, from) {
+    if (!tv || typeof tv.showModal !== 'function' || !ep) return false;
+    channels = SHOWS.filter((s) => LATEST[s.key]).map((s) => s.key);
+    if (!channels.length) return false;
+    opener = from || document.activeElement;
+    if (!tv.open) tv.showModal();
+    tune(channels.indexOf(ep.show), ep);
+    const up = $('[data-tv="up"]', tv);
+    if (up) up.focus({ preventScroll: true });
+    return true;
+  }
+  function closeTV() {
+    if (tv && tv.open) tv.close();
+  }
+  if (tv) {
+    tv.addEventListener('close', () => {
+      clearTimeout(tuneTimer);
+      clearTimeout(osdTimer);
+      dropFrame();
+      staticOff();
+      tvEls.osd.classList.remove('is-on');
+      if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+      opener = null;
+    });
+    tv.addEventListener('click', (e) => { if (e.target === tv) closeTV(); });
+    tv.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); tune(chIndex + 1); }
+      else if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); tune(chIndex - 1); }
+    });
+  }
+
+  function resolvePlay(value) {
+    if (value === 'tonight') {
+      const row = tonight(Date.now()).rows.find((r) => r.ep);
+      return row ? row.ep : EPS[0];
+    }
+    if (value === 'latest') return EPS[0];
+    if (value.startsWith('show:')) return LATEST[value.slice(5)];
+    return BY_ID[value];
+  }
+
+  /* ---------- wiring ---------- */
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const el = e.target.closest('[data-play],[data-action],[data-tv]');
+    if (!el) return;
+    if (el.dataset.play) {
+      const ep = resolvePlay(el.dataset.play);
+      if (ep && openTV(ep, el)) e.preventDefault();
+    } else if (el.dataset.action === 'break') {
+      e.preventDefault();
+      switchTo('night');
+    } else if (el.dataset.action === 'resume') {
+      e.preventDefault();
+      switchTo('day');
+    } else if (el.dataset.action === 'toggle') {
+      e.preventDefault();
+      switchTo(mode === 'day' ? 'night' : 'day');
+    } else if (el.dataset.tv === 'up') {
+      tune(chIndex + 1);
+    } else if (el.dataset.tv === 'down') {
+      tune(chIndex - 1);
+    } else if (el.dataset.tv === 'close') {
+      closeTV();
+    }
+  });
+
+  const menuBtn = $('.menu');
+  const nav = $('#nav');
+  function setMenu(open) {
+    if (!menuBtn || !nav) return;
+    nav.classList.toggle('is-open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+  }
+  if (menuBtn && nav) {
+    menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+    nav.addEventListener('click', (e) => { if (e.target.closest('a,button')) setMenu(false); });
+    document.addEventListener('click', (e) => {
+      if (nav.classList.contains('is-open') && !e.target.closest('#nav, .menu')) setMenu(false);
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && nav && nav.classList.contains('is-open')) {
+      setMenu(false);
+      menuBtn.focus();
+      return;
+    }
+    // the real Pause/Break key does what it says
+    if ((e.key === 'Pause' || e.code === 'Pause') && !FIXED && !(tv && tv.open)) {
+      e.preventDefault();
+      switchTo(mode === 'day' ? 'night' : 'day');
+    }
+  });
+
+  const archive = $('#archive');
+  const more = $('#archive-more');
+  if (archive && more) {
+    more.hidden = !$('tr.is-extra', archive);
+    more.addEventListener('click', () => {
+      const collapsed = archive.classList.toggle('is-collapsed');
+      more.setAttribute('aria-expanded', String(!collapsed));
+      more.textContent = collapsed ? more.dataset.more : more.dataset.less;
+    });
+  }
+
+  function tick() {
+    const now = Date.now();
+    const cm = clockMode(now);
+    if (cm !== lastClock && !(tv && tv.open)) {
+      const followed = mode === lastClock;
+      lastClock = cm;
+      if (!FIXED && followed && mode !== cm) {
+        switchTo(cm, { auto: true }); // 6 PM: the key presses itself. 6 AM: the servers come back.
+        return;
+      }
+      lastMinute = -1;
+    }
+    if (busy) {
+      for (const el of $$('[data-clock]')) setText(el, clockText(now));
+      return;
+    }
+    const minute = Math.floor(now / 60000);
+    if (minute !== lastMinute) {
+      lastMinute = minute;
+      render(now);
+    } else {
+      updateClocks(now);
+    }
+  }
+
+  render(Date.now());
+  lastMinute = Math.floor(Date.now() / 60000);
+  setInterval(tick, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+})();

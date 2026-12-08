@@ -1,0 +1,203 @@
+<!--
+title: Pause Break · Late-night cartoons from BigDaddy Data Center
+desc: When the servers go on break, the cartoons come on. Original cartoons at 6 PM ET, two new episodes a night, Monday to Thursday. Home of The Mug Network.
+path: /
+mode: clock
+hero: home
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+</head>
+<body data-page="home">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="strip">
+  <div class="wrap strip__in">
+    <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">SYSTEM STATUS</span></p>
+    <p class="strip__now">
+      <span class="strip__state"><i class="dot" aria-hidden="true"></i><span class="only-night" id="strip-night-state">ALL SERVERS PAUSED SINCE 6:00 PM ET</span><span class="only-day" id="strip-day-state">ALL SYSTEMS WORKING</span></span>
+      <span class="strip__feed"><span class="only-night" id="strip-night-feed">BACKUP FEED: ON AIR</span><span class="only-day" id="strip-day-feed">NEXT BREAK 6:00 PM ET</span></span>
+      <span class="strip__clock needs-js" data-clock></span>
+    </p>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    {{> menu}}
+    <nav class="nav" id="nav" aria-label="Main">
+      <ul>
+        <li class="only-night"><a href="#tonight">Tonight</a></li>
+        <li class="only-day"><a href="#status">Status</a></li>
+        <li><a href="#blocks">Blocks</a></li>
+        <li><a href="#log">Incident log</a></li>
+        <li><a href="#schedule">Schedule</a></li>
+        <li><a href="#notices">Notices</a></li>
+        <li class="only-day"><button class="nav__feed" type="button" data-action="break">Backup feed</button></li>
+        <li class="only-night"><a class="nav__feed" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">Watch</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="only-night" id="tonight" aria-labelledby="night-title">
+    <div class="wrap hero">
+      <div class="hero__copy">
+        {{IMG_LOGO_NIGHT}}
+        <p class="kicker" id="night-kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
+        <h1 id="night-title" tabindex="-1">The servers are on break. The cartoons are on.</h1>
+        <p class="lede">Every night at 6 PM ET somebody hits Pause/Break on the data center, and the backup feed takes over. Original cartoons: two new episodes a night, Monday to Thursday.</p>
+        <div class="btn-row">
+          <a class="btn btn--go" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">{{> icon-play}}Watch tonight's block</a>
+          <a class="btn btn--line" href="#schedule">See the schedule</a>
+        </div>
+        <div class="guide" id="guide" role="group" aria-label="Tonight on the backup feed">
+{{GUIDE}}
+        </div>
+        <p class="hero__resume needs-js" id="hero-resume"></p>
+      </div>
+      <div class="hero__cart">
+        <div class="cart">
+          {{IMG_CART}}
+          <button class="cart__screen needs-js" type="button" data-play="tonight" aria-label="Play tonight's block on the cart TV"></button>
+        </div>
+        <p class="caption">Exhibit A: the cart, as found in aisle 4.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="only-day" id="status" aria-labelledby="day-title">
+    <div class="wrap day-hero">
+      <div class="day-hero__copy">
+        {{IMG_LOGO_DAY}}
+        <p class="kicker" id="day-kicker">STATUS: OPERATIONAL · NOTHING TO SEE HERE</p>
+        <h1 id="day-title" tabindex="-1">Everything is working. Suspiciously well.</h1>
+        <p class="lede">This is the BigDaddy Data Center status page. Every night at 6 PM ET somebody presses the key over there, the servers pause, and the cartoons take over.</p>
+        <div class="count">
+          <p class="count__top"><span class="count__label" id="count-label">BREAK STARTS IN</span><span class="count__clock" id="count-clock" role="timer" aria-atomic="true">--:--:--</span></p>
+          <p class="count__tonight" id="count-tonight">Tonight at 6 PM ET: the backup feed.</p>
+        </div>
+      </div>
+      <div class="day-hero__key">
+        <button class="key" id="day-key" type="button" data-action="break" aria-pressed="false" aria-describedby="key-hint">
+          {{IMG_KEY_UP}}
+          {{IMG_KEY_DOWN}}
+          <span class="sr-only">Press Pause/Break</span>
+        </button>
+        <p class="key__hint" id="key-hint">Do not press. (Press it.)<small>Or wait. It presses itself at 6 PM ET.</small></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band only-day" aria-labelledby="services-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="services-title">Services</h2>
+        <p class="label">CHECKED JUST NOW, BY SOMEONE</p>
+      </div>
+      <div class="svc-grid">
+        <div class="services">
+          <div class="svc"><div><p class="svc__name">Main servers</p><p class="svc__note">The big humming ones in aisle 4.</p></div><span class="svc__state" data-svc="main" data-state="ok">WORKING</span></div>
+          <div class="svc"><div><p class="svc__name">Backup feed</p><p class="svc__note">Channel 01. Cartoons only.</p></div><span class="svc__state" data-svc="feed" data-state="idle">STANDING BY</span></div>
+          <div class="svc"><div><p class="svc__name">Snack drawer</p><p class="svc__note">Someone took the good ones.</p></div><span class="svc__state" data-svc="snacks" data-state="warn">DEGRADED</span></div>
+          <div class="svc"><div><p class="svc__name">Aisle 4 lights</p><p class="svc__note">They flicker when the cartoons are good.</p></div><span class="svc__state" data-svc="lights" data-state="warn">INTERMITTENT</span></div>
+          <div class="svc"><div><p class="svc__name">The Pause/Break key</p><p class="svc__note">Nobody knows what it does. Except at 6 PM.</p></div><span class="svc__state" data-svc="key" data-state="idle">UNTOUCHED</span></div>
+        </div>
+        <div class="uptime">
+          <div class="uptime__head">
+            <p class="uptime__title">Main servers, last 30 nights</p>
+            <p class="uptime__sum" id="uptime-sum"></p>
+          </div>
+          <ol class="uptime__bars" id="uptime-bars" role="img" aria-label="Uptime for the last 30 nights"></ol>
+          <div class="uptime__legend">
+            <span>30 NIGHTS AGO</span>
+            <span><i></i>QUIET NIGHT</span>
+            <span><i class="is-incident"></i>CARTOONS AIRED</span>
+            <span>TONIGHT</span>
+          </div>
+          <p class="uptime__note">An incident is a night with new cartoons. Reruns do not count. Nobody here is sure that is how uptime works.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="blocks" aria-labelledby="blocks-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="blocks-title">Blocks</h2>
+        <p class="label">SERVICE STATUS · 3 SLOTS IN THE RACK</p>
+      </div>
+      <div class="blocks">
+        <a class="block block--live" href="{{BASE}}/mug-network/">
+          <span class="block__top"><span class="block__slot">SLOT 01</span><span class="pill pill--on">ON AIR</span></span>
+          <span class="block__heads" aria-hidden="true">{{BLOCK_HEADS}}</span>
+          <h3>The Mug Network</h3>
+          <p>A desk of opinionated cartoons arguing about one streamer's week. Made for CoffeeZoomer, carried here.</p>
+          <span class="block__go">Open the block {{> icon-arrow}}</span>
+        </a>
+        <div class="block">
+          <div class="block__top"><span class="block__slot">SLOT 02</span><span class="pill pill--reserved">RESERVED</span></div>
+          <div class="block__screen block__screen--static" aria-hidden="true">NO SIGNAL YET</div>
+          <h3>Block 02</h3>
+          <p>Hand-drawn shows from the owner's own tablet. Status: sharpening pencils.</p>
+        </div>
+        <div class="block block--empty">
+          <div class="block__top"><span class="block__slot">SLOT 03</span><span class="pill pill--off">NOT SCHEDULED</span></div>
+          <div class="block__screen" aria-hidden="true">EMPTY RACK SPACE</div>
+          <h3>Block 03</h3>
+          <p>Nothing here yet. It hums a little.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="log" aria-labelledby="log-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="log-title">Incident log</h2>
+        <p class="label">EVERY SHOW IS FILED AS AN INCIDENT · STATUS: RECURRING</p>
+      </div>
+      <div class="incidents">
+{{INCIDENTS}}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="schedule" aria-labelledby="schedule-title">
+    <div class="wrap section">
+      <div class="split">
+        <div class="stack">
+          <p class="label">MAINTENANCE WINDOW</p>
+          <h2 id="schedule-title">The schedule</h2>
+          <p>The only maintenance that ever happens here is cartoons.</p>
+          <ul class="lineup">
+{{LINEUP}}
+          </ul>
+          <p class="localtime needs-js" id="localtime"></p>
+        </div>
+        <div class="stack" id="notices">
+          <p class="label">SERVICE NOTICES</p>
+          <h2>Notices</h2>
+          <div class="notices">
+            <p class="notice"><b>NOTICE 001</b>Scheduled maintenance has been cancelled due to cartoons.</p>
+            <p class="notice"><b>NOTICE 002</b><span class="only-night">If you can read this, you are up too late. Same.</span><span class="only-day">If you can read this, it is not 6 PM yet. Hang in there.</span></p>
+            <p class="notice"><b>NOTICE 003</b>No outrage here. Just a break.</p>
+            <div class="notice notice--dashed">
+              <b>NOTICE 004</b>
+              <span>Press Pause/Break to continue. Nobody knows what that key does either.</span>
+              <button class="mini-key needs-js" type="button" data-action="toggle">PAUSE/BREAK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> foot}}
+{{> tv}}
+{{> overlays}}
+</body>
+</html>

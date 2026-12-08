@@ -1,0 +1,25 @@
+<dialog class="tv" id="tv" aria-labelledby="tv-title">
+  <div class="tv__set">
+    <div class="tv__screen">
+      <img class="tv__poster" alt="">
+      <canvas class="tv__static" width="192" height="108" aria-hidden="true"></canvas>
+      <div class="tv__glass" aria-hidden="true"></div>
+      <p class="tv__osd" aria-hidden="true"></p>
+    </div>
+    <div class="tv__side">
+      <p class="tv__brand">PAUSE <span>BREAK</span></p>
+      <div class="tv__info">
+        <p class="tv__code"></p>
+        <h2 class="tv__title" id="tv-title">The backup feed</h2>
+        <p class="tv__show"></p>
+      </div>
+      <div class="tv__knobs">
+        <button class="tv__knob" type="button" data-tv="down"><i aria-hidden="true">−</i>CH DOWN</button>
+        <button class="tv__knob" type="button" data-tv="up"><i aria-hidden="true">+</i>CH UP</button>
+      </div>
+      <p class="tv__links"><a data-tv-link="watch" href="{{YOUTUBE}}" target="_blank" rel="noopener">Watch on YouTube</a><a data-tv-link="list" href="{{BLOCK_PLAYLIST}}" target="_blank" rel="noopener">All episodes of this show</a></p>
+      <div class="tv__grille" aria-hidden="true"></div>
+      <button class="tv__power" type="button" data-tv="close">POWER OFF</button>
+    </div>
+  </div>
+</dialog>
