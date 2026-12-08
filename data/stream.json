@@ -1,0 +1,26 @@
+{
+  "channel": "pausebreaktv",
+  "display": "PauseBreakTV",
+  "url": "https://www.twitch.tv/PauseBreakTV",
+  "chat": "https://www.twitch.tv/popout/pausebreaktv/chat?popout=",
+  "next": {
+    "title": "Launch night",
+    "start": null,
+    "minutes": 90,
+    "line": "The network signs on live for the first time. New Mug Network episodes watched with chat, and a look at how a cartoon gets made.",
+    "rundown": [
+      {"at": 0, "seg": "Please stand by", "src": "GFX", "note": "The servers start their break. Countdown on screen."},
+      {"at": 10, "seg": "Cold open", "src": "VTR", "note": "Somebody presses Pause/Break."},
+      {"at": 12, "seg": "Sign-on", "src": "CAM 1", "note": "The host explains the whole network in two minutes. Allegedly."},
+      {"at": 20, "seg": "The Mug Network premiere", "src": "VTR", "note": "New episodes, watched together with chat."},
+      {"at": 50, "seg": "How a cartoon gets made", "src": "CAM 1 + GFX", "note": "Clay, code and a concerning amount of tea, live."},
+      {"at": 70, "seg": "Chat roll call", "src": "CAM 1", "note": "Questions, plus chat picks what we make next."},
+      {"at": 85, "seg": "Sign-off", "src": "GFX", "note": "The servers come back on. Cartoons return at 6."}
+    ]
+  },
+  "log": [
+    {"date": "2026-12-07", "code": "LOG-001", "text": "Call sign PauseBreakTV assigned. The channel signed on with Twitch."},
+    {"date": "2026-12-07", "code": "LOG-002", "text": "Master control built. Nobody has pressed the big red button yet."},
+    {"date": "2026-12-07", "code": "LOG-003", "text": "Launch night rundown filed as a draft. The date goes up here first."}
+  ]
+}

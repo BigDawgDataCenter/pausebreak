@@ -29,7 +29,8 @@ or show's names, logos, characters or art.
 - `src/assets/js/site.js` does only what depends on the clock: day or night, the
   countdown, tonight's guide, "new" badges, the uptime bars, and the TV player.
 - No cookies, no storage, no trackers, nothing from another site until a visitor presses
-  play (then the episode loads from youtube-nocookie.com). Each page's
+  play (then the episode loads from youtube-nocookie.com). The live page is the one
+  exception, see below. Each page's
   Content-Security-Policy allows exactly its one inline script.
 
 ```
@@ -37,6 +38,19 @@ python3 -m unittest discover -s tests       # tests
 python3 scripts/refresh_episodes.py --dry-run
 python3 scripts/build.py --out _site        # then serve _site/ with any static server
 ```
+
+## The live page
+
+`/live/` is **master control** for PauseBreakTV, the network's live channel on Twitch: an
+ON AIR sign that lights up, a program monitor with a test card while we're off air, the
+next broadcast with a countdown, its rundown, a patch bay of links and a station log.
+
+- `data/stream.json` holds the channel, the next broadcast (`start` is an ISO time with an
+  offset, or `null` for "date coming soon"), its rundown and the station log.
+- `src/assets/js/live.js` asks decapi.me for the channel's uptime once a minute while the
+  page is visible. Nothing from Twitch loads until a visitor presses **Tune in** (on screens
+  under 400 px that button just opens Twitch, since Twitch's player needs 400 px).
+- Only this page's Content-Security-Policy allows decapi.me and player.twitch.tv.
 
 ## Deploys
 

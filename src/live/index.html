@@ -1,0 +1,160 @@
+<!--
+title: PauseBreakTV · Live on Twitch · Pause Break
+desc: Master control for Pause Break's live channel on Twitch: launch nights, new episodes watched with chat, and the people behind the cartoons.
+path: /live/
+mode: night
+csp: live
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+<script src="{{BASE}}/assets/js/live.js?v={{V}}" defer></script>
+</head>
+<body data-page="live" data-fixed-mode data-live="checking">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="strip">
+  <div class="wrap strip__in">
+    <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">MASTER CONTROL / CH 02</span></p>
+    <p class="strip__now">
+      <span class="strip__state mc-state"><i class="dot" aria-hidden="true"></i><span data-live-text>PAUSEBREAKTV: ON TWITCH</span></span>
+      <span class="strip__feed">LIVE ON TWITCH</span>
+      <span class="strip__clock needs-js" data-clock></span>
+    </p>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    {{> menu}}
+    <nav class="nav" id="nav" aria-label="Main">
+      <ul>
+        <li><a href="{{BASE}}/">Home</a></li>
+        <li><a href="{{BASE}}/mug-network/">The Mug Network</a></li>
+        <li><a href="#rundown">Rundown</a></li>
+        <li><a href="#patch">Follow</a></li>
+        <li><a class="nav__feed" href="{{TWITCH}}">Watch on Twitch</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="mc" aria-labelledby="mc-title">
+    <div class="wrap mc__in">
+      <div class="mc__copy">
+        <p class="kicker">CH 02 · PAUSE BREAK, LIVE ON TWITCH</p>
+        <h1 id="mc-title" tabindex="-1">Master control</h1>
+        <p class="lede">When the network goes live, it happens here on {{TWITCH_HANDLE}}: launch nights, new episodes watched with chat, and the people behind the cartoons.</p>
+      </div>
+      <div class="onair" aria-hidden="true"><span class="onair__text">ON AIR</span></div>
+
+      <div class="desk">
+        <div class="mon pgm">
+          <p class="mon__label"><span class="mon__src">PGM</span><span data-pgm-label>PROGRAM</span></p>
+          <div class="pgm__screen" id="pgm">
+            <div class="testcard" aria-hidden="true">
+              <div class="testcard__bars"></div>
+              <div class="testcard__ring">{{IMG_TESTCARD_KEY}}</div>
+              <p class="testcard__ident">PAUSEBREAKTV</p>
+            </div>
+            <p class="pgm__stamp" data-stamp>ON TWITCH</p>
+            <div class="oncard" data-slate="on" hidden>
+              <p class="oncard__live"><i aria-hidden="true"></i>LIVE</p>
+              <p class="oncard__title" data-live-title>PauseBreakTV is on air</p>
+              <p class="oncard__game" data-live-game></p>
+              <a class="btn btn--go" href="{{TWITCH}}" data-tune>{{> icon-play}}Tune in</a>
+            </div>
+          </div>
+          <div class="pgm__info">
+            <p class="pgm__status" data-pgm-status><span class="no-js">Live status needs JavaScript. Twitch always knows.</span><span class="needs-js">Checking the signal…</span></p>
+            <div class="btn-row">
+              <button class="btn btn--line" type="button" data-power hidden>Power off the player</button>
+              <a class="btn btn--go" href="{{TWITCH}}" data-follow>Follow on Twitch</a>
+              <a class="btn btn--line" href="{{TWITCH_CHAT}}">Open the chat</a>
+            </div>
+          </div>
+          <div class="console" aria-hidden="true">
+            <p class="console__keys"><span data-key="cam1">CAM 1</span><span data-key="cam2">CAM 2</span><span data-key="vtr">VTR</span><span data-key="gfx">GFX</span><span data-key="bars">BARS</span><span data-key="pgm">TAKE</span></p>
+            <p class="vu"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p>
+          </div>
+        </div>
+
+        <div class="pvw">
+          <div class="mon">
+            <p class="mon__label"><span class="mon__src">PVW</span><span>NEXT BROADCAST</span></p>
+            <div class="mon__body">
+              <h2 class="mon__h">{{NEXT_TITLE}}</h2>
+              <p class="mon__when">{{NEXT_WHEN}}</p>
+              <p class="mon__count needs-js" data-next-count hidden></p>
+              <p>{{NEXT_LINE}}</p>
+              <a class="small-link" href="#rundown">See the rundown</a>
+            </div>
+          </div>
+          <div class="mon">
+            <p class="mon__label"><span class="mon__src">VTR</span><span>CH 01 · NEWEST ON PAUSE BREAK</span></p>
+            <div class="mon__body">
+              {{VTR_MONITOR}}
+            </div>
+          </div>
+          <div class="mon">
+            <p class="mon__label"><span class="mon__src">AUX</span><span>CHAT</span></p>
+            <div class="mon__body">
+              <p>The chat lives on Twitch. House rule: lead with love.</p>
+              <a class="small-link" href="{{TWITCH_CHAT}}">Open the chat</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="rundown" aria-labelledby="rundown-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="rundown-title">Rundown: {{NEXT_TITLE}}</h2>
+        <p class="label">DRAFT · ABOUT {{NEXT_MINUTES}} MIN · {{NEXT_WHEN}}</p>
+      </div>
+      <p class="rundown__line">{{NEXT_LINE}} Times count from the moment we go live.</p>
+      <ol class="rundown">
+{{RUNDOWN}}
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="patch" aria-labelledby="patch-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="patch-title">Patch bay</h2>
+        <p class="label">WHERE THE SIGNAL GOES</p>
+      </div>
+      <ul class="patch">
+        <li><a class="patch__jack patch__jack--live" href="{{TWITCH}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">Twitch</span><span class="patch__note">@{{TWITCH_HANDLE}} · live broadcasts</span></a></li>
+        <li><a class="patch__jack" href="{{YOUTUBE}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">YouTube</span><span class="patch__note">@PauseBreakTV · the network</span></a></li>
+        <li><a class="patch__jack" href="{{X}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">X</span><span class="patch__note">@PauseBreakTV · notices</span></a></li>
+        <li><a class="patch__jack" href="{{BLOCK_PLAYLIST}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The Mug Network</span><span class="patch__note">Slot 01 · on {{BLOCK_CHANNEL_NAME}}</span></a></li>
+        <li><a class="patch__jack" href="{{BASE}}/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The backup feed</span><span class="patch__note">Cartoons, Mon to Thu, 6 PM ET</span></a></li>
+      </ul>
+      <p class="notice notice--dashed"><b>HOW TO CATCH IT LIVE</b>Follow {{TWITCH_HANDLE}} on Twitch and turn on notifications. Twitch pings you the second we go on air.</p>
+    </div>
+  </section>
+
+  <section class="band" id="station-log" aria-labelledby="slog-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="slog-title">Station log</h2>
+        <p class="label">TRANSMISSION RECORD · NEWEST FIRST</p>
+      </div>
+      <ul class="slog">
+{{STATION_LOG}}
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script type="application/json" id="pb-live">{{LIVE_DATA}}</script>
+{{> foot}}
+{{> tv}}
+{{> overlays}}
+</body>
+</html>
