@@ -149,9 +149,11 @@ class Site:
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
 
     @staticmethod
-    def csp(script: str, live: bool = False) -> str:
+    def csp(script: str, live: bool = False, control: str = "") -> str:
         """live=True is the live page: it may ask decapi.me whether the channel is on air,
-        and it may show the Twitch player (only after a press, see assets/js/live.js)."""
+        and it may show the Twitch player (only after a press, see assets/js/live.js).
+        control is the points server's https origin: only the redeem page and the overlay
+        get it (and its wss twin) in connect-src."""
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
         return "; ".join([
             "default-src 'self'",
@@ -159,7 +161,8 @@ class Site:
             "style-src 'self'",
             "img-src 'self' data:",
             "font-src 'self'",
-            "connect-src 'self' https://decapi.me" if live else "connect-src 'self'",
+            "connect-src 'self' https://decapi.me" if live else (
+                f"connect-src 'self' {control} {control.replace('https://', 'wss://', 1)}" if control else "connect-src 'self'"),
             "frame-src https://www.youtube-nocookie.com https://player.twitch.tv" if live else "frame-src https://www.youtube-nocookie.com",
             "media-src 'none'",
             "object-src 'none'",
@@ -181,6 +184,13 @@ class Site:
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+    def control(self) -> str:
+        """The points server (control/ in this repo, a Cloudflare Worker): an https origin or empty."""
+        c = str(self.stream.get("control") or "").rstrip("/")
+        if c and not re.fullmatch(r"https://[a-z0-9.-]+", c):
+            raise BuildError("data/stream.json: control must look like https://name.example")
+        return c
 
     # ---- the live channel (data/stream.json) ----
     def live_json(self) -> str:
@@ -402,7 +412,9 @@ class Site:
             "OG_IMAGE": esc(net["url"].rstrip("/") + "/assets/img/share-1200x630.jpg"),
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
-            "CSP": self.csp(script, live=meta.get("csp") == "live"),
+            "CSP": self.csp(script, live=meta.get("csp") == "live",
+                            control=self.control() if meta.get("csp") == "control" else ""),
+            "CONTROL": esc(self.control()),
             "DATA": self.data_json(),
             "YOUTUBE": esc(net["youtube"]),
             "X": esc(net["x"]),

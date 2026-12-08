@@ -1,0 +1,23 @@
+# Pause Break control (points, redemptions, overlay feed). Deployed by .github/workflows/control.yml.
+name = "pausebreak-control"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+CHANNEL_LOGIN = "pausebreaktv"
+ADMINS = "pausebreaktv"
+# SHA-256 (hex) of goober's key; the key itself stays on Walley. Empty = goober locked out.
+BOT_KEY_SHA256 = ""
+ALLOWED_ORIGINS = "https://pausebreak.bigdaddydatacenter.com,https://bigdawgdatacenter.github.io,http://localhost:8000"
+
+[[durable_objects.bindings]]
+name = "STATION"
+class_name = "Station"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Station"]
+
+# Secrets (set with `wrangler secret put`, never committed):
+#   TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
