@@ -9,7 +9,7 @@ account_id = "b265b60674ba6c3d5105edbd88109435"
 [vars]
 CHANNEL_LOGIN = "pausebreaktv"
 # The Twitch app "PauseBreakTV Points" (Public client, PKCE): its Client ID is public by design.
-TWITCH_CLIENT_ID = ""
+TWITCH_CLIENT_ID = "6lis8hi1o855facag8pce1nrp2zov3"  # Twitch app "PauseBreakTV Points" on PauseBreakTV (Public, PKCE; client IDs are public)
 ADMINS = "pausebreaktv"
 # SHA-256 (hex) of goober's key; the key itself stays on Walley. Empty = goober locked out.
 BOT_KEY_SHA256 = "7d2e7d3035a3b669bbf7da6b8d04e27f3e972e746c1f55a13b8afdc8fb3c7421"
