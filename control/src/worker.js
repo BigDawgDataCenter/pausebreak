@@ -162,8 +162,12 @@ export class Station extends DurableObject {
     return this.ledger.session(await sha256(t));
   }
 
-  botOk(request, url) {
+  // goober's key never has to travel: Walley makes it, and only its SHA-256 goes in wrangler.toml
+  // (BOT_KEY_SHA256). A plain BOT_KEY secret works too (local testing).
+  async botOk(request, url) {
     const key = bearer(request) || (url.pathname === '/ws/bot' ? url.searchParams.get('key') || '' : '');
+    if (key.length < 32) return false;
+    if (this.env.BOT_KEY_SHA256) return safeEqual(await sha256(key), String(this.env.BOT_KEY_SHA256).toLowerCase());
     return safeEqual(key, this.env.BOT_KEY || '');
   }
 
@@ -276,7 +280,7 @@ export class Station extends DurableObject {
 
       // ---- goober ----
       if (p.startsWith('/api/bot/') || p === '/ws/bot') {
-        if (!this.botOk(request, url)) return this.json(request, { ok: false, error: 'bad_key' }, 401);
+        if (!(await this.botOk(request, url))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
         if (p === '/ws/bot') return this.socket(request, 'bot');
         if (p === '/api/bot/activity' && m === 'POST') {
           const b = await request.json();

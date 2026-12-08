@@ -7,7 +7,7 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 - `src/rewards.js`: the menu (costs, cooldowns) and how points are earned. Change it here.
 - `src/ledger.js`: the points logic. `src/worker.js`: HTTP routes, Twitch login, sockets.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
-- Run locally: put `BOT_KEY=...` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
+- Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
   `DEV_LOGIN=1` opens `/auth/dev?login=name&return=<page>`; never set it on the real Worker.
 - Deploy: `.github/workflows/control.yml` on every push to main that touches `control/`.
 
@@ -30,5 +30,6 @@ Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points
 2. A Twitch app at dev.twitch.tv/console (the account needs 2FA): category Website Integration,
    OAuth redirect `https://pausebreak-control.<subdomain>.workers.dev/auth/callback`.
 3. Repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `TWITCH_CLIENT_ID`,
-   `TWITCH_CLIENT_SECRET`, `BOT_KEY`. Run the "Deploy the points server" workflow.
+   `TWITCH_CLIENT_SECRET`. goober's key is made on Walley; only its SHA-256 goes in
+   `wrangler.toml` as `BOT_KEY_SHA256`. Run the "Deploy the points server" workflow.
 4. Put the Worker's address in `data/stream.json` as `"control"`; the site picks it up.
