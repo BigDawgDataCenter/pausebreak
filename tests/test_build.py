@@ -90,9 +90,15 @@ class BuildTest(unittest.TestCase):
         self.assertIn('<form class="appeal needs-js" id="appeal">', text)
         self.assertNotRegex(text, r"<form[^>]*\baction=")
         self.assertIn("form-action 'none'", text)
-        self.assertNotIn("pausebreaknetwork@", text)  # appeal.js puts the address together
+        self.assertNotIn("support@bigdaddydatacenter.com", text)  # appeal.js puts the address together
+        self.assertNotIn("gmail", text.lower())
         js = (out / "assets" / "js" / "appeal.js").read_text(encoding="utf-8")
-        self.assertNotIn("pausebreaknetwork@", js)
+        self.assertNotIn("support@bigdaddydatacenter.com", js)
+        self.assertIn("['support', 'bigdaddydatacenter.com'].join('@')", js)
+        self.assertNotIn("gmail", js.lower())
+        privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("support inbox", privacy)
+        self.assertNotIn("Gmail", privacy)
         for call in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "cookie"):
             self.assertNotIn(call, js)
         for page in PAGES:
