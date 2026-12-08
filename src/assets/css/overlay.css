@@ -1,5 +1,6 @@
 /* PauseBreakTV overlay: a see-through 1920x1080 page for OBS. Everything sits on top of the stream. */
 @font-face { font-family: "Archivo Black"; src: url("../fonts/archivo-black-latin.woff2") format("woff2"); font-display: block; }
+/* Own page rules, so it never needs the CSS OBS injects (our CSP blocks inline styles). Master Control loads this page as a 1920x1080 browser source: keep the size and address. */
 html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
 body { font-family: "Archivo Black", system-ui, sans-serif; color: #ece6d6; }
 .stage { position: absolute; inset: 0; pointer-events: none; }
