@@ -153,6 +153,14 @@ class BuildTest(unittest.TestCase):
         site.eps[0]["title"] = "</script><b>x"
         self.assertNotIn("</script>", site.data_json())
 
+    def test_day_mode_opts_out_of_forced_dark(self):
+        # Chrome's dark mode for websites repainted the cream day page brown;
+        # "only light" on the day root tells it to leave the page alone
+        css = (ROOT / "src" / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        day = re.search(r'html\[data-mode="day"\]\s*\{([^}]*)\}', css)
+        self.assertIsNotNone(day)
+        self.assertRegex(day.group(1), r"color-scheme:\s*only light;")
+
 
 if __name__ == "__main__":
     unittest.main()
