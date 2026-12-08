@@ -8,6 +8,7 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 - `src/ledger.js`: the points logic. `src/worker.js`: HTTP routes, Twitch login, sockets.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
 - Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
+  `TWITCH_ID_URL`, `TWITCH_API_URL` and `DECAPI_URL` point it at a fake Twitch for tests.
   `DEV_LOGIN=1` opens `/auth/dev?login=name&return=<page>`; never set it on the real Worker.
 - Deploy: `.github/workflows/control.yml` on every push to main that touches `control/`.
 
@@ -27,9 +28,15 @@ Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points
 ## Turning it on
 
 1. Cloudflare account (free) + an API token from the "Edit Cloudflare Workers" template.
-2. A Twitch app at dev.twitch.tv/console (the account needs 2FA): category Website Integration,
-   OAuth redirect `https://pausebreak-control.<subdomain>.workers.dev/auth/callback`.
-3. Repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `TWITCH_CLIENT_ID`,
-   `TWITCH_CLIENT_SECRET`. goober's key is made on Walley; only its SHA-256 goes in
-   `wrangler.toml` as `BOT_KEY_SHA256`. Run the "Deploy the points server" workflow.
+   Put the account id in `wrangler.toml` (`account_id`), and the token in the repository
+   secret `CLOUDFLARE_API_TOKEN`. Never move a domain's nameservers to Cloudflare for this:
+   the Worker lives on workers.dev, so DNS at GoDaddy (sites, Google email) stays as is.
+2. A Twitch app at dev.twitch.tv/console on PauseBreakTV (needs 2FA): category Website
+   Integration, client type **Public** (PKCE, no secret), redirect
+   `https://pausebreak-control.<subdomain>.workers.dev/auth/callback` (+ `http://localhost:8787/auth/callback`
+   for local tests). Its Client ID goes in `wrangler.toml` as `TWITCH_CLIENT_ID`.
+3. Push to main (or run the "Deploy the points server" workflow).
 4. Put the Worker's address in `data/stream.json` as `"control"`; the site picks it up.
+
+Live check: goober's stream.online/offline report wins while fresh (10 min); otherwise the Worker
+asks decapi.me once a minute (Helix instead, if a Confidential app's `TWITCH_CLIENT_SECRET` is set).
