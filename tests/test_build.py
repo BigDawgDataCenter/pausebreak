@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import build  # noqa: E402
 
-PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html", "404.html"]
+PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html",
+         "appeals/index.html", "404.html"]
 
 
 class BuildTest(unittest.TestCase):
@@ -79,6 +80,22 @@ class BuildTest(unittest.TestCase):
             self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text, page)
             if page != "live/index.html":
                 self.assertIn('href="/live/"', text, page)
+
+    def test_appeals_page_writes_an_email_without_showing_the_address(self):
+        out = self.built()
+        text = (out / "appeals" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('src="/assets/js/appeal.js?v=t3st"', text)
+        self.assertIn('<form class="appeal needs-js" id="appeal">', text)
+        self.assertNotRegex(text, r"<form[^>]*\baction=")
+        self.assertIn("form-action 'none'", text)
+        self.assertNotIn("pausebreaknetwork@", text)  # appeal.js puts the address together
+        js = (out / "assets" / "js" / "appeal.js").read_text(encoding="utf-8")
+        self.assertNotIn("pausebreaknetwork@", js)
+        for call in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "cookie"):
+            self.assertNotIn(call, js)
+        for page in PAGES:
+            self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
+        self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
     def test_next_broadcast_time_reads_in_eastern(self):
         site = build.Site("t3st")
