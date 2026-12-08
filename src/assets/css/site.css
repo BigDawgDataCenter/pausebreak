@@ -641,6 +641,9 @@ html[data-mode="day"] .mini-key { background: var(--red); box-shadow: 0 4px 0 va
 /* ---------- touch: 44px tap targets, readable small print, press states ---------- */
 .brand { display: inline-block; line-height: 44px; }
 .foot__about .brand { align-self: flex-start; }
+.nav ul { align-items: center; }
+.nav li { display: flex; }
+.nav a, .nav button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
 .linklike, .small-link, .where__card h3 a { position: relative; }
 .linklike::after, .small-link::after, .where__card h3 a::after { content: ""; position: absolute; inset: -13px -8px; }
 .inc__meta { gap: 10px; }
