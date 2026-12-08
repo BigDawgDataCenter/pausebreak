@@ -3,6 +3,8 @@ name = "pausebreak-control"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+# Cloudflare account "Tyler@bigdaddydatacenter.com's Account" (made 12/8/2026, free plan); workers.dev subdomain tyler-b26
+account_id = "b265b60674ba6c3d5105edbd88109435"
 
 [vars]
 CHANNEL_LOGIN = "pausebreaktv"
