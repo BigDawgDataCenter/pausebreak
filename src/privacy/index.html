@@ -1,6 +1,6 @@
 <!--
 title: Privacy · Pause Break
-desc: What this site does with your visit: nothing much. No cookies, no trackers, no ads. YouTube loads only when you press play.
+desc: What this site does with your visit: nothing much. No cookies, no trackers, no ads. YouTube and Twitch load only when you press play.
 path: /privacy/
 mode: clock
 -->
@@ -20,9 +20,13 @@ mode: clock
     <ul>
       <li>No cookies, no local storage, no analytics, no ads and no sign-ups.</li>
       <li>No fonts, scripts or pictures from anybody else. Everything on the page comes from this site.</li>
+      <li>One exception, on the live page only: a small check with decapi.me to see whether we are on air (below).</li>
     </ul>
     <h2>The video player</h2>
     <p>Nothing from YouTube loads until you press play. When you do, the episode loads from YouTube's privacy-enhanced mode (youtube-nocookie.com), and from then on YouTube's own privacy policy covers that video. Links to YouTube and X take you to those sites, where their policies apply.</p>
+    <h2>The live page</h2>
+    <p>While the <a href="{{BASE}}/live/">live page</a> is open, your browser asks decapi.me, a small public Twitch helper, whether PauseBreakTV is on air: about once a minute, only while the tab is visible, with no cookies. Like any website, decapi.me sees your IP address when it answers. When we are live, it also asks for the stream's title and category.</p>
+    <p>Nothing from Twitch loads until you press Tune in. Then the Twitch player loads from player.twitch.tv, and Twitch's own privacy notice covers it. Power off the player and it is gone. The chat and follow buttons are plain links to Twitch.</p>
     <h2>Day and night</h2>
     <p>The page reads your device's clock to decide whether the servers are on break (6 PM to 6 AM Eastern). That happens inside your browser. Nothing is sent or saved. If you press Pause/Break yourself, it lasts until you leave the page.</p>
     <h2>Hosting</h2>

@@ -36,13 +36,14 @@ SRC = ROOT / "src"
 PARTIALS = SRC / "_partials"
 SHOWS_PATH = ROOT / "data" / "shows.json"
 EPISODES_PATH = ROOT / "data" / "episodes.json"
+STREAM_PATH = ROOT / "data" / "stream.json"  # the live channel on Twitch
 
 ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
 
 FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
 INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
-RAW = {"MODE_SCRIPT", "DATA", "CSP"}  # filled in last, never checked for leftover braces
+RAW = {"MODE_SCRIPT", "DATA", "CSP", "LIVE_DATA"}  # filled in last, never checked for leftover braces
 
 # images: name -> (file stem, widths, intrinsic size of the largest, sizes)
 IMAGES = {
@@ -72,6 +73,7 @@ class Site:
         self.v = version
         self.base = base
         self.cfg = json.loads(SHOWS_PATH.read_text(encoding="utf-8"))
+        self.stream = json.loads(STREAM_PATH.read_text(encoding="utf-8"))
         archive = json.loads(EPISODES_PATH.read_text(encoding="utf-8"))
         self.tz = ZoneInfo(self.cfg["air"]["tz"])
         self.shows = sorted(self.cfg["shows"], key=lambda s: s["ch"])
@@ -147,7 +149,9 @@ class Site:
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
 
     @staticmethod
-    def csp(script: str) -> str:
+    def csp(script: str, live: bool = False) -> str:
+        """live=True is the live page: it may ask decapi.me whether the channel is on air,
+        and it may show the Twitch player (only after a press, see assets/js/live.js)."""
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
         return "; ".join([
             "default-src 'self'",
@@ -155,8 +159,8 @@ class Site:
             "style-src 'self'",
             "img-src 'self' data:",
             "font-src 'self'",
-            "connect-src 'self'",
-            "frame-src https://www.youtube-nocookie.com",
+            "connect-src 'self' https://decapi.me" if live else "connect-src 'self'",
+            "frame-src https://www.youtube-nocookie.com https://player.twitch.tv" if live else "frame-src https://www.youtube-nocookie.com",
             "media-src 'none'",
             "object-src 'none'",
             "base-uri 'none'",
@@ -177,6 +181,62 @@ class Site:
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+    # ---- the live channel (data/stream.json) ----
+    def live_json(self) -> str:
+        s = self.stream
+        payload = {
+            "channel": s["channel"],
+            "display": s["display"],
+            "url": s["url"],
+            "chat": s["chat"],
+            "next": {k: s["next"].get(k) for k in ("title", "start", "minutes")},
+        }
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+    def next_when(self) -> str:
+        start = self.stream["next"].get("start")
+        if not start:
+            return "Date coming soon"
+        t = datetime.fromisoformat(start.replace("Z", "+00:00")).astimezone(self.tz)
+        hour = f"{t.hour % 12 or 12}" + (f":{t.minute:02d}" if t.minute else "")
+        return f"{t.strftime('%a')}, {t.strftime('%b')} {t.day} · {hour} {'PM' if t.hour >= 12 else 'AM'} ET"
+
+    def rundown(self) -> str:
+        rows = []
+        for r in self.stream["next"].get("rundown", []):
+            at = int(r["at"])
+            rows.append(
+                f'<li class="rundown__row"><span class="rundown__at">{at // 60:02d}:{at % 60:02d}</span>'
+                f'<span class="rundown__seg">{esc(r["seg"])}</span>'
+                f'<span class="rundown__src">{esc(r["src"])}</span>'
+                f'<span class="rundown__note">{esc(r["note"])}</span></li>'
+            )
+        return "\n".join(rows)
+
+    def station_log(self) -> str:
+        rows = []
+        for e in reversed(self.stream.get("log", [])):  # newest first
+            d = datetime.fromisoformat(e["date"])
+            rows.append(
+                f'<li class="slog__row"><span class="slog__code">{esc(e["code"])}</span>'
+                f'<time class="slog__date" datetime="{esc(e["date"])}">{d.strftime("%b").upper()} {d.day}</time>'
+                f'<span class="slog__text">{esc(e["text"])}</span></li>'
+            )
+        return "\n".join(rows)
+
+    def vtr_monitor(self) -> str:
+        ep = self.eps[0]
+        s = self.show[ep["show"]]
+        return (
+            f'<a class="mon__vtr" href="{self.watch(ep)}" data-play="latest" '
+            f'aria-label="Play the newest Pause Break episode: {esc(ep["title"])}, {esc(s["name"])}">'
+            f'<img src="{self.asset(f"img/show-{s["key"]}-480.webp")}" width="480" height="270" alt="" '
+            f'loading="lazy" decoding="async">'
+            f'<span class="mon__ep">{esc(s["name"])} · EP {int(ep.get("ep") or 0)}</span>'
+            f'<span class="mon__title">{esc(ep["title"])}</span></a>'
+        )
 
     # ---- rendered parts ----
     def guide_static(self) -> str:
@@ -342,7 +402,7 @@ class Site:
             "OG_IMAGE": esc(net["url"].rstrip("/") + "/assets/img/share-1200x630.jpg"),
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
-            "CSP": self.csp(script),
+            "CSP": self.csp(script, live=meta.get("csp") == "live"),
             "DATA": self.data_json(),
             "YOUTUBE": esc(net["youtube"]),
             "X": esc(net["x"]),
@@ -366,6 +426,18 @@ class Site:
             "IMG_CART": self.img("cart", "cart__img", "A clay TV and VCR on a school AV cart, parked in a dark server aisle"),
             "IMG_KEY_UP": self.img("key-up", "key__up", ""),
             "IMG_KEY_DOWN": self.img("key-down", "key__down", ""),
+            "TWITCH": esc(self.stream["url"]),
+            "TWITCH_CHAT": esc(self.stream["chat"]),
+            "TWITCH_HANDLE": esc(self.stream["display"]),
+            "LIVE_DATA": self.live_json(),
+            "NEXT_TITLE": esc(self.stream["next"]["title"]),
+            "NEXT_LINE": esc(self.stream["next"]["line"]),
+            "NEXT_WHEN": esc(self.next_when()),
+            "NEXT_MINUTES": str(int(self.stream["next"].get("minutes") or 90)),
+            "RUNDOWN": self.rundown(),
+            "STATION_LOG": self.station_log(),
+            "VTR_MONITOR": self.vtr_monitor(),
+            "IMG_TESTCARD_KEY": self.img("key-up", "testcard__key", ""),
         }
 
     def render(self, path: Path) -> str:

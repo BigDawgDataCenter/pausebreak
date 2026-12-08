@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import build  # noqa: E402
 
-PAGES = ["index.html", "mug-network/index.html", "privacy/index.html", "404.html"]
+PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html", "404.html"]
 
 
 class BuildTest(unittest.TestCase):
@@ -49,6 +49,48 @@ class BuildTest(unittest.TestCase):
         self.assertIn('href="/pausebreak/assets/css/site.css?v=t3st"', text)
         self.assertIn('href="/pausebreak/mug-network/"', text)
         self.assertNotRegex(text, r'(?:href|src)="/(?!pausebreak/|/)')
+
+    def test_only_the_live_page_may_reach_twitch(self):
+        out = self.built()
+        for page in PAGES:
+            text = (out / page).read_text(encoding="utf-8")
+            policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
+            if page == "live/index.html":
+                self.assertIn("connect-src 'self' https://decapi.me;", policy)
+                self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
+            else:
+                self.assertIn("connect-src 'self';", policy, page)
+                self.assertNotIn("twitch", policy, page)
+                self.assertNotIn("decapi", policy, page)
+
+    def test_live_page_carries_its_data_and_script(self):
+        out = self.built()
+        text = (out / "live" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('src="/assets/js/live.js?v=t3st"', text)
+        self.assertIn('<script type="application/json" id="pb-live">{"channel":"pausebreaktv"', text)
+        self.assertIn('class="rundown__row"', text)
+        self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text)
+        self.assertTrue((out / "assets" / "js" / "live.js").exists())
+
+    def test_every_page_links_twitch_and_the_live_page(self):
+        out = self.built()
+        for page in PAGES:
+            text = (out / page).read_text(encoding="utf-8")
+            self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text, page)
+            if page != "live/index.html":
+                self.assertIn('href="/live/"', text, page)
+
+    def test_next_broadcast_time_reads_in_eastern(self):
+        site = build.Site("t3st")
+        site.stream["next"]["start"] = "2026-12-10T23:00:00Z"
+        self.assertEqual(site.next_when(), "Thu, Dec 10 · 6 PM ET")
+        site.stream["next"]["start"] = None
+        self.assertEqual(site.next_when(), "Date coming soon")
+
+    def test_live_data_cannot_close_its_script(self):
+        site = build.Site("t3st")
+        site.stream["next"]["title"] = "</script><b>x"
+        self.assertNotIn("</script>", site.live_json())
 
     def test_episode_data_cannot_close_its_script(self):
         site = build.Site("t3st")
