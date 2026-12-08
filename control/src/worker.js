@@ -80,6 +80,12 @@ export class Station extends DurableObject {
     return (this.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
 
+  // the site's own desk (first allowed origin), for logins that come back without a known page
+  get deskUrl() {
+    const first = this.origins()[0] || '';
+    return /^https:\/\/[a-z0-9.-]+$/.test(first) ? `${first}/redeem/` : null;
+  }
+
   cors(request) {
     const origin = request.headers.get('origin');
     const h = { 'Vary': 'Origin' };
@@ -242,7 +248,12 @@ export class Station extends DurableObject {
     const state = url.searchParams.get('state') || '';
     const saved = /^[0-9a-f]{32}$/.test(state) ? this.ledger.get(`oauth:${state}`) : null;
     if (saved) this.ledger.del(`oauth:${state}`);
-    if (!saved || Date.now() - saved.at > 600000) return new Response('That login link expired. Go back and press Log in again.', { status: 400 });
+    if (!saved || Date.now() - saved.at > 600000) {
+      // a consent screen left open too long: back to the desk with a note instead of a bare error page
+      const back = saved?.ret || this.deskUrl;
+      if (back) return Response.redirect(`${back}#pb_error=expired`, 302);
+      return new Response('That login link expired. Go back and press Log in again.', { status: 400 });
+    }
     const code = url.searchParams.get('code');
     if (!code) return Response.redirect(`${saved.ret}#pb_error=denied`, 302);
     const form = {

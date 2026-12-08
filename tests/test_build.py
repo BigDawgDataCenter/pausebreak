@@ -125,6 +125,15 @@ class BuildTest(unittest.TestCase):
             if page != "redeem/index.html":
                 self.assertNotIn("workers.dev", policy(out, page), page)
 
+    def test_overlay_page_needs_no_css_from_obs(self):
+        # OBS injects its default CSS as an inline style, which the page's CSP refuses,
+        # so the overlay's own stylesheet must make the page see-through and fixed-size.
+        css = (ROOT / "src" / "assets" / "css" / "overlay.css").read_text(encoding="utf-8")
+        rule = re.search(r"^html, body \{([^}]*)\}", css, re.M)
+        self.assertIsNotNone(rule)
+        for decl in ("margin: 0", "width: 1920px", "height: 1080px", "overflow: hidden", "background: transparent"):
+            self.assertIn(decl, rule.group(1), decl)
+
     def test_control_address_must_be_plain_https(self):
         site = build.Site("t3st")
         for bad in ("http://x.dev", "https://x.dev/path", "https://x.dev; script-src *", "javascript:alert(1)"):

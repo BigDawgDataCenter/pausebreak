@@ -98,6 +98,16 @@ test('admin tests are free and skip the gates', () => {
   assert.equal(r.fx.test, true);
 });
 
+test('owner test fires stay off the public tape', () => {
+  const { L, clock } = fresh();
+  assert.equal(L.redeem(ann, 'key', null, { admin: true, test: true, source: 'test' }).ok, true);
+  assert.equal(L.redeem(ann, 'rimshot', null, { admin: true, test: true }).ok, true); // test flag alone is enough
+  assert.equal(L.feed().length, 0);
+  clock.tick(60_000);
+  assert.equal(L.redeem(bob, 'rimshot', null, { live: true, source: 'chat' }).ok, true);
+  assert.deepEqual(L.feed().map((f) => f.display_name), ['Bob']);
+});
+
 test('leaderboard, rank and forget', () => {
   const { L } = fresh();
   L.touch(ann); L.touch(bob); L.add('222', 50);
