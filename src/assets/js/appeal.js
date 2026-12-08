@@ -8,7 +8,7 @@
   const form = document.getElementById('appeal');
   if (!form) return;
 
-  const TO = ['pausebreaknetwork', 'gmail.com'].join('@');
+  const TO = ['support', 'bigdaddydatacenter.com'].join('@');
   const $ = (sel) => form.querySelector(sel);
   const status = $('[data-status]');
   const copybox = $('[data-copybox]');
