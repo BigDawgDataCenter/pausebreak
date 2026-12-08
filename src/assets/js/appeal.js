@@ -67,7 +67,7 @@
       'Why lift it:',
       clean(form.elements.why.value),
     ];
-    if (note) lines.push('', 'Mod report:', note);
+    if (note) lines.push('', 'About the bot or a VIP:', note);
     lines.push('', `Written with the appeal form at ${location.href.split(/[?#]/)[0]}`);
     return {
       subject: `Ban appeal: ${user} (${where.dataset.short || oneLine(where.textContent)})`,
