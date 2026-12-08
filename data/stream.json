@@ -3,7 +3,7 @@
   "display": "PauseBreakTV",
   "url": "https://www.twitch.tv/PauseBreakTV",
   "chat": "https://www.twitch.tv/popout/pausebreaktv/chat?popout=",
-  "control": "",
+  "control": "https://pausebreak-control.tyler-b26.workers.dev",
   "next": {
     "title": "Launch night",
     "start": null,

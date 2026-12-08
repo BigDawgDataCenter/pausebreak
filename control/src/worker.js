@@ -30,6 +30,23 @@ function randomToken(bytes = 32) {
   crypto.getRandomValues(a);
   return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+function b64url(bytes) {
+  let s = '';
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function pkcePair() {
+  const raw = new Uint8Array(32);
+  crypto.getRandomValues(raw);
+  const verifier = b64url(raw);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', enc.encode(verifier)));
+  return { verifier, challenge };
+}
+async function timed(url, init = {}, ms = 6000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(t); }
+}
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || !a.length) return false;
   let x = 0;
@@ -53,6 +70,11 @@ export class Station extends DurableObject {
     });
     this.liveCache = { at: 0, live: false, title: '', game: '' };
   }
+
+  // Twitch and decapi addresses; the overrides exist only for local tests against a fake Twitch
+  get idUrl() { return this.env.TWITCH_ID_URL || 'https://id.twitch.tv'; }
+  get helixUrl() { return this.env.TWITCH_API_URL || 'https://api.twitch.tv'; }
+  get decapiUrl() { return this.env.DECAPI_URL || 'https://decapi.me'; }
 
   origins() {
     return (this.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -81,7 +103,7 @@ export class Station extends DurableObject {
   async appToken() {
     const saved = this.ledger.get('app_token');
     if (saved && saved.expires > Date.now() + 60000) return saved.token;
-    const r = await fetch('https://id.twitch.tv/oauth2/token', {
+    const r = await fetch(`${this.idUrl}/oauth2/token`, {
       method: 'POST',
       body: new URLSearchParams({
         client_id: this.env.TWITCH_CLIENT_ID, client_secret: this.env.TWITCH_CLIENT_SECRET, grant_type: 'client_credentials',
@@ -93,30 +115,48 @@ export class Station extends DurableObject {
     return j.access_token;
   }
 
-  // Live = Twitch says so (checked at most once a minute), or goober said so in the last 10 minutes,
-  // or the owner forced it from the admin panel.
+  // Live = Twitch says so (checked at most once a minute: Helix when the app has a secret,
+  // otherwise decapi.me, the same public helper the /live/ page uses), or goober said so in the
+  // last 10 minutes (it hears stream.online/offline), or the owner forced it from the admin desk.
   async live() {
     const forced = this.ledger.get('live_forced', null);
     if (forced !== null) return { live: !!forced, title: '', game: '', forced: true };
-    if (Date.now() - this.liveCache.at > 60000 && this.env.TWITCH_CLIENT_ID && this.env.TWITCH_CLIENT_SECRET) {
+    if (Date.now() - this.liveCache.at > 60000) {
       this.liveCache.at = Date.now();
+      const login = encodeURIComponent(this.env.CHANNEL_LOGIN);
       try {
-        const token = await this.appToken();
-        const r = await fetch(`https://api.twitch.tv/helix/streams?user_login=${encodeURIComponent(this.env.CHANNEL_LOGIN)}`, {
-          headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${token}` },
-        });
-        if (r.status === 401) this.ledger.del('app_token');
-        if (r.ok) {
-          const s = (await r.json()).data?.[0];
-          this.liveCache.live = !!s;
-          this.liveCache.title = s ? String(s.title || '').slice(0, 140) : '';
-          this.liveCache.game = s ? String(s.game_name || '').slice(0, 60) : '';
+        if (this.env.TWITCH_CLIENT_ID && this.env.TWITCH_CLIENT_SECRET) {
+          const token = await this.appToken();
+          const r = await timed(`${this.helixUrl}/helix/streams?user_login=${login}`, {
+            headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${token}` },
+          });
+          if (r.status === 401) this.ledger.del('app_token');
+          if (r.ok) {
+            const st = (await r.json()).data?.[0];
+            this.liveCache.live = !!st;
+            this.liveCache.title = st ? String(st.title || '').slice(0, 140) : '';
+            this.liveCache.game = st ? String(st.game_name || '').slice(0, 60) : '';
+          }
+        } else {
+          const r = await timed(`${this.decapiUrl}/twitch/uptime/${login}`, { headers: { 'user-agent': 'pausebreak-control' } });
+          const text = r.ok ? (await r.text()).trim().toLowerCase() : '';
+          if (/\boffline\b/.test(text)) {
+            this.liveCache.live = false; this.liveCache.title = ''; this.liveCache.game = '';
+          } else if (/\d+\s+(second|minute|hour|day)s?\b/.test(text)) {
+            if (!this.liveCache.live) {
+              const t = await timed(`${this.decapiUrl}/twitch/title/${login}`).catch(() => null);
+              this.liveCache.title = t && t.ok ? (await t.text()).trim().slice(0, 140) : '';
+            }
+            this.liveCache.live = true;
+          } // anything else (rate limit, outage): keep the last answer
         }
       } catch (e) { /* keep the last answer */ }
     }
     const bot = this.ledger.get('bot_live', null);
-    const botLive = bot && Date.now() - bot.at < 600000 ? bot.live : false;
-    return { live: this.liveCache.live || botLive, title: this.liveCache.title, game: this.liveCache.game, forced: false };
+    const botFresh = bot && Date.now() - bot.at < 600000;
+    // goober hears Twitch's own stream.online/offline, so a fresh word from it wins
+    const live = botFresh ? !!bot.live : this.liveCache.live;
+    return { live, title: live ? this.liveCache.title : '', game: live ? this.liveCache.game : '', forced: false };
   }
 
   isAdmin(u) {
@@ -183,15 +223,19 @@ export class Station extends DurableObject {
     if (!ret) return new Response('Unknown return page', { status: 400 });
     if (!this.env.TWITCH_CLIENT_ID) return new Response('Twitch login is not set up yet', { status: 503 });
     const state = randomToken(16);
-    this.ledger.set(`oauth:${state}`, { ret, at: Date.now() });
+    // PKCE: the app is a Twitch "Public" client, so there is no client secret anywhere
+    const { verifier, challenge } = await pkcePair();
+    this.ledger.set(`oauth:${state}`, { ret, at: Date.now(), verifier });
     const q = new URLSearchParams({
       client_id: this.env.TWITCH_CLIENT_ID,
       redirect_uri: `${url.origin}/auth/callback`,
       response_type: 'code',
       scope: '',
       state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
     });
-    return Response.redirect(`https://id.twitch.tv/oauth2/authorize?${q}`, 302);
+    return Response.redirect(`${this.idUrl}/oauth2/authorize?${q}`, 302);
   }
 
   async callback(request, url) {
@@ -201,20 +245,19 @@ export class Station extends DurableObject {
     if (!saved || Date.now() - saved.at > 600000) return new Response('That login link expired. Go back and press Log in again.', { status: 400 });
     const code = url.searchParams.get('code');
     if (!code) return Response.redirect(`${saved.ret}#pb_error=denied`, 302);
-    const tr = await fetch('https://id.twitch.tv/oauth2/token', {
-      method: 'POST',
-      body: new URLSearchParams({
-        client_id: this.env.TWITCH_CLIENT_ID, client_secret: this.env.TWITCH_CLIENT_SECRET,
-        code, grant_type: 'authorization_code', redirect_uri: `${url.origin}/auth/callback`,
-      }),
-    });
+    const form = {
+      client_id: this.env.TWITCH_CLIENT_ID, code, code_verifier: saved.verifier || '',
+      grant_type: 'authorization_code', redirect_uri: `${url.origin}/auth/callback`,
+    };
+    if (this.env.TWITCH_CLIENT_SECRET) form.client_secret = this.env.TWITCH_CLIENT_SECRET; // only for a Confidential app
+    const tr = await timed(`${this.idUrl}/oauth2/token`, { method: 'POST', body: new URLSearchParams(form) }, 10000);
     if (!tr.ok) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
     const { access_token } = await tr.json();
-    const ur = await fetch('https://api.twitch.tv/helix/users', {
+    const ur = await timed(`${this.helixUrl}/helix/users`, {
       headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${access_token}` },
     });
     // we only needed who you are: hand the Twitch token straight back
-    this.ctx.waitUntil(fetch('https://id.twitch.tv/oauth2/revoke', {
+    this.ctx.waitUntil(fetch(`${this.idUrl}/oauth2/revoke`, {
       method: 'POST', body: new URLSearchParams({ client_id: this.env.TWITCH_CLIENT_ID, token: access_token }),
     }).catch(() => {}));
     if (!ur.ok) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);

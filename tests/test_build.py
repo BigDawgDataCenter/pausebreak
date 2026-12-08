@@ -53,6 +53,8 @@ class BuildTest(unittest.TestCase):
 
     def test_only_the_live_page_may_reach_twitch(self):
         out = self.built()
+        control = build.Site("t3st").control()
+        desk = f"connect-src 'self' {control} {control.replace('https://', 'wss://', 1)};" if control else "connect-src 'self';"
         for page in PAGES:
             text = (out / page).read_text(encoding="utf-8")
             policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -60,7 +62,7 @@ class BuildTest(unittest.TestCase):
                 self.assertIn("connect-src 'self' https://decapi.me;", policy)
                 self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
             else:
-                self.assertIn("connect-src 'self';", policy, page)
+                self.assertIn(desk if page == "redeem/index.html" else "connect-src 'self';", policy, page)
                 self.assertNotIn("twitch", policy, page)
                 self.assertNotIn("decapi", policy, page)
 
@@ -101,12 +103,13 @@ class BuildTest(unittest.TestCase):
         def policy(out, page):
             text = (out / page).read_text(encoding="utf-8")
             return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
-        out = self.built()
-        self.assertIn("connect-src 'self';", policy(out, "redeem/index.html"))
-        self.assertIn('data-control=""', (out / "redeem" / "index.html").read_text(encoding="utf-8"))
         orig = build.Site.control
-        build.Site.control = lambda self: "https://pausebreak-control.example.workers.dev"
         try:
+            build.Site.control = lambda self: ""
+            out = self.built()
+            self.assertIn("connect-src 'self';", policy(out, "redeem/index.html"))
+            self.assertIn('data-control=""', (out / "redeem" / "index.html").read_text(encoding="utf-8"))
+            build.Site.control = lambda self: "https://pausebreak-control.example.workers.dev"
             out = self.built()
         finally:
             build.Site.control = orig
