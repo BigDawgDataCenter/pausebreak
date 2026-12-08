@@ -68,7 +68,9 @@ html[data-mode="day"] {
   --green: #17603c;
   --amber: #7a4f00;
   --focus: #17181d;
-  color-scheme: light;
+  /* "only" keeps the cream page cream when a browser repaints light sites dark
+     (Chrome's dark mode for websites turned it brown) */
+  color-scheme: only light;
 }
 
 /* what shows when: no script means the backup feed */
