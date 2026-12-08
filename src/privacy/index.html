@@ -18,15 +18,19 @@ mode: clock
     <p>Short version: this site does not track you.</p>
     <h2>What this site does not do</h2>
     <ul>
-      <li>No cookies, no local storage, no analytics, no ads and no sign-ups.</li>
+      <li>No cookies, no analytics and no ads. The only sign-in is the optional Twitch login on the points desk (below).</li>
       <li>No fonts, scripts or pictures from anybody else. Everything on the page comes from this site.</li>
-      <li>One exception, on the live page only: a small check with decapi.me to see whether we are on air (below).</li>
+      <li>Two exceptions: on the live page, a small check with decapi.me to see whether we are on air, and on the points desk, our own points server (both below).</li>
     </ul>
     <h2>The video player</h2>
     <p>Nothing from YouTube loads until you press play. When you do, the episode loads from YouTube's privacy-enhanced mode (youtube-nocookie.com), and from then on YouTube's own privacy policy covers that video. Links to YouTube and X take you to those sites, where their policies apply.</p>
     <h2>The live page</h2>
     <p>While the <a href="{{BASE}}/live/">live page</a> is open, your browser asks decapi.me, a small public Twitch helper, whether PauseBreakTV is on air: about once a minute, only while the tab is visible, with no cookies. Like any website, decapi.me sees your IP address when it answers. When we are live, it also asks for the stream's title and category.</p>
     <p>Nothing from Twitch loads until you press Tune in. Then the Twitch player loads from player.twitch.tv, and Twitch's own privacy notice covers it. Power off the player and it is gone. The chat and follow buttons are plain links to Twitch.</p>
+    <h2 id="points">Points and the points desk</h2>
+    <p>PauseBreakTV's chat points are kept by our own small server (a Cloudflare Worker run by Pause Break). It keeps your Twitch user ID, name, points balance and the last few thousand redemptions, and nothing about what you say in chat beyond "this person chatted".</p>
+    <p>On the <a href="{{BASE}}/redeem/">points desk</a> you can log in with Twitch. We ask Twitch for no permissions at all: only who you are. We use Twitch's answer once to learn your name and ID, then hand Twitch's token straight back. Your browser keeps a random login token in its local storage (not a cookie) until you log out. Your name, points and redemptions show on the leaderboard, on the page and on stream.</p>
+    <p>Press "Delete my points and history" on the points desk to erase all of it at once. Cloudflare, like any host, sees your IP address when your browser talks to the server.</p>
     <h2 id="appeals">Ban appeals</h2>
     <p>The <a href="{{BASE}}/appeals/">appeal form</a> sends nothing by itself and keeps nothing. It writes your appeal as an email in your own mail app, or copies it for you to paste, and you decide whether to send it. If you do, it lands in Pause Break's Gmail inbox, where Google's privacy policy applies. We use it to decide the appeal and to answer you, nothing else.</p>
     <h2>Day and night</h2>

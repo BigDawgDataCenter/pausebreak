@@ -1,0 +1,174 @@
+// The points ledger: plain logic over a tiny SQL interface, so it runs the same inside the
+// Durable Object (SQLite) and in the tests (node:sqlite).
+//   db.all(sql, ...args) -> rows    db.one(sql, ...args) -> row | undefined    db.run(sql, ...args)
+import { BY_ID, EARN, pickChoice } from './rewards.js';
+
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS viewers (
+     user_id TEXT PRIMARY KEY, login TEXT NOT NULL, display_name TEXT NOT NULL,
+     points INTEGER NOT NULL DEFAULT 0, lifetime INTEGER NOT NULL DEFAULT 0,
+     last_chat INTEGER NOT NULL DEFAULT 0, last_present INTEGER NOT NULL DEFAULT 0,
+     last_redeem INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS viewers_points ON viewers(points DESC)`,
+  `CREATE TABLE IF NOT EXISTS redemptions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, display_name TEXT NOT NULL,
+     reward TEXT NOT NULL, choice INTEGER, cost INTEGER NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+     hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, login TEXT NOT NULL, display_name TEXT NOT NULL,
+     expires INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+];
+
+const LOGIN_RE = /^[a-z0-9_]{1,25}$/;
+const ID_RE = /^[0-9]{1,20}$/;
+
+export function cleanUser(u) {
+  if (!u) return null;
+  const user_id = String(u.user_id ?? '');
+  const login = String(u.login ?? '').toLowerCase();
+  let display_name = String(u.display_name ?? u.login ?? '').slice(0, 40);
+  if (!ID_RE.test(user_id) || !LOGIN_RE.test(login)) return null;
+  // Twitch display names are the login with other capitals, or a localized name; keep it plain
+  if (!display_name || /[<>\u0000-\u001f]/.test(display_name)) display_name = login;
+  return { user_id, login, display_name };
+}
+
+export class Ledger {
+  constructor(db, now = () => Date.now()) {
+    this.db = db;
+    this.now = now;
+    for (const s of SCHEMA) db.run(s);
+  }
+
+  // ---- small key/value state (paused, cooldowns, oauth states) ----
+  get(k, fallback = null) {
+    const r = this.db.one('SELECT v FROM kv WHERE k = ?', k);
+    return r ? JSON.parse(r.v) : fallback;
+  }
+  set(k, v) {
+    this.db.run('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v));
+  }
+  del(k) { this.db.run('DELETE FROM kv WHERE k = ?', k); }
+
+  // ---- viewers ----
+  viewer(user_id) {
+    return this.db.one('SELECT * FROM viewers WHERE user_id = ?', String(user_id));
+  }
+
+  // Makes sure a viewer exists (welcome bonus once), keeps their name fresh. Returns the row.
+  touch(u) {
+    const t = this.now();
+    const row = this.viewer(u.user_id);
+    if (!row) {
+      this.db.run(
+        'INSERT INTO viewers (user_id, login, display_name, points, lifetime, created) VALUES (?, ?, ?, ?, ?, ?)',
+        u.user_id, u.login, u.display_name, EARN.welcome, EARN.welcome, t,
+      );
+    } else if (row.login !== u.login || row.display_name !== u.display_name) {
+      this.db.run('UPDATE viewers SET login = ?, display_name = ? WHERE user_id = ?', u.login, u.display_name, u.user_id);
+    }
+    return this.viewer(u.user_id);
+  }
+
+  add(user_id, n) {
+    this.db.run('UPDATE viewers SET points = points + ?, lifetime = lifetime + MAX(?, 0) WHERE user_id = ?', n, n, user_id);
+  }
+
+  // The bot's report. Points only count while live. Returns how many points went out.
+  activity(events, live) {
+    if (!Array.isArray(events)) return 0;
+    let given = 0;
+    const t = this.now();
+    for (const e of events.slice(0, 2000)) {
+      const u = cleanUser(e);
+      if (!u) continue;
+      const row = this.touch(u);
+      if (!live) continue;
+      if (e.kind === 'chat' && t - row.last_chat >= EARN.chatEveryS * 1000) {
+        this.db.run('UPDATE viewers SET last_chat = ? WHERE user_id = ?', t, u.user_id);
+        this.add(u.user_id, EARN.chat);
+        given += EARN.chat;
+      } else if (e.kind === 'present' && t - row.last_present >= EARN.presentEveryS * 1000) {
+        this.db.run('UPDATE viewers SET last_present = ? WHERE user_id = ?', t, u.user_id);
+        this.add(u.user_id, EARN.present);
+        given += EARN.present;
+      }
+    }
+    return given;
+  }
+
+  rank(user_id) {
+    const row = this.viewer(user_id);
+    if (!row) return null;
+    const r = this.db.one('SELECT COUNT(*) AS n FROM viewers WHERE points > ?', row.points);
+    return r.n + 1;
+  }
+
+  leaderboard(n = 20) {
+    return this.db.all(
+      'SELECT display_name, login, points FROM viewers WHERE points > 0 ORDER BY points DESC, created ASC LIMIT ?', n,
+    );
+  }
+
+  cooldownLeft(reward) {
+    const last = this.get(`cd:${reward.id}`, 0);
+    return Math.max(0, Math.ceil((last + reward.cooldown * 1000 - this.now()) / 1000));
+  }
+
+  // Spend points. Returns {ok, ...}. opts: {live, admin, source, test}
+  redeem(u, rewardId, input, opts = {}) {
+    const reward = BY_ID[String(rewardId || '').toLowerCase()];
+    if (!reward) return { ok: false, error: 'unknown_reward' };
+    const choice = pickChoice(reward, input);
+    if (choice === null) return { ok: false, error: 'needs_choice', choices: reward.choices };
+    const admin = !!opts.admin;
+    if (!admin && this.get('paused', false)) return { ok: false, error: 'paused' };
+    if (!admin && !opts.live) return { ok: false, error: 'offline' };
+    const left = this.cooldownLeft(reward);
+    if (!admin && left > 0) return { ok: false, error: 'cooldown', wait: left };
+    const t = this.now();
+    const row = this.touch(u);
+    if (!admin && t - row.last_redeem < 3000) return { ok: false, error: 'slow_down', wait: 3 };
+    const cost = opts.test ? 0 : reward.cost;
+    if (row.points < cost) return { ok: false, error: 'not_enough_points', points: row.points, cost };
+    // one statement so two quick presses can never spend the same points twice
+    this.db.run('UPDATE viewers SET points = points - ?, last_redeem = ? WHERE user_id = ? AND points >= ?', cost, t, u.user_id, cost);
+    this.set(`cd:${reward.id}`, t);
+    this.db.run(
+      'INSERT INTO redemptions (user_id, display_name, reward, choice, cost, source, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      u.user_id, row.display_name, reward.id, reward.choices ? choice : null, cost, opts.source || 'site', t,
+    );
+    const id = this.db.one('SELECT MAX(id) AS id FROM redemptions').id;
+    this.db.run('DELETE FROM redemptions WHERE id <= ?', id - 5000); // keep the log small
+    const fx = {
+      type: 'fx', id, reward: reward.id, title: reward.title, by: row.display_name,
+      line: reward.choices ? reward.choices[choice] : null, test: !!opts.test, at: t,
+    };
+    return { ok: true, points: this.viewer(u.user_id).points, fx };
+  }
+
+  feed(n = 15) {
+    return this.db.all('SELECT id, display_name, reward, choice, at FROM redemptions ORDER BY id DESC LIMIT ?', n);
+  }
+
+  forget(user_id) {
+    this.db.run('DELETE FROM viewers WHERE user_id = ?', user_id);
+    this.db.run('DELETE FROM redemptions WHERE user_id = ?', user_id);
+    this.db.run('DELETE FROM sessions WHERE user_id = ?', user_id);
+  }
+
+  // ---- website sessions (token hashes only) ----
+  saveSession(hash, u, days = 30) {
+    this.db.run('DELETE FROM sessions WHERE expires < ?', this.now());
+    this.db.run(
+      'INSERT INTO sessions (hash, user_id, login, display_name, expires) VALUES (?, ?, ?, ?, ?)',
+      hash, u.user_id, u.login, u.display_name, this.now() + days * 86400000,
+    );
+  }
+  session(hash) {
+    const s = this.db.one('SELECT * FROM sessions WHERE hash = ?', hash);
+    if (!s || s.expires < this.now()) return null;
+    return { user_id: s.user_id, login: s.login, display_name: s.display_name };
+  }
+  dropSession(hash) { this.db.run('DELETE FROM sessions WHERE hash = ?', hash); }
+}

@@ -1,0 +1,30 @@
+<!--
+title: PauseBreakTV overlay
+desc: OBS browser source for PauseBreakTV redemptions.
+path: /overlay/
+noindex: yes
+csp: control
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="robots" content="noindex">
+<title>{{TITLE}}</title>
+<link rel="preload" href="{{BASE}}/assets/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{BASE}}/assets/css/overlay.css?v={{V}}">
+<script id="pb-mode">{{MODE_SCRIPT}}</script>
+<script src="{{BASE}}/assets/js/overlay.js?v={{V}}" defer></script>
+</head>
+<body data-control="{{CONTROL}}" data-base="{{BASE}}" data-v="{{V}}">
+<!-- OBS: Browser source, 1920 x 1080, this page's address. Tick "Control audio via OBS". -->
+<div class="stage" id="stage" aria-hidden="true">
+  <canvas class="fx-canvas" id="fx-canvas" width="1920" height="1080"></canvas>
+  <div class="fx" id="fx"></div>
+  <div class="third" id="third"><span class="third__tag">REDEEMED</span><span class="third__text" id="third-text"></span></div>
+</div>
+<p class="debug" id="debug" hidden></p>
+</body>
+</html>

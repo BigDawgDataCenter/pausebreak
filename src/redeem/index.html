@@ -1,0 +1,162 @@
+<!--
+title: Redeem · PauseBreakTV points · Pause Break
+desc: Spend your PauseBreakTV points on things that happen live on stream: the giant clay key, confetti, your name in lights and more.
+path: /redeem/
+mode: night
+csp: control
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+<link rel="stylesheet" href="{{BASE}}/assets/css/redeem.css?v={{V}}">
+<script src="{{BASE}}/assets/js/redeem.js?v={{V}}" defer></script>
+</head>
+<body data-page="redeem" data-fixed-mode data-control="{{CONTROL}}" data-channel-url="{{TWITCH}}">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="strip">
+  <div class="wrap strip__in">
+    <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">POINTS DESK / CH 02</span></p>
+    <p class="strip__now">
+      <span class="strip__state rd-state"><i class="dot" aria-hidden="true"></i><span data-air-text>PAUSEBREAKTV: CHECKING</span></span>
+      <span class="strip__clock needs-js" data-clock></span>
+    </p>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    {{> menu}}
+    <nav class="nav" id="nav" aria-label="Main">
+      <ul>
+        <li><a href="{{BASE}}/">Home</a></li>
+        <li><a href="{{BASE}}/live/">Live</a></li>
+        <li><a href="#menu">The menu</a></li>
+        <li><a href="#board">Leaderboard</a></li>
+        <li><a class="nav__feed" href="{{TWITCH}}">Watch on Twitch</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="rd-hero" aria-labelledby="rd-title">
+    <div class="wrap rd-hero__in">
+      <div class="rd-hero__copy">
+        <p class="kicker">CH 02 · PAUSEBREAKTV REDEMPTIONS</p>
+        <h1 id="rd-title" tabindex="-1">The points desk</h1>
+        <p class="lede">Hang out in PauseBreakTV's chat, earn points, and spend them here on things that happen live on stream. You press it, the whole broadcast sees it.</p>
+        <p class="rd-air" data-air><span class="rd-air__dot" aria-hidden="true"></span><span data-air-line>Checking whether we're on air…</span></p>
+      </div>
+
+      <div class="pass" data-pass aria-live="polite">
+        <p class="pass__head"><span>STATION PASS</span><span class="pass__no" data-pass-rank>NO. ---</span></p>
+        <div class="pass__body" data-pass-out>
+          <p class="pass__name">Visitor</p>
+          <p class="pass__note">Log in with Twitch to see your points and redeem. We only learn your Twitch name, never your password or email.</p>
+          <a class="btn btn--go pass__login" href="#" data-login>Log in with Twitch</a>
+        </div>
+        <div class="pass__body" data-pass-in hidden>
+          <p class="pass__name" data-me-name></p>
+          <p class="pass__points"><span data-me-points>0</span><small>PTS</small></p>
+          <p class="pass__note" data-me-life></p>
+          <div class="btn-row">
+            <a class="btn btn--line" href="{{TWITCH}}">Earn more in chat</a>
+            <button class="btn btn--line" type="button" data-logout>Log out</button>
+          </div>
+        </div>
+        <p class="pass__msg" data-msg role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="menu" aria-labelledby="menu-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="menu-title">The menu</h2>
+        <p class="label" data-menu-label>REDEMPTIONS OPEN WHILE WE'RE LIVE</p>
+      </div>
+      <p class="no-js notice notice--dashed"><b>NEEDS JAVASCRIPT</b>The points desk runs in your browser. You can also redeem in Twitch chat with !rewards and !redeem.</p>
+      <ul class="menu-grid needs-js" data-menu></ul>
+    </div>
+  </section>
+
+  <section class="band" id="board" aria-labelledby="board-title">
+    <div class="wrap section">
+      <div class="rd-two">
+        <div>
+          <div class="section__head">
+            <h2 id="board-title">Leaderboard</h2>
+            <p class="label">TOP 20 · POINTS IN THE BANK</p>
+          </div>
+          <ol class="board" data-board><li class="board__empty">Nobody yet. Be the first one in chat.</li></ol>
+        </div>
+        <div>
+          <div class="section__head">
+            <h2 id="tape-title">The tape</h2>
+            <p class="label">LATEST REDEMPTIONS</p>
+          </div>
+          <ul class="tape" data-tape aria-labelledby="tape-title"><li class="tape__empty">Quiet so far.</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="how" aria-labelledby="how-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="how-title">How points work</h2>
+        <p class="label">HOUSE RULE: LEAD WITH LOVE</p>
+      </div>
+      <div class="notices">
+        <p class="notice"><b>WELCOME</b>100 points the first time you show up in chat or log in here.</p>
+        <p class="notice"><b>HANG OUT</b>10 points every 5 minutes you're in chat while we're live.</p>
+        <p class="notice"><b>TALK</b>5 points for chatting, once a minute. Spamming earns nothing extra.</p>
+        <p class="notice"><b>IN CHAT</b>!points shows your balance, !rewards the menu, !redeem key fires one.</p>
+      </div>
+      <p class="notice notice--dashed"><b>THE FINE PRINT</b>Points are just for fun on PauseBreakTV. They can't be bought, sold or cashed out, and mods can take them back from anyone breaking the house rules.</p>
+    </div>
+  </section>
+
+  <section class="band" id="desk" aria-labelledby="desk-title" data-admin hidden>
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="desk-title">Control desk</h2>
+        <p class="label">ONLY THE CHANNEL OWNER SEES THIS</p>
+      </div>
+      <div class="desk-row">
+        <button class="btn btn--amber" type="button" data-admin-act="pause">Pause redemptions</button>
+        <button class="btn btn--line" type="button" data-admin-act="resume">Resume redemptions</button>
+        <button class="btn btn--line" type="button" data-admin-live="1">Force ON AIR</button>
+        <button class="btn btn--line" type="button" data-admin-live="0">Force OFF AIR</button>
+        <button class="btn btn--line" type="button" data-admin-live="auto">Follow Twitch</button>
+      </div>
+      <p class="label">TEST FIRE (FREE, SHOWS ON THE OVERLAY)</p>
+      <div class="desk-row" data-admin-tests></div>
+      <form class="grant" data-grant>
+        <label>Twitch name <input name="login" autocomplete="off" spellcheck="false" required maxlength="25"></label>
+        <label>Points (minus takes away) <input name="points" type="number" required min="-100000" max="100000" step="1"></label>
+        <button class="btn btn--line" type="submit">Give points</button>
+      </form>
+      <p class="pass__msg" data-admin-msg role="status"></p>
+    </div>
+  </section>
+
+  <section class="band" id="your-data" aria-labelledby="data-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="data-title">Your data</h2>
+        <p class="label">WHAT WE KEEP</p>
+      </div>
+      <p class="rd-small">Your Twitch name and ID, your points and what you redeemed. That's it. Details on the <a href="{{BASE}}/privacy/">privacy page</a>.</p>
+      <div class="btn-row" data-forget-row hidden>
+        <button class="btn btn--line" type="button" data-forget>Delete my points and history</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> foot}}
+{{> overlays}}
+</body>
+</html>

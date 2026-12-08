@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build  # noqa: E402
 
 PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html",
-         "appeals/index.html", "404.html"]
+         "appeals/index.html", "redeem/index.html", "404.html"]
 
 
 class BuildTest(unittest.TestCase):
@@ -96,6 +96,45 @@ class BuildTest(unittest.TestCase):
         for page in PAGES:
             self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
         self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
+
+    def test_points_server_reaches_only_the_desk_and_overlay(self):
+        def policy(out, page):
+            text = (out / page).read_text(encoding="utf-8")
+            return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
+        out = self.built()
+        self.assertIn("connect-src 'self';", policy(out, "redeem/index.html"))
+        self.assertIn('data-control=""', (out / "redeem" / "index.html").read_text(encoding="utf-8"))
+        orig = build.Site.control
+        build.Site.control = lambda self: "https://pausebreak-control.example.workers.dev"
+        try:
+            out = self.built()
+        finally:
+            build.Site.control = orig
+        for page in ("redeem/index.html", "overlay/index.html"):
+            self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev wss://pausebreak-control.example.workers.dev;", policy(out, page), page)
+        for page in PAGES:
+            if page != "redeem/index.html":
+                self.assertNotIn("workers.dev", policy(out, page), page)
+
+    def test_control_address_must_be_plain_https(self):
+        site = build.Site("t3st")
+        for bad in ("http://x.dev", "https://x.dev/path", "https://x.dev; script-src *", "javascript:alert(1)"):
+            site.stream["control"] = bad
+            with self.assertRaises(build.BuildError, msg=bad):
+                site.control()
+        site.stream["control"] = "https://pausebreak-control.abc.workers.dev/"
+        self.assertEqual(site.control(), "https://pausebreak-control.abc.workers.dev")
+
+    def test_overlay_is_hidden_and_the_desk_is_listed(self):
+        out = self.built()
+        overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<meta name="robots" content="noindex">', overlay)
+        self.assertIn('src="/assets/js/overlay.js?v=t3st"', overlay)
+        sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertIn("/redeem/</loc>", sitemap)
+        self.assertNotIn("/overlay/", sitemap)
+        for page in PAGES:
+            self.assertIn('href="/redeem/"', (out / page).read_text(encoding="utf-8"), page)
 
     def test_next_broadcast_time_reads_in_eastern(self):
         site = build.Site("t3st")
