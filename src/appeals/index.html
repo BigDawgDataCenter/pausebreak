@@ -1,0 +1,97 @@
+<!--
+title: Appeal a ban · Pause Break
+desc: Banned from PauseBreakTV's chat or our comments? Appeal off Twitch. The form writes an email to the Pause Break crew, and a person reads every appeal.
+path: /appeals/
+mode: clock
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+<script src="{{BASE}}/assets/js/appeal.js?v={{V}}" defer></script>
+</head>
+<body data-page="plain">
+{{> plain-top}}
+<main id="main">
+  <div class="wrap page">
+    <p class="label">NOTICE 010 · APPEALS</p>
+    <h1 tabindex="-1">Appeal a ban</h1>
+    <p class="lede">Banned from PauseBreakTV's chat or our comments, and think we got it wrong? Tell us here. You don't need a Twitch account, and a person reads every appeal.</p>
+
+    <h2>Before you appeal</h2>
+    <ul>
+      <li>Timeouts end on their own. Only bans need an appeal.</li>
+      <li>One appeal per ban. Sending more doesn't move you up the line.</li>
+      <li>Be straight with us. Owning it goes a long way.</li>
+      <li>Keep it here. Don't take it to a mod's DMs, their own channels or other chats. Hassling a mod keeps the ban.</li>
+    </ul>
+
+    <h2>The house rules</h2>
+    <ol class="rules">
+      <li>Lead with love.</li>
+      <li>No hate, harassment or slurs. Ever.</li>
+      <li>Keep politics and religion out of chat.</li>
+      <li>No spam, self-promo or links unless a mod asks.</li>
+      <li>Mods have the final word.</li>
+    </ol>
+
+    <h2 id="form">Your appeal</h2>
+    <p class="no-js">This form needs JavaScript, but you can still appeal: email pausebreaknetwork (at) gmail (dot) com and tell us where you were banned, your username there, what happened and why we should lift it.</p>
+    <form class="appeal needs-js" id="appeal">
+      <div class="field">
+        <label for="ap-where">Where were you banned?</label>
+        <select id="ap-where" name="where" required>
+          <option value="">Pick one</option>
+          <option value="twitch" data-short="Twitch chat">Twitch chat on PauseBreakTV</option>
+          <option value="youtube" data-short="YouTube">YouTube comments or chat on @PauseBreakTV</option>
+          <option value="x" data-short="X">X, @PauseBreakTV</option>
+          <option value="other" data-short="Somewhere else">Somewhere else (say where below)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ap-user">Your username there</label>
+        <input id="ap-user" name="user" type="text" required maxlength="60" autocomplete="nickname" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="ap-when">About when? <span class="opt">(optional)</span></label>
+        <input id="ap-when" name="when" type="text" maxlength="60" placeholder="Like: Dec 9, during launch night">
+      </div>
+      <div class="field">
+        <label for="ap-what">What happened?</label>
+        <p class="hint" id="ap-what-hint">In your own words. What do you think the ban was for?</p>
+        <textarea id="ap-what" name="what" required maxlength="800" rows="4" aria-describedby="ap-what-hint"></textarea>
+      </div>
+      <div class="field">
+        <label for="ap-why">Why should we lift it?</label>
+        <textarea id="ap-why" name="why" required maxlength="800" rows="4"></textarea>
+      </div>
+      <label class="check" for="ap-mod">
+        <input id="ap-mod" name="mod" type="checkbox" aria-controls="ap-mod-field">
+        <span>I also want to report how a mod handled it</span>
+      </label>
+      <div class="field" id="ap-mod-field" hidden>
+        <label for="ap-modnote">What did the mod do?</label>
+        <p class="hint" id="ap-modnote-hint">Name the mod if you can. This goes to Pause Break, not to the mod.</p>
+        <textarea id="ap-modnote" name="modnote" maxlength="600" rows="3" aria-describedby="ap-modnote-hint"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn--go" type="submit">Write the email</button>
+        <button class="btn btn--line" type="button" data-copy>Copy the appeal</button>
+      </div>
+      <p class="appeal__note">Nothing is sent from this page. The Write the email button opens your own mail app with the appeal filled in, addressed to <b data-mail-to></b>. Check it and press Send. Send it from an address you check, because that's where we answer.</p>
+      <p class="appeal__status ticket" data-status></p>
+      <textarea class="appeal__copybox" data-copybox readonly hidden aria-label="Your appeal, ready to copy"></textarea>
+    </form>
+
+    <h2>Banned on Twitch?</h2>
+    <p>You can also ask from Twitch itself. Open <a href="{{TWITCH}}">PauseBreakTV</a> on Twitch, and if the chat box shows you an unban request button, use it. Pick one route, not both.</p>
+
+    <h2>What happens next</h2>
+    <p>A person on the Pause Break crew reads your appeal, looks at what happened and answers by email. We're a small crew, so give it a few days. If the ban is lifted, come on back to chat.</p>
+    <p class="ticket">This page keeps nothing and sends nothing on its own. <a href="{{BASE}}/privacy/#appeals">Privacy</a> has the details.</p>
+  </div>
+</main>
+{{> foot}}
+{{> overlays}}
+</body>
+</html>
