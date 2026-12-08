@@ -9,9 +9,9 @@ name: Deploy the points server
 on:
   push:
     branches: [main]
-    paths: ["control/**", ".github/workflows/control.yml"]
+    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json"]
   pull_request:
-    paths: ["control/**", ".github/workflows/control.yml"]
+    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json"]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,23 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Test
         run: npm test
+      - name: Check the deploy key
+        # Runs on pull requests too: a bad key or a wrong workers.dev address shows up before the merge.
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          acct=$(sed -n 's/^account_id = "\([0-9a-f]\{32\}\)"$/\1/p' wrangler.toml)
+          test -n "$acct" || { echo "No account_id in wrangler.toml"; exit 1; }
+          curl -fsS -H "$auth" "$api/user/tokens/verify" | jq -e '.success and .result.status == "active"' > /dev/null \
+            || { echo "The Cloudflare key is not active"; exit 1; }
+          sub=$(curl -fsS -H "$auth" "$api/accounts/$acct/workers/subdomain" | jq -r '.result.subdomain // empty')
+          want=$(jq -r '.control // ""' ../data/stream.json)
+          echo "Key is active. workers.dev subdomain: ${sub:-none}. Site expects: ${want:-nothing yet}"
+          test -n "$sub" || { echo "The account has no workers.dev subdomain yet"; exit 1; }
+          test -z "$want" || test "$want" = "https://pausebreak-control.$sub.workers.dev" \
+            || { echo "data/stream.json control does not match this account's workers.dev address"; exit 1; }
       - name: Deploy
         if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != ''
         run: npx wrangler deploy
