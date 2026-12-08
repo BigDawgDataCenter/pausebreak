@@ -136,7 +136,7 @@ export class Ledger {
     this.set(`cd:${reward.id}`, t);
     this.db.run(
       'INSERT INTO redemptions (user_id, display_name, reward, choice, cost, source, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      u.user_id, row.display_name, reward.id, reward.choices ? choice : null, cost, opts.source || 'site', t,
+      u.user_id, row.display_name, reward.id, reward.choices ? choice : null, cost, opts.test ? 'test' : (opts.source || 'site'), t,
     );
     const id = this.db.one('SELECT MAX(id) AS id FROM redemptions').id;
     this.db.run('DELETE FROM redemptions WHERE id <= ?', id - 5000); // keep the log small
@@ -147,8 +147,9 @@ export class Ledger {
     return { ok: true, points: this.viewer(u.user_id).points, fx };
   }
 
+  // the public tape; the owner's test fires play on the overlay but stay off it
   feed(n = 15) {
-    return this.db.all('SELECT id, display_name, reward, choice, at FROM redemptions ORDER BY id DESC LIMIT ?', n);
+    return this.db.all("SELECT id, display_name, reward, choice, at FROM redemptions WHERE source != 'test' ORDER BY id DESC LIMIT ?", n);
   }
 
   forget(user_id) {

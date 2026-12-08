@@ -41,7 +41,8 @@
       try { localStorage.setItem(KEY, token); } catch (e) { /* keeps working for this visit */ }
     }
     if (m || err) history.replaceState(null, '', location.pathname + location.search);
-    if (err) say(msgEl, err[1] === 'denied' ? 'Login cancelled. No worries.' : 'Twitch had a hiccup. Try logging in again.', 'bad');
+    const why = { denied: 'Login cancelled. No worries.', expired: 'That login took too long. Press Log in again.' };
+    if (err) say(msgEl, why[err[1]] || 'Twitch had a hiccup. Try logging in again.', 'bad');
   })();
 
   async function api(path, opts = {}) {
