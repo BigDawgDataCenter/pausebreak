@@ -1,6 +1,8 @@
 {
- "updated": "2026-12-10T07:06:53Z",
+ "updated": "2026-12-11T04:44:50Z",
  "episodes": [
+  {"id": "fX9M8xNpVRk", "show": "ten_seconds", "ep": 4, "title": "Bandit or softie?", "published": "2026-12-10T23:00:24Z"},
+  {"id": "Y3aVwM0VpCU", "show": "home_planet", "ep": 4, "title": "Earth has a sky indoors", "published": "2026-12-10T23:00:13Z"},
   {"id": "pELmAiRU4V0", "show": "source", "ep": 4, "title": "A stealth stream", "published": "2026-12-09T23:00:22Z"},
   {"id": "BlEKlHnoFVQ", "show": "dead_air", "ep": 4, "title": "Nine hours and nobody talked", "published": "2026-12-09T23:00:20Z"},
   {"id": "gSOqWTkhquA", "show": "small_correction", "ep": 4, "title": "Nine hours of ceiling", "published": "2026-12-08T23:00:37Z"},
