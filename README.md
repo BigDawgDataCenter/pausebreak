@@ -70,3 +70,7 @@ because GitHub Pages lets browsers keep files for ten minutes.
 GoDaddy DNS for bigdaddydatacenter.com has a CNAME record `pausebreak` pointing to
 `bigdawgdatacenter.github.io`. The custom domain and "Enforce HTTPS" are set in the
 repository's Pages settings.
+
+## Copyright
+
+© 2026 BigDaddy Data Center. All rights reserved. The Pause Break name, its shows, characters and art are original work. No license is granted to reuse them.
