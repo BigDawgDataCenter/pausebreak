@@ -37,6 +37,8 @@ PARTIALS = SRC / "_partials"
 SHOWS_PATH = ROOT / "data" / "shows.json"
 EPISODES_PATH = ROOT / "data" / "episodes.json"
 STREAM_PATH = ROOT / "data" / "stream.json"  # the live channel on Twitch
+LINEUP_PATH = ROOT / "data" / "lineup.json"  # THE line-up: site schedule, Twitch schedule, Master Control
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
 
@@ -68,6 +70,61 @@ def esc(value) -> str:
     return html.escape(str(value), quote=True)
 
 
+def load_lineup(path: Path = LINEUP_PATH) -> dict:
+    """Reads and checks data/lineup.json. Every rule here is one the Twitch schedule also needs."""
+    try:
+        lu = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BuildError(f"data/lineup.json: {exc}")
+    try:
+        ZoneInfo(lu["tz"])
+    except Exception:
+        raise BuildError("data/lineup.json: tz must be an IANA zone like America/New_York")
+    shows = {}
+    for sh in lu.get("shows", []):
+        if not re.fullmatch(r"[a-z0-9_]+", str(sh.get("key", ""))) or not sh.get("name"):
+            raise BuildError(f"data/lineup.json: every show needs a key (a-z, 0-9, _) and a name: {sh}")
+        if len(sh.get("title", "")) > 140:
+            raise BuildError(f"data/lineup.json: {sh['key']} title is over Twitch's 140 characters")
+        shows[sh["key"]] = sh
+    taken = []
+    for sl in lu.get("slots", []):
+        if sl.get("show") not in shows:
+            raise BuildError(f"data/lineup.json: slot for unknown show {sl.get('show')!r}")
+        if sl.get("day") not in DAYS or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(sl.get("time", ""))):
+            raise BuildError(f"data/lineup.json: slot {sl} needs day mon..sun and time HH:MM")
+        mins = int(sl.get("minutes", 0))
+        if not 30 <= mins <= 1380:
+            raise BuildError(f"data/lineup.json: slot {sl} minutes must be 30 to 1380 (Twitch's limits)")
+        h, m = map(int, sl["time"].split(":"))
+        start = DAYS.index(sl["day"]) * 1440 + h * 60 + m
+        for a, b in taken:  # minutes of the week; a slot may run past Sunday midnight
+            for shift in (-10080, 0, 10080):
+                if start < b + shift and a + shift < start + mins:
+                    raise BuildError(f"data/lineup.json: slot {sl} overlaps another slot (Twitch refuses overlaps)")
+        taken.append((start, start + mins))
+    for ep in lu.get("episodes", []):
+        if ep.get("show") not in shows or not ep.get("file") or not re.fullmatch(r"[A-Za-z0-9._-]+\.mp4", ep["file"]):
+            raise BuildError(f"data/lineup.json: episode {ep} needs a known show and a plain .mp4 file name")
+        if ep.get("premiere") is not None:
+            try:
+                datetime.fromisoformat(ep["premiere"])
+            except ValueError:
+                raise BuildError(f"data/lineup.json: episode {ep['file']} premiere must be YYYY-MM-DD or null")
+    return lu
+
+
+def lineup_slots(lu: dict) -> list[dict]:
+    """The slots with what the schedule needs: their show, and the first premiere date (None = coming soon)."""
+    shows = {s["key"]: s for s in lu.get("shows", [])}
+    out = []
+    for sl in lu.get("slots", []):
+        dates = sorted(e["premiere"] for e in lu.get("episodes", []) if e["show"] == sl["show"] and e.get("premiere"))
+        out.append({**sl, "name": shows[sl["show"]]["name"], "line": shows[sl["show"]].get("line", ""),
+                    "from": dates[0] if dates else None})
+    return out
+
+
 class Site:
     def __init__(self, version: str, base: str = ""):
         self.v = version
@@ -87,6 +144,7 @@ class Site:
             self.latest.setdefault(e["show"], e)
         if not self.eps:
             raise BuildError("data/episodes.json has no episodes for the shows in data/shows.json")
+        self.lineup_cfg = load_lineup()
 
     # ---- small helpers ----
     def asset(self, path: str) -> str:
@@ -201,6 +259,8 @@ class Site:
             "url": s["url"],
             "chat": s["chat"],
             "next": {k: s["next"].get(k) for k in ("title", "start", "minutes")},
+            "tz": self.lineup_cfg["tz"],
+            "slots": [{k: sl[k] for k in ("name", "day", "time", "minutes", "from")} for sl in lineup_slots(self.lineup_cfg)],
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
@@ -212,6 +272,26 @@ class Site:
         t = datetime.fromisoformat(start.replace("Z", "+00:00")).astimezone(self.tz)
         hour = f"{t.hour % 12 or 12}" + (f":{t.minute:02d}" if t.minute else "")
         return f"{t.strftime('%a')}, {t.strftime('%b')} {t.day} · {hour} {'PM' if t.hour >= 12 else 'AM'} ET"
+
+    def schedule(self) -> str:
+        """The weekly slots, as the /live/ page lists them."""
+        rows = []
+        for sl in lineup_slots(self.lineup_cfg):
+            h, m = map(int, sl["time"].split(":"))
+            hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "") + (" PM" if h >= 12 else " AM")
+            if sl["from"]:
+                d = datetime.fromisoformat(sl["from"])
+                when = f"From {d.strftime('%b')} {d.day}"
+            else:
+                when = "Coming soon"
+            rows.append(
+                f'<li class="sched__row"><span class="sched__day">{sl["day"].upper()}</span>'
+                f'<span class="sched__time">{hour} ET</span>'
+                f'<span class="sched__show">{esc(sl["name"])}</span>'
+                f'<span class="sched__note">{esc(sl["line"])} About {int(sl["minutes"])} min.</span>'
+                f'<span class="sched__from">{when}</span></li>'
+            )
+        return "\n".join(rows)
 
     def rundown(self) -> str:
         rows = []
@@ -447,6 +527,7 @@ class Site:
             "NEXT_WHEN": esc(self.next_when()),
             "NEXT_MINUTES": str(int(self.stream["next"].get("minutes") or 90)),
             "RUNDOWN": self.rundown(),
+            "SCHEDULE": self.schedule(),
             "STATION_LOG": self.station_log(),
             "VTR_MONITOR": self.vtr_monitor(),
             "IMG_TESTCARD_KEY": self.img("key-up", "testcard__key", ""),
@@ -506,6 +587,9 @@ def build(out: Path, version: str, base: str = "") -> list[str]:
         else:
             shutil.copy2(path, dest)
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    # The line-up, published as is: Master Control on Sappey reads it from here.
+    (out / "data").mkdir(exist_ok=True)
+    shutil.copy2(LINEUP_PATH, out / "data" / "lineup.json")
     return written
 
 

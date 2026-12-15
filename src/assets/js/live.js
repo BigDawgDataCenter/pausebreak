@@ -36,8 +36,60 @@
   const announceEl = document.getElementById('announce');
 
   const next = LIVE.next || {};
-  const startAt = next.start ? Date.parse(next.start) : NaN;
-  const span = (Number(next.minutes) || 90) * 60000;
+  let startAt = next.start ? Date.parse(next.start) : NaN;
+  let span = (Number(next.minutes) || 90) * 60000;
+  const whenEl = $('[data-next-when]');
+
+  /* The weekly slots from data/lineup.json, in the line-up's own time zone (Eastern). A slot counts from
+     its show's first premiere date ("from"); before that it is "coming soon" and has no countdown. */
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const TZ = LIVE.tz || 'America/New_York';
+  const zf = new Intl.DateTimeFormat('en-US', {
+    timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', weekday: 'short',
+  });
+  function zoned(ms) {
+    const p = {};
+    for (const part of zf.formatToParts(new Date(ms))) p[part.type] = part.value;
+    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, wd: DAYS.indexOf(p.weekday.slice(0, 3).toLowerCase()) };
+  }
+  function utcFor(y, mo, d, h, mi) {  // wall clock in TZ -> epoch ms (two passes settle DST)
+    let t = Date.UTC(y, mo - 1, d, h, mi);
+    for (let i = 0; i < 2; i += 1) {
+      const z = zoned(t);
+      t -= Date.UTC(z.y, z.mo - 1, z.d, z.h, z.mi) - Date.UTC(y, mo - 1, d, h, mi);
+    }
+    return t;
+  }
+  function nextSlot(now) {
+    let best = null;
+    for (const sl of LIVE.slots || []) {
+      if (!sl.from) continue;
+      const [h, mi] = String(sl.time).split(':').map(Number);
+      for (let k = -1; k <= 7; k += 1) {
+        const z = zoned(now + k * 86400000);
+        if (z.wd !== DAYS.indexOf(sl.day)) continue;
+        const date = `${z.y}-${pad(z.mo)}-${pad(z.d)}`;
+        if (date < sl.from) continue;
+        const at = utcFor(z.y, z.mo, z.d, h, mi);
+        const end = at + sl.minutes * 60000;
+        if (end > now && (!best || at < best.at)) best = { at, end, sl, z };
+      }
+    }
+    return best;
+  }
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function useSlot() {
+    if (!Number.isNaN(Date.parse(next.start || ''))) return; // a one-off date in stream.json wins
+    const ns = nextSlot(Date.now());
+    if (!ns) return;
+    startAt = ns.at;
+    span = ns.end - ns.at;
+    const [h, mi] = String(ns.sl.time).split(':').map(Number);
+    const hour = `${h % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+    const day = DAYS[ns.z.wd];
+    setText(whenEl, `${ns.sl.name} · ${day[0].toUpperCase()}${day.slice(1)}, ${MONTHS[ns.z.mo - 1]} ${ns.z.d} · ${hour} ET`);
+  }
 
   let state = 'checking';
   let fails = 0;
@@ -224,6 +276,8 @@
   });
 
   body.dataset.live = 'checking';
+  useSlot();
+  setInterval(useSlot, 60000);
   render();
   setInterval(render, 1000);
   check();
