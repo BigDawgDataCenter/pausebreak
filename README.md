@@ -1,7 +1,7 @@
 # Pause Break
 
 The late-night cartoon network from BigDaddy Data Center. Home of The Mug Network.
-Live at https://pausebreak.bigdaddydatacenter.com
+Live at https://pausebreak.live
 
 ## The look
 
@@ -67,9 +67,13 @@ because GitHub Pages lets browsers keep files for ten minutes.
 
 ## The address
 
-GoDaddy DNS for bigdaddydatacenter.com has a CNAME record `pausebreak` pointing to
-`bigdawgdatacenter.github.io`. The custom domain and "Enforce HTTPS" are set in the
-repository's Pages settings.
+The site lives at **pausebreak.live** (registered at GoDaddy 12/15/2026). Its GoDaddy DNS has the four
+GitHub Pages A records (185.199.108.153 to 185.199.111.153) on `@` and a CNAME `www` pointing to
+`bigdawgdatacenter.github.io`. The custom domain and "Enforce HTTPS" are set in the repository's Pages settings.
+After any domain change, re-run the Pages workflow so the build gets the new base.
+
+The old address, pausebreak.bigdaddydatacenter.com, forwards to pausebreak.live (GoDaddy forwarding on
+bigdaddydatacenter.com). The control Worker still accepts both origins.
 
 ## Copyright
 

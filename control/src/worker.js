@@ -182,7 +182,7 @@ export class Station extends DurableObject {
     this.broadcast('overlay', fx);
     if (source === 'site' && !fx.test) {
       const line = fx.line ? ` (${fx.by} ${fx.line})` : '';
-      this.broadcast('bot', { type: 'say', text: `${fx.by} redeemed ${fx.title} on the website${line}. pausebreak.bigdaddydatacenter.com/redeem` });
+      this.broadcast('bot', { type: 'say', text: `${fx.by} redeemed ${fx.title} on the website${line}. pausebreak.live/redeem` });
     }
   }
 
