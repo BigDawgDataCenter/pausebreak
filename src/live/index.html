@@ -86,10 +86,10 @@ csp: live
             <p class="mon__label"><span class="mon__src">PVW</span><span>NEXT BROADCAST</span></p>
             <div class="mon__body">
               <h2 class="mon__h">{{NEXT_TITLE}}</h2>
-              <p class="mon__when">{{NEXT_WHEN}}</p>
+              <p class="mon__when" data-next-when>{{NEXT_WHEN}}</p>
               <p class="mon__count needs-js" data-next-count hidden></p>
               <p>{{NEXT_LINE}}</p>
-              <a class="small-link" href="#rundown">See the rundown</a>
+              <a class="small-link" href="#schedule">See the schedule</a>
             </div>
           </div>
           <div class="mon">
@@ -107,6 +107,19 @@ csp: live
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="band" id="schedule" aria-labelledby="schedule-title">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="schedule-title">Schedule</h2>
+        <p class="label">PREMIERE NIGHTS · EASTERN TIME</p>
+      </div>
+      <p class="rundown__line">We're on air in these slots only: a brand new episode, then the back catalog. The shows are pre-recorded, so Twitch labels them [Rerun]. Follow on Twitch and it pings you when we start.</p>
+      <ol class="sched">
+{{SCHEDULE}}
+      </ol>
     </div>
   </section>
 

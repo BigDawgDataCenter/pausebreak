@@ -1,0 +1,24 @@
+{
+  "_about": "THE line-up for PauseBreakTV. One file drives the website's schedule, the Twitch schedule and what Master Control airs. Premiere nights: on air only in these weekly slots. A slot goes on the schedule once its show has an episode with a premiere date.",
+  "tz": "America/New_York",
+  "category": "Talk Shows & Podcasts",
+  "shows": [
+    {
+      "key": "steelman",
+      "name": "Steelman",
+      "line": "The cast argues fun, real questions at 3 AM. Barb keeps order. Mostly.",
+      "title": "[Rerun] Steelman: new episode, then the back catalog"
+    },
+    {
+      "key": "pets",
+      "name": "Zelus & Sarabella",
+      "line": "Zelus and Sarabella teach good pet parenting to every age. Working title.",
+      "title": "[Rerun] Zelus & Sarabella: new episode, then the back catalog"
+    }
+  ],
+  "slots": [
+    {"show": "steelman", "day": "mon", "time": "20:00", "minutes": 60},
+    {"show": "pets", "day": "thu", "time": "20:00", "minutes": 60}
+  ],
+  "episodes": []
+}
