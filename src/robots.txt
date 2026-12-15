@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pausebreak.bigdaddydatacenter.com/sitemap.xml
+Sitemap: https://pausebreak.live/sitemap.xml

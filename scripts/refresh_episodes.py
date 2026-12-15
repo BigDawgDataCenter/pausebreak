@@ -32,7 +32,7 @@ NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/sche
 FEED_URL = "https://www.youtube.com/feeds/videos.xml?{kind}={id}"
 FEED_LIMIT = 15  # YouTube feeds list the newest 15 videos
 MAX_DROPS_PER_SHOW = 2  # more than this at once looks like a YouTube hiccup, not a removal
-USER_AGENT = "pausebreak-site/1.0 (+https://pausebreak.bigdaddydatacenter.com)"
+USER_AGENT = "pausebreak-site/1.0 (+https://pausebreak.live)"
 
 TITLE_RE = re.compile(
     r"^(?P<title>.+?)\s*\|\s*(?P<show>.+?)(?:,\s*(?:Ep\.?|Episode)\s*(?P<ep>\d+))?\s*$",
