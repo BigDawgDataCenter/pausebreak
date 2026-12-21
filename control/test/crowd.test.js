@@ -157,11 +157,14 @@ test('people the points desk already knew count as back the next night', () => {
     c.tick(DAY);
   });
   assert.deepEqual(C.read().people.map((p) => p.login).sort(), ['ann', 'bob']);
+  const first = C.read().nights[0]; // the night before anything was counted still has its headcount
+  assert.deepEqual([first.night, first.started, first.people, first.fresh, first.back, first.talkers, first.minutes], ['2026-12-22', SHOW, 2, 2, 0, 1, []]);
   send({ people: [{ ...ann, msgs: 1, first: { at: clock.now(), words: 3, question: true } }, { ...bob, msgs: 1, first: { at: clock.now(), words: 4, question: true } }] });
   const n = C.read().nights[0];
   assert.deepEqual([n.back, n.fresh, n.firsts, n.first_questions, n.first_words], [2, 0, 1, 1, 4]); // Ann had talked before
   const C2 = new Crowd(C.db, L, clock.now); // waking up again does not add them twice
   assert.equal(C2.read().people.find((p) => p.login === 'ann').nights, 2);
+  assert.equal(C2.read().nights.length, 2);
 });
 
 test('a first message, and whether somebody answered it', () => {

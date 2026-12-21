@@ -116,20 +116,32 @@ export class Crowd {
   }
 
   // The points list already knew who came before any of this was counted. Once: give them their first
-  // night here, so they count as "back" the next time.
+  // night here, so they count as "back" the next time, and that night its headcount.
   seed(skip) {
     if (this.ledger.get('crowd_seeded')) return;
     this.ledger.set('crowd_seeded', this.now());
+    const nights = {};
     for (const v of this.db.all('SELECT * FROM viewers WHERE last_chat > 0 OR last_present > 0')) {
       if (skip.includes(v.login)) continue;
       const last = Math.max(v.last_chat, v.last_present);
+      const talked = v.last_chat ? nightOf(v.last_chat) : null;
       const seen = [...new Set([nightOf(v.created), nightOf(last)])];
       this.db.run(
         `INSERT OR IGNORE INTO crowd (user_id, login, display_name, first_seen, last_seen, nights, seen, talk_nights, talk_night, first_talk)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        v.user_id, v.login, v.display_name, v.created, last, seen.length, JSON.stringify(seen),
-        v.last_chat ? 1 : 0, v.last_chat ? nightOf(v.last_chat) : null, v.last_chat || null,
+        v.user_id, v.login, v.display_name, v.created, last, seen.length, JSON.stringify(seen), talked ? 1 : 0, talked, v.last_chat || null,
       );
+      seen.forEach((night, i) => {
+        const n = (nights[night] ||= { from: Infinity, to: 0, people: 0, fresh: 0, back: 0, talkers: 0 });
+        n.from = Math.min(n.from, i ? last : v.created);
+        n.to = Math.max(n.to, i || seen.length === 1 ? last : v.created);
+        n.people += 1;
+        n[i ? 'back' : 'fresh'] += 1;
+        if (talked === night) n.talkers += 1;
+      });
+    }
+    for (const [night, { from, to, ...n }] of Object.entries(nights)) {
+      this.db.run('INSERT OR IGNORE INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)', night, from, to, JSON.stringify({ ...n, firsts: 0, first_questions: 0, first_words: 0, answered: 0 }));
     }
   }
 
