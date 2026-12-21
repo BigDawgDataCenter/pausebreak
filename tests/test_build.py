@@ -142,6 +142,13 @@ class BuildTest(unittest.TestCase):
         site.stream["control"] = "https://pausebreak-control.abc.workers.dev/"
         self.assertEqual(site.control(), "https://pausebreak-control.abc.workers.dev")
 
+    def test_overlay_bar_waits_fully_off_screen(self):
+        # Empty, the "redeemed" bar is only about 265px wide, so a percentage alone left its edge showing on stream.
+        css = (ROOT / "src" / "assets" / "css" / "overlay.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.third \{([^}]*)\}", css).group(1)
+        self.assertIn("left: 64px;", rule)
+        self.assertIn("transform: translateX(calc(-100% - 160px));", rule)
+
     def test_overlay_is_hidden_and_the_desk_is_listed(self):
         out = self.built()
         overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")

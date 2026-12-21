@@ -7,8 +7,9 @@ body { font-family: "Archivo Black", system-ui, sans-serif; color: #ece6d6; }
 .fx-canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; }
 .fx { position: absolute; inset: 0; }
 
-/* lower third: who redeemed what */
-.third { position: absolute; left: 64px; bottom: 64px; display: flex; align-items: stretch; transform: translateX(-120%); transition: transform 0.45s cubic-bezier(.2,.9,.2,1.1); filter: drop-shadow(0 10px 22px rgba(0,0,0,.55)); }
+/* lower third: who redeemed what. It waits off screen by its own width plus its 64px margin and shadow: a plain
+   percentage left the edge of the empty bar on every scene. */
+.third { position: absolute; left: 64px; bottom: 64px; display: flex; align-items: stretch; transform: translateX(calc(-100% - 160px)); transition: transform 0.45s cubic-bezier(.2,.9,.2,1.1); filter: drop-shadow(0 10px 22px rgba(0,0,0,.55)); }
 .third.is-on { transform: none; }
 .third__tag { background: #d83a26; color: #fff; font-size: 26px; letter-spacing: .06em; padding: 16px 20px; border-radius: 14px 0 0 14px; }
 .third__text { background: #0b0f20; border: 3px solid #d83a26; border-left: 0; font-size: 34px; padding: 10px 26px; border-radius: 0 14px 14px 0; display: flex; align-items: center; max-width: 1300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
