@@ -23,7 +23,8 @@ or show's names, logos, characters or art.
 
 - `src/` holds the pages. `src/_partials/` are shared pieces. `{{PLACEHOLDERS}}` are
   filled by `scripts/build.py` from `data/`.
-- `data/shows.json` is the network: air time, the weekly lineup, the shows, the cast.
+- `data/shows.json` is the network: air time, the shows, the cast.
+- `data/stream.json` has this week's **board**, the one schedule every page shows (next section).
 - `data/episodes.json` is the episode archive. `scripts/refresh_episodes.py` fills it from
   YouTube's public feeds (titles look like `Episode title | Show name, Ep 4`).
 - `src/assets/js/site.js` does only what depends on the clock: day or night, the
@@ -39,14 +40,36 @@ python3 scripts/refresh_episodes.py --dry-run
 python3 scripts/build.py --out _site        # then serve _site/ with any static server
 ```
 
+## The board (do this every week)
+
+`"board"` in `data/stream.json` is the schedule on the home page and on `/live/`, all Eastern. One row
+is one night, or a run of nights:
+
+```
+{"from": "2026-12-22", "to": "2026-12-27", "time": "20:00", "minutes": 14, "where": "Twitch",
+ "href": "twitch", "title": "Encore week", "note": "...", "line": "...", "rundown": [...]}
+```
+
+- `href`: `twitch`, `mug` (The Mug Network's playlist) or `show:<key>` (one show's playlist).
+- YouTube rows: `shows` lists the show keys that night covers, so the row says OUT NOW once they are up.
+- Twitch rows: `minutes` is how long it really runs. `line` and `rundown` fill the monitor and the
+  rundown on `/live/` when that night is next.
+- A row with no `from` is "more soon". It never names a day.
+
+The pages work the rest out from the clock: tonight, on now, back tomorrow, over, and what is next.
+Never write "tonight" or a date into a page or a script: a test stops the deploy if you do. A row with
+a mistake in it (a bad date, an unknown show) stops the build too, so the last good site stays up.
+
+What airs on Twitch is a different file, `data/lineup.json`. Master Control reads it, the pages do not.
+
 ## The live page
 
 `/live/` is **master control** for PauseBreakTV, the network's live channel on Twitch: an
 ON AIR sign that lights up, a program monitor with a test card while we're off air, the
 next broadcast with a countdown, its rundown, a patch bay of links and a station log.
 
-- `data/stream.json` holds the channel, the next broadcast (`start` is an ISO time with an
-  offset, or `null` for "date coming soon"), its rundown and the station log.
+- `data/stream.json` holds the channel, the board, the station log, and `next`: what the monitor
+  says when no Twitch night is left on the board.
 - `src/assets/js/live.js` asks decapi.me for the channel's uptime once a minute while the
   page is visible. Nothing from Twitch loads until a visitor presses **Tune in** (on screens
   under 400 px that button just opens Twitch, since Twitch's player needs 400 px).

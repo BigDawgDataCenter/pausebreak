@@ -71,7 +71,6 @@ class BuildTest(unittest.TestCase):
         text = (out / "live" / "index.html").read_text(encoding="utf-8")
         self.assertIn('src="/assets/js/live.js?v=t3st"', text)
         self.assertIn('<script type="application/json" id="pb-live">{"channel":"pausebreaktv"', text)
-        self.assertIn('class="rundown__row"', text)
         self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text)
         self.assertTrue((out / "assets" / "js" / "live.js").exists())
 
@@ -154,13 +153,6 @@ class BuildTest(unittest.TestCase):
         for page in PAGES:
             self.assertIn('href="/redeem/"', (out / page).read_text(encoding="utf-8"), page)
 
-    def test_next_broadcast_time_reads_in_eastern(self):
-        site = build.Site("t3st")
-        site.stream["next"]["start"] = "2026-12-10T23:00:00Z"
-        self.assertEqual(site.next_when(), "Thu, Dec 10 · 6 PM ET")
-        site.stream["next"]["start"] = None
-        self.assertEqual(site.next_when(), "Date coming soon")
-
     def test_live_data_cannot_close_its_script(self):
         site = build.Site("t3st")
         site.stream["next"]["title"] = "</script><b>x"
@@ -178,6 +170,10 @@ class BuildTest(unittest.TestCase):
         day = re.search(r'html\[data-mode="day"\]\s*\{([^}]*)\}', css)
         self.assertIsNotNone(day)
         self.assertRegex(day.group(1), r"color-scheme:\s*only light;")
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('meta[name="color-scheme"]', home)
+        self.assertIn('only light', home)
 
 
 if __name__ == "__main__":
