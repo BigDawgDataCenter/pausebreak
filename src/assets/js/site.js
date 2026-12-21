@@ -357,6 +357,29 @@
       setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
     }
   }
+  /* the rack: a block is on air, new tonight, next on at some hour, or it has nothing on the board */
+  function blockState(key, now) {
+    const n = nightOf(now);
+    for (let k = n; k <= n + 21; k += 1) {
+      for (const item of boardOn(k).filter((row) => row.blocks.includes(key))) {
+        const state = k === n ? boardState(item, now) : 'ahead';
+        if (state === 'on') return ['on', 'ON AIR'];
+        if (state === 'out') return ['on', 'NEW TONIGHT'];
+        // two hours past its time and still not in the list: say what is next instead
+        const late = state === 'tonight' && now > etAt(k, ...item.time.split(':').map(Number)) + 7200000;
+        if (!late && (state === 'tonight' || state === 'ahead')) return ['reserved', whenText(k, now, item)];
+      }
+    }
+    return null;
+  }
+  function renderRack(now) {
+    for (const el of $$('[data-block]')) {
+      const pill = $('[data-block-state]', el);
+      const [look, text] = blockState(el.dataset.block, now) || ['off', pill.dataset.blockState];
+      pill.className = `pill pill--${look}`;
+      setText(pill, text);
+    }
+  }
   function renderLocalTime(now) {
     const lt = $('#localtime');
     if (lt) {
@@ -395,6 +418,7 @@
     if (PAGE === 'home') {
       renderNight(now);
       renderDay(now);
+      renderRack(now);
       renderLocalTime(now);
     }
     if (PAGE === 'home' || PAGE === 'live') renderBoard(now);

@@ -30,9 +30,9 @@ hero: home
       <ul>
         <li class="only-night"><a href="#tonight">Tonight</a></li>
         <li class="only-day"><a href="#status">Status</a></li>
+        <li><a href="#schedule">Schedule</a></li>
         <li><a href="#blocks">Blocks</a></li>
         <li><a href="#log">Incident log</a></li>
-        <li><a href="#schedule">Schedule</a></li>
         <li><a href="#notices">Notices</a></li>
         <li><a href="{{BASE}}/live/">Live</a></li>
         <li class="only-day"><button class="nav__feed" type="button" data-action="break">Backup feed</button></li>
@@ -92,6 +92,20 @@ hero: home
     </div>
   </section>
 
+  <section class="band" id="schedule" aria-labelledby="schedule-title">
+    <div class="wrap section">
+      <div class="stack">
+        <p class="label">MAINTENANCE WINDOW · ALL EASTERN</p>
+        <h2 id="schedule-title">The schedule</h2>
+        <p data-board-line>This week's board. The Mug Network posts each show as soon as it is finished, so a late one still belongs to its night.</p>
+        <ul class="lineup">
+{{LINEUP}}
+        </ul>
+        <p class="localtime needs-js" id="localtime"></p>
+      </div>
+    </div>
+  </section>
+
   <section class="band only-day" aria-labelledby="services-title">
     <div class="wrap section">
       <div class="section__head">
@@ -128,27 +142,13 @@ hero: home
     <div class="wrap section">
       <div class="section__head">
         <h2 id="blocks-title">Blocks</h2>
-        <p class="label">SERVICE STATUS · 3 SLOTS IN THE RACK</p>
+        <p class="label">SERVICE STATUS · {{SLOT_COUNT}} SLOTS IN THE RACK</p>
       </div>
       <div class="blocks">
-        <a class="block block--live" href="{{BASE}}/mug-network/">
-          <span class="block__top"><span class="block__slot">SLOT 01</span><span class="pill pill--on">ON AIR</span></span>
-          <span class="block__heads" aria-hidden="true">{{BLOCK_HEADS}}</span>
-          <h3>The Mug Network</h3>
-          <p>A desk of opinionated cartoons arguing about one streamer's week. Made for CoffeeZoomer, carried here.</p>
-          <span class="block__go">Open the block {{> icon-arrow}}</span>
-        </a>
-        <div class="block">
-          <div class="block__top"><span class="block__slot">SLOT 02</span><span class="pill pill--reserved">RESERVED</span></div>
-          <div class="block__screen block__screen--static" aria-hidden="true">NO SIGNAL YET</div>
-          <h3>Block 02</h3>
+{{RACK}}
+        <div class="block block--free">
+          <div class="block__top"><span class="block__slot">{{SLOT_FREE}}</span><span class="pill pill--off">RESERVED</span></div>
           <p>Hand-drawn shows from the owner's own tablet. Status: sharpening pencils.</p>
-        </div>
-        <div class="block block--empty">
-          <div class="block__top"><span class="block__slot">SLOT 03</span><span class="pill pill--off">NOT SCHEDULED</span></div>
-          <div class="block__screen" aria-hidden="true">EMPTY RACK SPACE</div>
-          <h3>Block 03</h3>
-          <p>Nothing here yet. It hums a little.</p>
         </div>
       </div>
     </div>
@@ -166,20 +166,11 @@ hero: home
     </div>
   </section>
 
-  <section class="band" id="schedule" aria-labelledby="schedule-title">
+  <section class="band" aria-labelledby="notices-title">
     <div class="wrap section">
-      <div class="stack">
-        <p class="label">MAINTENANCE WINDOW · ALL EASTERN</p>
-        <h2 id="schedule-title">The schedule</h2>
-        <p data-board-line>This week's board. The Mug Network posts each show as soon as it is finished, so a late one still belongs to its night.</p>
-        <ul class="lineup">
-{{LINEUP}}
-        </ul>
-        <p class="localtime needs-js" id="localtime"></p>
-      </div>
       <div class="stack" id="notices">
         <p class="label">SERVICE NOTICES</p>
-        <h2>Notices</h2>
+        <h2 id="notices-title">Notices</h2>
         <div class="notices">
           <p class="notice"><b>NOTICE 001</b>Scheduled maintenance has been cancelled due to cartoons.</p>
           <p class="notice"><b>NOTICE 002</b><span class="only-night">If you can read this, you are up too late. Same.</span><span class="only-day">If you can read this, it is not 6 PM yet. Hang in there.</span></p>

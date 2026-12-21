@@ -59,7 +59,6 @@ CAST_SIZE = {  # intrinsic size of the 440 cut of each cast picture
     "zoom": (440, 369), "barb": (440, 409), "clyde": (440, 467), "strawman": (440, 418),
     "walt": (440, 520), "kernel": (440, 471), "zib": (440, 573),
 }
-BLOCK_HEADS = ("zoom", "barb", "clyde", "strawman", "kernel", "zib")
 
 
 class BuildError(Exception):
@@ -231,7 +230,8 @@ class Site:
             "air": self.cfg["air"],
             "board": [{"from": b.get("from"), "to": b.get("to"), "time": b.get("time"), "minutes": b.get("minutes"),
                        "where": b["where"], "title": b["title"], "note": b.get("note", ""),
-                       "shows": b.get("shows", []), "url": self._board_url(b)} for b in self.board],
+                       "shows": b.get("shows", []), "blocks": self._board_blocks(b), "url": self._board_url(b)}
+                      for b in self.board],
             "shows": [{k: s[k] for k in keep} for s in self.shows],
             "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in self.eps],
         }
@@ -319,20 +319,31 @@ class Site:
         hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "")
         return f"{hour} {'PM' if h >= 12 else 'AM'} ET"
 
-    def up_next(self) -> tuple[dict, datetime] | None:
-        """The next Twitch night that is not over yet, as of this build. live.js checks it again every minute."""
+    def _board_blocks(self, item: dict) -> list[str]:
+        """The blocks a row is for. A Twitch night carries every block its title or rundown names."""
+        if item["where"] == "YouTube":  # every YouTube row is The Mug Network's
+            return [self.cfg["block"]["key"]]
+        names = [item["title"], *(r["seg"] for r in item.get("rundown", []))]
+        return [b["key"] for b in self.cfg["rack"] if any(n.startswith(b["name"]) for n in names)]
+
+    def _coming(self, wanted) -> tuple[dict, datetime] | None:
+        """The next night on the board that wanted(row) picks and that is not over yet, as of this build."""
         best = None
         for item in self.board:
-            if item["where"] != "Twitch" or not item.get("from"):
+            if not item.get("from") or not wanted(item):
                 continue
             h, m = map(int, item["time"].split(":"))
             day, last = date.fromisoformat(item["from"]), date.fromisoformat(item["to"])
             while day <= last:
                 at = datetime(day.year, day.month, day.day, h, m, tzinfo=self.tz)
-                if at + timedelta(minutes=int(item["minutes"])) > self.now and (best is None or at < best[1]):
+                if at + timedelta(minutes=int(item.get("minutes") or 0)) > self.now and (best is None or at < best[1]):
                     best = (item, at)
                 day += timedelta(days=1)
         return best
+
+    def up_next(self) -> tuple[dict, datetime] | None:
+        """The next Twitch night. live.js checks it again every minute."""
+        return self._coming(lambda item: item["where"] == "Twitch")
 
     @staticmethod
     def when_text(at: datetime) -> str:
@@ -447,13 +458,30 @@ class Site:
             f'<span class="lineup__tag" data-board-tag></span></li>'
             for i, b in enumerate(self.board))
 
-    def block_heads(self) -> str:
-        out = []
-        for key in BLOCK_HEADS:
-            w, h = CAST_SIZE[key]
-            out.append(f'<img src="{self.asset(f"img/cast-{key}-220.webp")}" width="{w // 2}" height="{h // 2}" '
-                       f'alt="" loading="lazy" decoding="async">')
-        return "".join(out)
+    def rack(self) -> str:
+        """The blocks on the home page, one slot each. site.js keeps each pill right by the clock."""
+        arrow = (PARTIALS / "icon-arrow.html").read_text(encoding="utf-8").strip()
+        cards = []
+        for slot, b in enumerate(self.cfg["rack"], start=1):
+            href = self.base + b["href"] if b["href"].startswith("/") else b["href"]
+            up = self._coming(lambda item: b["key"] in self._board_blocks(item))
+            state = (f'{up[1]:%a} {up[1].month}/{up[1].day} · {self._hour_et(up[0]["time"])}'.upper() if up else b["idle"])
+            also = (f'<a class="block__also" href="{esc(b["also"]["href"])}">{esc(b["also"]["text"])}</a>'
+                    if b.get("also") else "")
+            cards.append(
+                f'<article class="block" data-block="{esc(b["key"])}">'
+                f'<div class="block__top"><span class="block__slot">SLOT {slot:02d}</span>'
+                f'<span class="pill {"pill--reserved" if up else "pill--off"}" data-block-state="{esc(b["idle"])}">{esc(state)}</span></div>'
+                f'<div class="block__pic"><img src="{self.asset(f"img/block-{b["key"]}-800.webp")}" '
+                f'srcset="{self.srcset("block-" + b["key"], (480, 800))}" '
+                f'sizes="(max-width: 700px) 88vw, (max-width: 1040px) 44vw, 350px" width="800" height="450" '
+                f'alt="" loading="lazy" decoding="async"></div>'
+                f'<h3><a class="block__link" href="{esc(href)}" aria-label="{esc(b["name"])}: {esc(b["go"])}">{esc(b["name"])}</a></h3>'
+                f'<p>{esc(b["line"])}</p>'
+                f'<div class="block__foot"><span class="block__go" aria-hidden="true">{esc(b["go"])} {arrow}</span>{also}</div>'
+                f'</article>'
+            )
+        return "\n".join(cards)
 
     def cast(self) -> str:
         cards = []
@@ -560,7 +588,9 @@ class Site:
             "GUIDE": self.guide_static(),
             "INCIDENTS": self.incidents(),
             "LINEUP": self.lineup(),
-            "BLOCK_HEADS": self.block_heads(),
+            "RACK": self.rack(),
+            "SLOT_COUNT": str(len(self.cfg["rack"]) + 1),
+            "SLOT_FREE": f"SLOT {len(self.cfg['rack']) + 1:02d}",
             "CAST": self.cast(),
             "SHOWROWS": self.showrows(),
             "ARCHIVE_ROWS": self.archive_rows(),
