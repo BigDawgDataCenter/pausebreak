@@ -15,6 +15,7 @@
   try { DATA = JSON.parse($('#pb-data').textContent); } catch (err) { return; }
 
   const AIR = DATA.air;
+  const BOARD = DATA.board || [];
   const V = DATA.v;
   const BASE = DATA.base || '';
   const PAGE = body.dataset.page || 'plain';
@@ -104,6 +105,19 @@
     const wd = WD[dowOf(n)];
     return `${wd.charAt(0)}${wd.slice(1).toLowerCase()} ${MON[p.mo - 1]} ${p.d}`;
   }
+  function ymdOf(n) {
+    const p = dayParts(n);
+    return `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
+  }
+  function boardOn(n) {
+    const date = ymdOf(n);
+    return BOARD.filter((item) => item.from && item.to && date >= item.from && date <= item.to);
+  }
+  function boardHour(item) {
+    if (!item || !item.time) return '';
+    const h = Number(String(item.time).split(':')[0]);
+    return `${h % 12 || 12} ${h >= 12 ? 'PM' : 'AM'} ET`;
+  }
 
   /* ---------- shows and episodes ---------- */
   const SHOWS = DATA.shows.slice().sort((a, b) => a.ch - b.ch);
@@ -130,6 +144,10 @@
   const weekStart = (n) => n - ((dowOf(n) + 6) % 7); // the Monday of that week
   /* what the lineup promises for night n, minus shows that already aired earlier that week */
   function planFor(n) {
+    const date = ymdOf(n);
+    if (BOARD.length && date >= '2026-12-21' && date <= '2026-12-27') {
+      return boardOn(n).some((item) => item.where === 'YouTube') ? ['board'] : [];
+    }
     const keys = (DATA.lineup[String(dowOf(n))] || []).filter((k) => SHOW[k]);
     const ws = weekStart(n);
     return keys.filter((k) => !EPS.some((ep) => ep.show === k && ep.night >= ws && ep.night < n));
@@ -150,21 +168,29 @@
     const n = nightOf(now);
     const started = now >= etAt(n, AIR.hour);
     const rows = [];
-    if (isAirDay(n)) {
+    const boardNight = BOARD.length && ymdOf(n) >= '2026-12-21' && ymdOf(n) <= '2026-12-27';
+    if (boardNight) {
+      const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
+      for (const ep of aired) rows.push({ kind: 'new', show: SHOW[ep.show], ep });
+      if (!aired.length && boardOn(n).some((item) => item.where === 'YouTube')) {
+        for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
+      }
+    } else if (isAirDay(n)) {
       const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
       const airedShows = new Set(aired.map((ep) => ep.show));
       for (const ep of aired) rows.push({ kind: 'new', show: SHOW[ep.show], ep });
       for (const k of planFor(n)) {
-        if (airedShows.has(k)) continue;
+        if (airedShows.has(k) || !SHOW[k]) continue;
         // after 6 PM the list may lag the upload by a few minutes; before 6 PM the old episode is on
         rows.push(started ? { kind: 'rewind', show: SHOW[k], ep: null } : { kind: 'early', show: SHOW[k], ep: LATEST[k] || null });
       }
       rows.sort((a, b) => a.show.ch - b.show.ch);
     }
-    const fresh = rows.length > 0;
-    if (!fresh) for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
+    const fresh = rows.some((r) => r.kind === 'new');
+    if (!rows.length) for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
     const nx = nextAirNight(n);
-    return { n, started, fresh, rows, next: nx == null ? null : { n: nx, shows: planFor(nx).map((k) => SHOW[k]) } };
+    const nextShows = nx == null ? [] : planFor(nx).map((k) => SHOW[k]).filter(Boolean);
+    return { n, started, fresh, rows, next: nx == null || !nextShows.length ? null : { n: nx, shows: nextShows } };
   }
 
   /* ---------- mode: day (status page) or night (backup feed) ---------- */
@@ -179,6 +205,8 @@
     mode = m;
     root.dataset.mode = m;
     if (themeMeta) themeMeta.setAttribute('content', m === 'day' ? '#e8dfcb' : '#060814');
+    const scheme = $('meta[name="color-scheme"]');
+    if (scheme) scheme.setAttribute('content', m === 'day' ? 'only light' : 'dark');
   }
 
   /* services on the status page: [state, text] by situation */
@@ -268,17 +296,29 @@
         tonightLine.replaceChildren('You resumed the servers by hand. The cartoons are still on. ', h('b', { text: 'Press the key' }), ' to go back.');
       } else {
         const n = todayNum(now);
-        const plan = isAirDay(n) ? planFor(n) : [];
-        if (plan.length) {
+        const tonight = boardOn(n);
+        if (tonight.length) {
           const bits = [];
-          plan.forEach((k, i) => {
-            if (i) bits.push(i === plan.length - 1 ? ' and ' : ', ');
-            bits.push(h('b', { text: SHOW[k].name }));
+          tonight.forEach((item, i) => {
+            if (i) bits.push(i === tonight.length - 1 ? ' Then ' : '; ');
+            bits.push(`${boardHour(item)}: `, h('b', { text: item.title }));
           });
-          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: `, ...bits, plan.length > 1 ? ', both new.' : ', new.');
+          tonightLine.replaceChildren('Tonight: ', ...bits, '.');
+        } else if (ymdOf(n) >= '2026-12-21' && ymdOf(n) <= '2026-12-27') {
+          tonightLine.replaceChildren('More Steelman soon. Desk shows post as their renders land.');
         } else {
-          const nx = nextAirNight(n);
-          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns.`, ...(nx == null ? [] : [' New episodes ', h('b', { text: WD_LONG[dowOf(nx)] }), '.']));
+          const plan = isAirDay(n) ? planFor(n) : [];
+          if (plan.length) {
+            const bits = [];
+            plan.forEach((k, i) => {
+              if (i) bits.push(i === plan.length - 1 ? ' and ' : ', ');
+              bits.push(h('b', { text: SHOW[k].name }));
+            });
+            tonightLine.replaceChildren(`Tonight at ${AIR_AT}: `, ...bits, plan.length > 1 ? ', both new.' : ', new.');
+          } else {
+            const nx = nextAirNight(n);
+            tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns.`, ...(nx == null ? [] : [' New episodes ', h('b', { text: WD_LONG[dowOf(nx)] }), '.']));
+          }
         }
       }
     }
@@ -323,10 +363,10 @@
 
   function renderLineup(now) {
     const n = nightOf(now);
-    const dw = dowOf(n);
+    const date = ymdOf(n);
     const night = clockMode(now) === 'night';
-    for (const li of $$('.lineup li[data-dows]')) {
-      const on = li.dataset.dows.split(',').map(Number).includes(dw);
+    for (const li of $$('.lineup li[data-from]')) {
+      const on = !!(li.dataset.from && li.dataset.to && date >= li.dataset.from && date <= li.dataset.to);
       li.classList.toggle('is-today', on);
       setText($('.lineup__tag', li), on ? (night ? 'ON NOW' : 'TONIGHT') : '');
     }

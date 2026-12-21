@@ -40,9 +40,8 @@
   let span = (Number(next.minutes) || 90) * 60000;
   const whenEl = $('[data-next-when]');
 
-  /* The weekly slots from data/lineup.json, in the line-up's own time zone (Eastern). A slot counts from
-     its show's first premiere date ("from"); before that it is "coming soon" and has no countdown. */
-  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  /* This week's public board, in Eastern. Dated Twitch nights drive the countdown.
+     A row with no date is "more Steelman soon" and never names a day. */
   const TZ = LIVE.tz || 'America/New_York';
   const zf = new Intl.DateTimeFormat('en-US', {
     timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
@@ -51,7 +50,7 @@
   function zoned(ms) {
     const p = {};
     for (const part of zf.formatToParts(new Date(ms))) p[part.type] = part.value;
-    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, wd: DAYS.indexOf(p.weekday.slice(0, 3).toLowerCase()) };
+    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute };
   }
   function utcFor(y, mo, d, h, mi) {  // wall clock in TZ -> epoch ms (two passes settle DST)
     let t = Date.UTC(y, mo - 1, d, h, mi);
@@ -61,34 +60,46 @@
     }
     return t;
   }
-  function nextSlot(now) {
+  function ymd(z) { return `${z.y}-${pad(z.mo)}-${pad(z.d)}`; }
+  function addDays(date, n) {
+    const [y, mo, d] = date.split('-').map(Number);
+    const t = Date.UTC(y, mo - 1, d + n);
+    const dt = new Date(t);
+    return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+  }
+  function nextBoard(now) {
     let best = null;
-    for (const sl of LIVE.slots || []) {
-      if (!sl.from) continue;
-      const [h, mi] = String(sl.time).split(':').map(Number);
-      for (let k = -1; k <= 7; k += 1) {
-        const z = zoned(now + k * 86400000);
-        if (z.wd !== DAYS.indexOf(sl.day)) continue;
-        const date = `${z.y}-${pad(z.mo)}-${pad(z.d)}`;
-        if (date < sl.from) continue;
-        const at = utcFor(z.y, z.mo, z.d, h, mi);
-        const end = at + sl.minutes * 60000;
-        if (end > now && (!best || at < best.at)) best = { at, end, sl, z };
+    for (const item of LIVE.board || []) {
+      if (!item.from || !item.time || item.where !== 'Twitch') continue;
+      const [h, mi] = String(item.time).split(':').map(Number);
+      const last = item.to || item.from;
+      for (let date = item.from; date <= last; date = addDays(date, 1)) {
+        const [y, mo, d] = date.split('-').map(Number);
+        const at = utcFor(y, mo, d, h, mi);
+        const end = at + (Number(item.minutes) || 30) * 60000;
+        if (end > now && (!best || at < best.at)) best = { at, end, item, date };
       }
     }
     return best;
   }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function useSlot() {
-    if (!Number.isNaN(Date.parse(next.start || ''))) return; // a one-off date in stream.json wins
-    const ns = nextSlot(Date.now());
-    if (!ns) return;
+    const ns = nextBoard(Date.now());
+    if (!ns) {
+      startAt = NaN;
+      setText(whenEl, 'More Steelman soon');
+      next.title = 'More Steelman soon';
+      return;
+    }
     startAt = ns.at;
     span = ns.end - ns.at;
-    const [h, mi] = String(ns.sl.time).split(':').map(Number);
+    next.title = ns.item.title;
+    const [h, mi] = String(ns.item.time).split(':').map(Number);
     const hour = `${h % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
-    const day = DAYS[ns.z.wd];
-    setText(whenEl, `${ns.sl.name} · ${day[0].toUpperCase()}${day.slice(1)}, ${MONTHS[ns.z.mo - 1]} ${ns.z.d} · ${hour} ET`);
+    const [y, mo, d] = ns.date.split('-').map(Number);
+    const wd = WDAY[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+    setText(whenEl, `${ns.item.title} · ${wd}, ${MONTHS[mo - 1]} ${d} · ${hour} ET`);
   }
 
   let state = 'checking';

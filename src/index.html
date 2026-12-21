@@ -1,6 +1,6 @@
 <!--
 title: Pause Break · Late-night cartoons from BigDaddy Data Center
-desc: When the servers go on break, the cartoons come on. Original cartoons at 6 PM ET, two new episodes a night, Monday to Thursday. Home of The Mug Network.
+desc: When the servers go on break, the cartoons come on. This week: Steelman Ep 1 on Twitch Monday 8 PM ET, encore week through Sunday, Mug Network Episode 6 on YouTube. Home of The Mug Network.
 path: /
 mode: clock
 hero: home
@@ -49,7 +49,7 @@ hero: home
         {{IMG_LOGO_NIGHT}}
         <p class="kicker" id="night-kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
         <h1 id="night-title" tabindex="-1">The servers are on break. The cartoons are on.</h1>
-        <p class="lede">Every night at 6 PM ET somebody hits Pause/Break on the data center, and the backup feed takes over. Original cartoons: two new episodes a night, Monday to Thursday.</p>
+        <p class="lede">Every night at 6 PM ET somebody hits Pause/Break on the data center, and the backup feed takes over. This week the board also has Twitch at 8 PM ET: Steelman Ep 1 tonight, then encore week.</p>
         <div class="btn-row">
           <a class="btn btn--go" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">{{> icon-play}}Watch tonight's block</a>
           <a class="btn btn--line" href="#schedule">See the schedule</a>
@@ -168,28 +168,26 @@ hero: home
 
   <section class="band" id="schedule" aria-labelledby="schedule-title">
     <div class="wrap section">
-      <div class="split">
-        <div class="stack">
-          <p class="label">MAINTENANCE WINDOW</p>
-          <h2 id="schedule-title">The schedule</h2>
-          <p>The only maintenance that ever happens here is cartoons.</p>
-          <ul class="lineup">
+      <div class="stack">
+        <p class="label">MAINTENANCE WINDOW · ALL EASTERN</p>
+        <h2 id="schedule-title">The schedule</h2>
+        <p>This week's board. Desk shows post as their renders land, so a late file still belongs on its night. More Steelman soon.</p>
+        <ul class="lineup">
 {{LINEUP}}
-          </ul>
-          <p class="localtime needs-js" id="localtime"></p>
-        </div>
-        <div class="stack" id="notices">
-          <p class="label">SERVICE NOTICES</p>
-          <h2>Notices</h2>
-          <div class="notices">
-            <p class="notice"><b>NOTICE 001</b>Scheduled maintenance has been cancelled due to cartoons.</p>
-            <p class="notice"><b>NOTICE 002</b><span class="only-night">If you can read this, you are up too late. Same.</span><span class="only-day">If you can read this, it is not 6 PM yet. Hang in there.</span></p>
-            <p class="notice"><b>NOTICE 003</b>No outrage here. Just a break.</p>
-            <div class="notice notice--dashed">
-              <b>NOTICE 004</b>
-              <span>Press Pause/Break to continue. Nobody knows what that key does either.</span>
-              <button class="mini-key needs-js" type="button" data-action="toggle">PAUSE/BREAK</button>
-            </div>
+        </ul>
+        <p class="localtime needs-js" id="localtime"></p>
+      </div>
+      <div class="stack" id="notices">
+        <p class="label">SERVICE NOTICES</p>
+        <h2>Notices</h2>
+        <div class="notices">
+          <p class="notice"><b>NOTICE 001</b>Scheduled maintenance has been cancelled due to cartoons.</p>
+          <p class="notice"><b>NOTICE 002</b><span class="only-night">If you can read this, you are up too late. Same.</span><span class="only-day">If you can read this, it is not 6 PM yet. Hang in there.</span></p>
+          <p class="notice"><b>NOTICE 003</b>No outrage here. Just a break.</p>
+          <div class="notice notice--dashed">
+            <b>NOTICE 004</b>
+            <span>Press Pause/Break to continue. Nobody knows what that key does either.</span>
+            <button class="mini-key needs-js" type="button" data-action="toggle">PAUSE/BREAK</button>
           </div>
         </div>
       </div>

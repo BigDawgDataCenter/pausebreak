@@ -185,7 +185,7 @@ class Site:
     # ---- the inline head script and the policy that allows it ----
     def mode_script(self, mode: str, preload: list) -> str:
         if mode == "night":
-            return '(function(){document.documentElement.setAttribute("data-js","")})();'
+            return '(function(){var d=document.documentElement;d.setAttribute("data-js","");var c=document.querySelector(\'meta[name="color-scheme"]\');if(c)c.setAttribute("content","dark")})();'
         air = self.cfg["air"]
         js = (
             '(function(){var d=document.documentElement,m=null;'
@@ -196,6 +196,8 @@ class Site:
             'd.setAttribute("data-mode",m);d.setAttribute("data-js","");'
             'var t=document.querySelector(\'meta[name="theme-color"]\');'
             'if(t)t.setAttribute("content",m==="day"?"#e8dfcb":"#060814");'
+            'var c=document.querySelector(\'meta[name="color-scheme"]\');'
+            'if(c)c.setAttribute("content",m==="day"?"only light":"dark");'
             'var P=PRELOAD;(P[m]||[]).forEach(function(x){var l=document.createElement("link");'
             'l.rel="preload";l.as="image";l.setAttribute("imagesrcset",x[0]);'
             'l.setAttribute("imagesizes",x[1]);l.setAttribute("fetchpriority","high");'
@@ -237,6 +239,7 @@ class Site:
             "base": self.base,
             "air": self.cfg["air"],
             "lineup": self.cfg["lineup"],
+            "board": self.stream.get("board") or [],
             "shows": [{k: s[k] for k in keep} for s in self.shows],
             "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in self.eps],
         }
@@ -260,6 +263,7 @@ class Site:
             "chat": s["chat"],
             "next": {k: s["next"].get(k) for k in ("title", "start", "minutes")},
             "tz": self.lineup_cfg["tz"],
+            "board": s.get("board") or [],
             "slots": [{k: sl[k] for k in ("name", "day", "time", "minutes", "from")} for sl in lineup_slots(self.lineup_cfg)],
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -273,23 +277,39 @@ class Site:
         hour = f"{t.hour % 12 or 12}" + (f":{t.minute:02d}" if t.minute else "")
         return f"{t.strftime('%a')}, {t.strftime('%b')} {t.day} · {hour} {'PM' if t.hour >= 12 else 'AM'} ET"
 
+    def _board(self) -> list[dict]:
+        return list(self.stream.get("board") or [])
+
+    def _hour_et(self, time: str | None) -> str:
+        if not time:
+            return ""
+        h, m = map(int, time.split(":"))
+        hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "")
+        return f"{hour} {'PM' if h >= 12 else 'AM'} ET"
+
+    def _board_href(self, item: dict) -> str:
+        kind = item.get("href")
+        if kind == "twitch":
+            return esc(self.stream["url"])
+        if kind == "youtube":
+            return esc(self.cfg["network"]["youtube"])
+        return ""
+
     def schedule(self) -> str:
-        """The weekly slots, as the /live/ page lists them."""
+        """This week's public board, as the /live/ page lists it. All Eastern."""
         rows = []
-        for sl in lineup_slots(self.lineup_cfg):
-            h, m = map(int, sl["time"].split(":"))
-            hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "") + (" PM" if h >= 12 else " AM")
-            if sl["from"]:
-                d = datetime.fromisoformat(sl["from"])
-                when = f"From {d.strftime('%b')} {d.day}"
-            else:
-                when = "Coming soon"
+        for item in self._board():
+            when = self._hour_et(item.get("time"))
+            href = self._board_href(item)
+            title = esc(item.get("title") or "")
+            show = f'<a class="sched__show" href="{href}">{title}</a>' if href else f'<span class="sched__show">{title}</span>'
             rows.append(
-                f'<li class="sched__row"><span class="sched__day">{sl["day"].upper()}</span>'
-                f'<span class="sched__time">{hour} ET</span>'
-                f'<span class="sched__show">{esc(sl["name"])}</span>'
-                f'<span class="sched__note">{esc(sl["line"])} About {int(sl["minutes"])} min.</span>'
-                f'<span class="sched__from">{when}</span></li>'
+                f'<li class="sched__row" data-from="{esc(item.get("from") or "")}" data-to="{esc(item.get("to") or "")}">'
+                f'<span class="sched__day">{esc(item.get("day") or "")}</span>'
+                f'<span class="sched__time">{esc(when)}</span>'
+                f'<span class="sched__where">{esc(item.get("where") or "")}</span>'
+                f'{show}'
+                f'<span class="sched__note">{esc(item.get("note") or "")}</span></li>'
             )
         return "\n".join(rows)
 
@@ -376,23 +396,25 @@ class Site:
         return "\n".join(cards)
 
     def lineup(self) -> str:
-        days = {1: "MON", 2: "TUE", 3: "WED", 4: "THU"}
-        air = self.cfg["air"]
-        when = f"{air['hour'] % 12 or 12} PM ET" if air["hour"] >= 12 else f"{air['hour']} AM ET"
+        """Home-page board: this week's dated Eastern times, not the old weekly Mug grid."""
         rows = []
-        for dow, label in days.items():
-            keys = [k for k in self.cfg["lineup"].get(str(dow), []) if k in self.show]
-            shows = " + ".join(f"<span>{esc(self.show[k]['name'])}</span>" for k in keys) or "Reruns"
+        for item in self._board():
+            when = self._hour_et(item.get("time"))
+            href = self._board_href(item)
+            title = esc(item.get("title") or "")
+            note = esc(item.get("note") or "")
+            shows = f'<a href="{href}">{title}</a>' if href else f"<span>{title}</span>"
+            if note:
+                shows = f'{shows}<span class="lineup__note">{note}</span>'
+            where = esc(item.get("where") or "")
+            time = f"{when} · {where}" if when and where else (when or where or "Soon")
             rows.append(
-                f'<li data-dows="{dow}"><span class="lineup__day">{label}</span>'
-                f'<span class="lineup__shows">{shows}</span><span class="lineup__time">{when}</span>'
+                f'<li data-from="{esc(item.get("from") or "")}" data-to="{esc(item.get("to") or "")}">'
+                f'<span class="lineup__day">{esc(item.get("day") or "")}</span>'
+                f'<span class="lineup__shows">{shows}</span>'
+                f'<span class="lineup__time">{esc(time)}</span>'
                 f'<span class="lineup__tag" aria-hidden="true"></span></li>'
             )
-        rows.append(
-            '<li class="lineup__off" data-dows="5,6,0"><span class="lineup__day">FRI-SUN</span>'
-            '<span class="lineup__shows">Reruns. Servers pretend to work.</span>'
-            f'<span class="lineup__time">{when}</span><span class="lineup__tag" aria-hidden="true"></span></li>'
-        )
         return "\n".join(rows)
 
     def block_heads(self) -> str:

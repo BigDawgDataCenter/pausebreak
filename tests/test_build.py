@@ -73,6 +73,11 @@ class BuildTest(unittest.TestCase):
         self.assertIn('<script type="application/json" id="pb-live">{"channel":"pausebreaktv"', text)
         self.assertIn('class="rundown__row"', text)
         self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text)
+        self.assertIn("Steelman Ep 1", text)
+        self.assertIn("8 PM ET", text)
+        self.assertIn("More Steelman soon", text)
+        self.assertNotIn("Zelus", text)
+        self.assertNotIn("Sarabella", text)
         self.assertTrue((out / "assets" / "js" / "live.js").exists())
 
     def test_every_page_links_twitch_and_the_live_page(self):
@@ -178,6 +183,10 @@ class BuildTest(unittest.TestCase):
         day = re.search(r'html\[data-mode="day"\]\s*\{([^}]*)\}', css)
         self.assertIsNotNone(day)
         self.assertRegex(day.group(1), r"color-scheme:\s*only light;")
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('meta[name="color-scheme"]', home)
+        self.assertIn('only light', home)
 
 
 if __name__ == "__main__":
