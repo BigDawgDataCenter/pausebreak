@@ -1,0 +1,370 @@
+// Who watches. Plain logic over the same tiny SQL interface as ledger.js.
+//
+// What it keeps and for how long. src/privacy/index.html tells viewers the same thing: change both.
+//   crowd            one row per person: visits and counts, never a word they said.
+//                    Gone 90 days after their last visit.
+//   facts            what anyone can see on their Twitch profile (bio, followers...). Gone after 24
+//                    hours unless goober looked it up again; he does, daily, for people seen lately.
+//   owners           names of the channels whose emotes people use here. Same 24 hours.
+//   nights, minutes  the shape of each show night. Group numbers only, no ID and no name. Kept.
+// Someone who opted out (ledger.js keeps that list) never gets a row here.
+import { cleanUser } from './ledger.js';
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY };
+const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
+
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS crowd (
+     user_id TEXT PRIMARY KEY, login TEXT NOT NULL, display_name TEXT NOT NULL,
+     first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+     nights INTEGER NOT NULL DEFAULT 0, seen TEXT NOT NULL DEFAULT '[]',
+     talk_nights INTEGER NOT NULL DEFAULT 0, talk_night TEXT,
+     first_talk INTEGER, answered INTEGER NOT NULL DEFAULT 0,
+     minutes INTEGER NOT NULL DEFAULT 0, msgs INTEGER NOT NULL DEFAULT 0,
+     laughs INTEGER NOT NULL DEFAULT 0, questions INTEGER NOT NULL DEFAULT 0,
+     replies INTEGER NOT NULL DEFAULT 0, emotes INTEGER NOT NULL DEFAULT 0,
+     commands INTEGER NOT NULL DEFAULT 0, emote_from TEXT NOT NULL DEFAULT '{}')`,
+  `CREATE INDEX IF NOT EXISTS crowd_last ON crowd(last_seen)`,
+  `CREATE TABLE IF NOT EXISTS facts (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS owners (
+     user_id TEXT PRIMARY KEY, used INTEGER NOT NULL, at INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS nights (
+     night TEXT PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER NOT NULL, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, night TEXT NOT NULL, v TEXT NOT NULL)`,
+];
+
+// what goober counts per person, and per minute for the whole room
+const COUNTS = ['minutes', 'msgs', 'laughs', 'questions', 'replies', 'emotes', 'commands'];
+const PER_MINUTE = ['viewers', 'here', 'msgs', 'talkers', 'laughs', 'questions', 'replies', 'emotes', 'commands', 'msgs5', 'talkers5'];
+// running sums goober adds up himself, so a night comes out right however often he reports
+const SUMS = { gaps: 3, pairs: 6 };
+const ECHO = ['laugh', 'question', 'emote'];
+
+const ID_RE = /^[0-9]{1,20}$/;
+const num = (v, max = 1e6) => {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
+};
+const str = (v, max) => [...String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join('');
+const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+const date = (v) => { const t = Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; };
+const add = (into, more, size) => Array.from({ length: size }, (_, i) => {
+  const n = Number(more?.[i]);
+  return (Number(into?.[i]) || 0) + (Number.isFinite(n) ? n : 0);
+});
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const top = (counts, n) => Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n));
+
+const EASTERN = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+// A show night is a date in Eastern time, and it runs until 4 AM.
+export function nightOf(ms) {
+  const p = Object.fromEntries(EASTERN.formatToParts(new Date(ms - 4 * HOUR)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+// Only fields Twitch shows to everyone, each with a length. Anything else in the report is dropped.
+export function cleanFacts(f) {
+  return {
+    since: date(f.since),
+    kind: ['partner', 'affiliate'].includes(f.kind) ? f.kind : '',
+    staff: str(f.staff, 20),
+    bio: str(f.bio, 300),
+    pic: /^https:\/\/static-cdn\.jtvnw\.net\/[\w./%-]{1,280}$/.test(f.pic || '') ? f.pic : '',
+    color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '',
+    followers: Number.isFinite(f.followers) ? num(f.followers, 1e9) : null,
+    title: str(f.title, 140),
+    game: str(f.game, 60),
+    lang: str(f.lang, 8),
+    tags: list(f.tags, 10).map((x) => str(x, 25)).filter(Boolean),
+    last: date(f.last),
+    last_minutes: num(f.last_minutes),
+    last_views: num(f.last_views, 1e9),
+    team: str(f.team, 60),
+    badges: list(f.badges, 8).map((x) => str(x, 40)).filter(Boolean),
+  };
+}
+
+export class Crowd {
+  constructor(db, ledger, now = () => Date.now(), skip = []) {
+    this.db = db;
+    this.ledger = ledger;
+    this.now = now;
+    for (const s of SCHEMA) db.run(s);
+    this.seed(skip.map((s) => s.toLowerCase()));
+  }
+
+  // The points list already knew who came before any of this was counted. Once: give them their first
+  // night here, so they count as "back" the next time.
+  seed(skip) {
+    if (this.ledger.get('crowd_seeded')) return;
+    this.ledger.set('crowd_seeded', this.now());
+    for (const v of this.db.all('SELECT * FROM viewers WHERE last_chat > 0 OR last_present > 0')) {
+      if (skip.includes(v.login)) continue;
+      const last = Math.max(v.last_chat, v.last_present);
+      const seen = [...new Set([nightOf(v.created), nightOf(last)])];
+      this.db.run(
+        `INSERT OR IGNORE INTO crowd (user_id, login, display_name, first_seen, last_seen, nights, seen, talk_nights, talk_night, first_talk)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        v.user_id, v.login, v.display_name, v.created, last, seen.length, JSON.stringify(seen),
+        v.last_chat ? 1 : 0, v.last_chat ? nightOf(v.last_chat) : null, v.last_chat || null,
+      );
+    }
+  }
+
+  row(user_id) { return this.db.one('SELECT * FROM crowd WHERE user_id = ?', String(user_id)); }
+
+  // ---- goober's report (POST /api/bot/crowd) ----
+  report(b) {
+    const t = this.now();
+    const id = str(b?.id, 60);
+    // the same report again means our answer got lost on the way: never count it twice
+    if (id && this.ledger.get('crowd_batch') === id) return this.answer(b);
+    for (const login of list(b.skip, 50)) this.drop(login);
+    for (const login of list(b.bots, 300)) this.drop(login, true);
+
+    const said = date(b.at);
+    const at = said > t - 12 * HOUR && said <= t + 60000 ? said : t;
+    const people = list(b.people, 2000);
+    const minutes = list(b.minutes, 1500).filter((m) => {
+      const ms = Number(m?.at) * 60000;
+      return Number.isInteger(m?.at) && ms > t - DAY && ms <= t + 60000;
+    });
+    if (people.length || minutes.length) {
+      const night = nightOf(at);
+      const row = this.db.one('SELECT * FROM nights WHERE night = ?', night);
+      const v = row ? JSON.parse(row.v) : { people: 0, fresh: 0, back: 0, talkers: 0, firsts: 0, first_questions: 0, first_words: 0, answered: 0 };
+      for (const p of people) this.person(p, at, night, v);
+      for (const uid of list(b.answered, 500)) this.answered(uid, at, v);
+      this.sums(b, v);
+      if (people.length) v.makeup = this.makeup(night) || v.makeup;
+      for (const m of minutes) this.minute(m);
+      const began = date(b.stream?.started);
+      const from = minutes.length ? Math.min(...minutes.map((m) => m.at)) * 60000 : at;
+      const started = Math.min(row?.started ?? Infinity, began > t - 2 * DAY && nightOf(began) === night ? began : from);
+      this.db.run(
+        `INSERT INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)
+         ON CONFLICT(night) DO UPDATE SET started = excluded.started, ended = MAX(ended, excluded.ended), v = excluded.v`,
+        night, started, minutes.length ? (Math.max(...minutes.map((m) => m.at)) + 1) * 60000 : at, JSON.stringify(v),
+      );
+    }
+    for (const f of list(b.facts, 200)) this.fact(f, t);
+    for (const o of list(b.owners, 200)) this.owner(o, t);
+    if (id) this.ledger.set('crowd_batch', id);
+    return this.answer(b);
+  }
+
+  // Everyone who opted out, and (when goober asks) whose public facts are missing or getting old.
+  answer(b) {
+    const a = { ok: true, out: this.ledger.outList() };
+    if (!b?.ask) return a;
+    const t = this.now();
+    a.want = this.db.all(
+      `SELECT c.user_id FROM crowd c LEFT JOIN facts f ON f.user_id = c.user_id
+       WHERE c.last_seen > ? AND (f.at IS NULL OR f.at < ?) ORDER BY c.last_seen DESC LIMIT 60`,
+      t - KEEP.lookup, t - KEEP.refresh,
+    ).map((r) => r.user_id);
+    a.owners = this.db.all('SELECT user_id FROM owners WHERE used > ? AND at < ? LIMIT 100', t - KEEP.lookup, t - KEEP.refresh)
+      .map((r) => r.user_id);
+    return a;
+  }
+
+  person(p, at, night, v) {
+    const u = cleanUser(p);
+    if (!u || this.ledger.isOut(u.user_id)) return;
+    const c = COUNTS.map((k) => num(p[k], 100000));
+    const talked = c[COUNTS.indexOf('msgs')] > 0;
+    let r = this.row(u.user_id);
+    const fresh = !r;
+    if (fresh) {
+      this.db.run(
+        'INSERT INTO crowd (user_id, login, display_name, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)',
+        u.user_id, u.login, u.display_name, at, at,
+      );
+      r = this.row(u.user_id);
+    }
+    const seen = JSON.parse(r.seen);
+    const arrived = !seen.includes(night);
+    if (arrived) {
+      seen.push(night);
+      v.people += 1;
+      v[fresh ? 'fresh' : 'back'] += 1;
+    }
+    const talkNight = talked && r.talk_night !== night;
+    if (talkNight) v.talkers += 1;
+    let firstTalk = r.first_talk;
+    if (talked && firstTalk === null) {
+      const said = date(p.first?.at);
+      firstTalk = said > at - HOUR && said <= at ? said : at;
+      v.firsts += 1;
+      v.first_words += num(p.first?.words, 500);
+      if (p.first?.question) v.first_questions += 1;
+    }
+    const from = JSON.parse(r.emote_from);
+    for (const [owner, n] of Object.entries(p.emote_from || {}).slice(0, 50)) {
+      if (!ID_RE.test(owner) || !num(n)) continue;
+      from[owner] = (from[owner] || 0) + num(n, 100000);
+      this.db.run('INSERT INTO owners (user_id, used) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET used = excluded.used', owner, at);
+    }
+    this.db.run(
+      `UPDATE crowd SET login = ?, display_name = ?, last_seen = MAX(last_seen, ?), nights = nights + ?, seen = ?,
+         talk_nights = talk_nights + ?, talk_night = ?, first_talk = ?, emote_from = ?,
+         ${COUNTS.map((k) => `${k} = ${k} + ?`).join(', ')} WHERE user_id = ?`,
+      u.login, u.display_name, at, arrived ? 1 : 0, JSON.stringify(seen.sort().slice(-60)),
+      talkNight ? 1 : 0, talked ? night : r.talk_night, firstTalk, JSON.stringify(top(from, 12)), ...c, u.user_id,
+    );
+  }
+
+  // Somebody replied to a newcomer's first lines
+  answered(user_id, at, v) {
+    const r = this.row(user_id);
+    if (!r || r.answered || r.first_talk === null || at - r.first_talk > 20 * 60000) return;
+    this.db.run('UPDATE crowd SET answered = 1 WHERE user_id = ?', r.user_id);
+    v.answered += 1;
+  }
+
+  minute(m) {
+    const v = {};
+    for (const k of PER_MINUTE) if (Number.isFinite(m[k])) v[k] = num(m[k], 1e8);
+    this.db.run(
+      'INSERT INTO minutes (at, night, v) VALUES (?, ?, ?) ON CONFLICT(at) DO UPDATE SET v = excluded.v',
+      m.at, nightOf(m.at * 60000), JSON.stringify(v),
+    );
+  }
+
+  sums(b, v) {
+    for (const [k, size] of Object.entries(SUMS)) if (b.sums?.[k]) v[k] = add(v[k], b.sums[k], size);
+    if (b.echo) v.echo = Object.fromEntries(ECHO.map((k) => [k, add(v.echo?.[k], b.echo[k], 3)]));
+    if (b.emotes) {
+      const all = { ...v.emotes };
+      for (const [name, n] of Object.entries(b.emotes).slice(0, 300)) {
+        const key = str(name, 40);
+        if (key && num(n)) all[key] = (all[key] || 0) + num(n);
+      }
+      v.emotes = top(all, 60);
+    }
+    if (b.stream) {
+      v.title = str(b.stream.title, 140) || v.title || '';
+      v.game = str(b.stream.game, 60) || v.game || '';
+    }
+  }
+
+  // What kind of accounts came that night, as a group. It outlives the 24 hours because nobody is in it.
+  makeup(night) {
+    const rows = this.db.all('SELECT f.v FROM crowd c JOIN facts f ON f.user_id = c.user_id WHERE c.last_seen > ? AND c.seen LIKE ?', this.now() - 2 * DAY, `%"${night}"%`)
+      .map((r) => JSON.parse(r.v)).filter((f) => f.since);
+    if (rows.length < FEW) return null;
+    const years = rows.map((f) => (this.now() - f.since) / (365.25 * DAY));
+    return {
+      known: rows.length,
+      streams: rows.filter((f) => f.title || f.game || f.last).length,
+      affiliate: rows.filter((f) => f.kind === 'affiliate').length,
+      partner: rows.filter((f) => f.kind === 'partner').length,
+      years: Math.round(median(years) * 10) / 10,
+      followers: Math.round(median(rows.map((f) => f.followers || 0))),
+    };
+  }
+
+  fact(f, t) {
+    if (!f || !ID_RE.test(String(f.user_id ?? '')) || !this.row(f.user_id)) return;
+    // Twitch no longer shows the account (deleted or suspended): drop what we had, ask again tomorrow
+    const v = f.gone ? {} : cleanFacts(f);
+    this.db.run('INSERT INTO facts (user_id, at, v) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET at = excluded.at, v = excluded.v', String(f.user_id), t, JSON.stringify(v));
+    const u = f.gone ? null : cleanUser(f);
+    if (u) this.db.run('UPDATE crowd SET login = ?, display_name = ? WHERE user_id = ?', u.login, u.display_name, u.user_id);
+  }
+
+  owner(o, t) {
+    if (!o || !ID_RE.test(String(o.user_id ?? ''))) return;
+    this.db.run('UPDATE owners SET at = ?, name = ? WHERE user_id = ?', t, str(o.name, 40), String(o.user_id));
+  }
+
+  // ---- leaving ----
+  forget(user_id) {
+    this.db.run('DELETE FROM crowd WHERE user_id = ?', String(user_id));
+    this.db.run('DELETE FROM facts WHERE user_id = ?', String(user_id));
+  }
+
+  // goober says who was never a viewer: our own accounts, and known bots (those lose their points too)
+  drop(login, bot = false) {
+    const name = str(login, 25).toLowerCase();
+    const row = this.db.one('SELECT user_id FROM crowd WHERE login = ?', name);
+    if (row) this.forget(row.user_id);
+    const points = bot && this.db.one('SELECT user_id FROM viewers WHERE login = ?', name);
+    if (points) this.ledger.forget(points.user_id);
+  }
+
+  sweep() {
+    const t = this.now();
+    this.db.run('DELETE FROM facts WHERE at <= ?', t - KEEP.facts);
+    this.db.run("UPDATE owners SET at = 0, name = '' WHERE at > 0 AND at <= ?", t - KEEP.facts);
+    this.db.run('DELETE FROM owners WHERE used <= ?', t - KEEP.away);
+    this.db.run('DELETE FROM facts WHERE user_id IN (SELECT user_id FROM crowd WHERE last_seen <= ?)', t - KEEP.away);
+    this.db.run('DELETE FROM crowd WHERE last_seen <= ?', t - KEEP.away);
+  }
+
+  // When the next thing has to go, for the alarm in worker.js. null = nothing is stored.
+  due() {
+    const first = (q, after) => { const r = this.db.one(q); return r?.at ? r.at + after : Infinity; };
+    const next = Math.min(
+      first('SELECT MIN(at) AS at FROM facts', KEEP.facts),
+      first('SELECT MIN(at) AS at FROM owners WHERE at > 0', KEEP.facts),
+      first('SELECT MIN(last_seen) AS at FROM crowd', KEEP.away),
+    );
+    return next === Infinity ? null : next;
+  }
+
+  // ---- reading ----
+  // Everything, for the Audience tab in Canis (GET /api/crowd, behind its own key)
+  read(nights = 90, curves = 14) {
+    this.sweep();
+    const names = Object.fromEntries(this.db.all("SELECT user_id, name FROM owners WHERE name != ''").map((o) => [o.user_id, o.name]));
+    const spent = Object.fromEntries(this.db.all("SELECT user_id, COUNT(*) AS n FROM redemptions WHERE source != 'test' GROUP BY user_id").map((r) => [r.user_id, r.n]));
+    const people = this.db.all(
+      `SELECT c.*, f.at AS facts_at, f.v AS facts, v.points, v.lifetime FROM crowd c
+       LEFT JOIN facts f ON f.user_id = c.user_id LEFT JOIN viewers v ON v.user_id = c.user_id
+       ORDER BY c.last_seen DESC, c.msgs DESC LIMIT 2000`,
+    ).map((r) => ({ ...this.shape(r, names), redeemed: spent[r.user_id] || 0 }));
+    const rows = this.db.all('SELECT * FROM nights ORDER BY night DESC LIMIT ?', nights);
+    const oldest = rows[Math.min(curves, rows.length) - 1];
+    const minutes = {};
+    const fires = [];
+    if (oldest) {
+      for (const m of this.db.all('SELECT * FROM minutes WHERE night >= ? ORDER BY at', oldest.night)) {
+        (minutes[m.night] ||= []).push({ at: m.at, ...JSON.parse(m.v) });
+      }
+      for (const f of this.db.all("SELECT reward, at FROM redemptions WHERE source != 'test' AND at >= ? ORDER BY at", oldest.started)) fires.push(f);
+    }
+    return {
+      ok: true, now: this.now(), people,
+      nights: rows.map((n) => ({ night: n.night, started: n.started, ended: n.ended, ...JSON.parse(n.v), minutes: minutes[n.night] || [] })),
+      fires, out: this.ledger.outList().length, keep_days: KEEP.away / DAY,
+    };
+  }
+
+  shape(r, names) {
+    const from = Object.entries(JSON.parse(r.emote_from)).sort((a, b) => b[1] - a[1]);
+    return {
+      user_id: r.user_id, login: r.login, name: r.display_name, first_seen: r.first_seen, last_seen: r.last_seen,
+      nights: r.nights, seen: JSON.parse(r.seen), talk_nights: r.talk_nights, first_talk: r.first_talk, answered: !!r.answered,
+      ...Object.fromEntries(COUNTS.map((k) => [k, r[k]])),
+      emote_from: from.filter(([id]) => names[id]).map(([id, n]) => ({ name: names[id], n })),
+      points: r.points || 0, lifetime: r.lifetime || 0,
+      facts: r.facts ? JSON.parse(r.facts) : null, facts_at: r.facts_at || null,
+    };
+  }
+
+  // One person's own row, for the points desk's "Your data" box
+  mine(user_id) {
+    const r = this.row(user_id);
+    if (!r) return null;
+    const out = { first_seen: r.first_seen, last_seen: r.last_seen, nights: r.nights };
+    for (const k of COUNTS) out[k] = r[k];
+    return out;
+  }
+}

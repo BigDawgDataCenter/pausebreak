@@ -17,6 +17,8 @@ export const SCHEMA = [
      hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, login TEXT NOT NULL, display_name TEXT NOT NULL,
      expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  // people who asked not to be counted: the ID so we can leave them alone, and when. Nothing else.
+  `CREATE TABLE IF NOT EXISTS optout (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
 ];
 
 const LOGIN_RE = /^[a-z0-9_]{1,25}$/;
@@ -74,6 +76,15 @@ export class Ledger {
     this.db.run('UPDATE viewers SET points = points + ?, lifetime = lifetime + MAX(?, 0) WHERE user_id = ?', n, n, user_id);
   }
 
+  // ---- opting out: erase the person, then ignore them until they ask to come back ----
+  isOut(user_id) { return !!this.db.one('SELECT 1 AS yes FROM optout WHERE user_id = ?', String(user_id)); }
+  outList() { return this.db.all('SELECT user_id FROM optout').map((r) => r.user_id); }
+  optOut(user_id) {
+    this.forget(user_id);
+    this.db.run('INSERT OR IGNORE INTO optout (user_id, at) VALUES (?, ?)', String(user_id), this.now());
+  }
+  optIn(user_id) { this.db.run('DELETE FROM optout WHERE user_id = ?', String(user_id)); }
+
   // The bot's report. Points only count while live. Returns how many points went out.
   activity(events, live) {
     if (!Array.isArray(events)) return 0;
@@ -81,7 +92,7 @@ export class Ledger {
     const t = this.now();
     for (const e of events.slice(0, 2000)) {
       const u = cleanUser(e);
-      if (!u) continue;
+      if (!u || this.isOut(u.user_id)) continue;
       const row = this.touch(u);
       if (!live) continue;
       if (e.kind === 'chat' && t - row.last_chat >= EARN.chatEveryS * 1000) {
@@ -119,6 +130,7 @@ export class Ledger {
   redeem(u, rewardId, input, opts = {}) {
     const reward = BY_ID[String(rewardId || '').toLowerCase()];
     if (!reward) return { ok: false, error: 'unknown_reward' };
+    if (this.isOut(u.user_id)) return { ok: false, error: 'opted_out' };
     const choice = pickChoice(reward, input);
     if (choice === null) return { ok: false, error: 'needs_choice', choices: reward.choices };
     const admin = !!opts.admin;

@@ -1,0 +1,233 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { Ledger } from '../src/ledger.js';
+import { Crowd, cleanFacts, nightOf } from '../src/crowd.js';
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const SHOW = Date.parse('2026-12-22T20:00:00-05:00'); // a Tuesday, 8 PM Eastern
+const ann = { user_id: '111', login: 'ann', display_name: 'Ann' };
+const bob = { user_id: '222', login: 'bob', display_name: 'Bob' };
+
+function fresh(before) {
+  const raw = new DatabaseSync(':memory:');
+  let t = SHOW;
+  const clock = { now: () => t, tick: (ms) => { t += ms; } };
+  const db = {
+    all: (q, ...a) => raw.prepare(q).all(...a),
+    one: (q, ...a) => raw.prepare(q).get(...a),
+    run: (q, ...a) => { raw.prepare(q).run(...a); },
+  };
+  const L = new Ledger(db, clock.now);
+  if (before) before(L, clock);
+  const C = new Crowd(db, L, clock.now, ['pausebreaktv']);
+  let n = 0;
+  const send = (b) => C.report({ id: `b${++n}`, at: clock.now(), live: true, ...b });
+  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
+  return { L, C, db, clock, send, everything };
+}
+
+test('a show night is an Eastern date and runs until 4 AM', () => {
+  assert.equal(nightOf(SHOW), '2026-12-22');
+  assert.equal(nightOf(Date.parse('2026-12-23T01:30:00-05:00')), '2026-12-22');
+  assert.equal(nightOf(Date.parse('2026-12-23T04:30:00-05:00')), '2026-12-23');
+  assert.equal(nightOf(Date.parse('2026-07-04T20:00:00-04:00')), '2026-07-04');
+});
+
+test('new, then back again: nights add up once each', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, minutes: 5, msgs: 2, laughs: 1 }, { ...bob, minutes: 5 }] });
+  clock.tick(5 * 60000);
+  send({ people: [{ ...ann, minutes: 5, msgs: 1 }] });
+  let r = C.read();
+  assert.deepEqual([r.nights[0].people, r.nights[0].fresh, r.nights[0].back, r.nights[0].talkers], [2, 2, 0, 1]);
+  clock.tick(DAY);
+  send({ people: [{ ...ann, minutes: 3 }] });
+  r = C.read();
+  assert.deepEqual([r.nights[0].night, r.nights[0].people, r.nights[0].fresh, r.nights[0].back, r.nights[0].talkers], ['2026-12-23', 1, 0, 1, 0]);
+  const a = r.people.find((p) => p.login === 'ann');
+  assert.deepEqual([a.nights, a.talk_nights, a.msgs, a.laughs, a.minutes, a.seen], [2, 1, 3, 1, 13, ['2026-12-22', '2026-12-23']]);
+});
+
+test('the same report twice is counted once', () => {
+  const { C, send } = fresh();
+  send({ id: 'same', people: [{ ...ann, msgs: 4 }] });
+  assert.equal(send({ id: 'same', people: [{ ...ann, msgs: 4 }] }).ok, true);
+  assert.equal(C.read().people[0].msgs, 4);
+});
+
+test('what people say is never stored, even if a report carried it', () => {
+  const { send, everything } = fresh();
+  send({
+    people: [{ ...ann, msgs: 1, text: 'SECRETWORDS', first: { at: SHOW, words: 2, question: true, text: 'SECRETWORDS' } }],
+    minutes: [{ at: SHOW / 60000, msgs: 1, text: 'SECRETWORDS' }],
+    facts: [{ ...ann, since: '2011-03-04T00:00:00Z', email: 'SECRETWORDS' }],
+  });
+  assert.ok(!everything().includes('SECRETWORDS'));
+});
+
+test('night and minute rows hold no ID and no name', () => {
+  const { db, send } = fresh();
+  const five = Array.from({ length: 5 }, (_, i) => ({ user_id: `900${i}`, login: `viewer${i}`, display_name: `Viewer${i}` }));
+  send({ people: five.map((p) => ({ ...p, msgs: 1 })), minutes: [{ at: SHOW / 60000, msgs: 5, talkers: 5 }] });
+  send({ people: five.map((p) => ({ ...p, minutes: 1 })), facts: five.map((p) => ({ ...p, since: '2015-01-01T00:00:00Z', followers: 10 })) });
+  const group = JSON.stringify([db.all('SELECT * FROM nights'), db.all('SELECT * FROM minutes')]).toLowerCase();
+  for (const p of five) assert.ok(!group.includes(p.user_id) && !group.includes(p.login));
+});
+
+test('public facts: only what Twitch shows, clipped, and gone after 24 hours', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, minutes: 1 }] });
+  send({ facts: [{ ...ann, display_name: 'ANN', since: '2011-03-04T00:00:00Z', kind: 'affiliate', bio: 'b'.repeat(900), pic: 'javascript:alert(1)', followers: 400, title: 'late night', game: 'World of Warcraft', tags: ['English', '', 7], last: '2026-12-19T01:00:00Z' }] });
+  let p = C.read().people[0];
+  assert.equal(p.name, 'ANN'); // a changed name is honored
+  assert.deepEqual([p.facts.since, p.facts.kind, p.facts.bio.length, p.facts.pic, p.facts.followers, p.facts.tags], [Date.parse('2011-03-04T00:00:00Z'), 'affiliate', 300, '', 400, ['English', '7']]);
+  assert.equal(C.due(), clock.now() + DAY);
+  clock.tick(DAY);
+  p = C.read().people[0];
+  assert.equal(p.facts, null);
+  assert.equal(p.minutes, 1);
+  assert.equal(cleanFacts({ kind: 'boss', followers: 'lots' }).kind, '');
+  assert.equal(cleanFacts({ followers: 0 }).followers, 0);
+  assert.equal(cleanFacts({}).followers, null);
+});
+
+test('goober is asked for facts that are missing or getting old, for people seen lately', () => {
+  const { clock, send } = fresh();
+  send({ people: [{ ...ann, minutes: 1 }, { ...bob, minutes: 1 }] });
+  assert.equal(send({}).want, undefined);
+  assert.deepEqual(send({ ask: true }).want.sort(), ['111', '222']);
+  assert.deepEqual(send({ ask: true, facts: [{ ...ann, since: '2011-03-04T00:00:00Z' }] }).want, ['222']);
+  clock.tick(21 * HOUR);
+  assert.deepEqual(send({ ask: true }).want.sort(), ['111', '222']);
+  clock.tick(31 * DAY);
+  assert.deepEqual(send({ ask: true }).want, []);
+});
+
+test('an account Twitch stopped showing loses its facts and is left alone for a day', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, minutes: 1 }], facts: [{ ...ann, since: '2011-03-04T00:00:00Z', bio: 'hi' }] });
+  assert.deepEqual(send({ ask: true, facts: [{ user_id: '111', gone: true }] }).want, []);
+  assert.deepEqual(C.read().people[0].facts, {});
+  clock.tick(21 * HOUR);
+  assert.deepEqual(send({ ask: true }).want, ['111']);
+});
+
+test('opting out erases the person everywhere and keeps them out until they come back', () => {
+  const { L, C, db, send, everything } = fresh();
+  L.activity([{ ...ann, kind: 'chat' }], true);
+  L.redeem(ann, 'key', null, { live: true });
+  L.saveSession('h', ann);
+  send({ people: [{ ...ann, msgs: 3 }, { ...bob, msgs: 1 }], facts: [{ ...ann, since: '2011-03-04T00:00:00Z', bio: 'hello' }] });
+  C.forget('111'); L.optOut('111');
+  assert.ok(!/"ann"|"Ann"|hello/.test(everything()));
+  assert.equal(db.one('SELECT COUNT(*) AS n FROM redemptions').n, 0);
+  assert.equal(L.session('h'), null);
+  assert.deepEqual(db.all('SELECT * FROM optout').map((r) => Object.keys(r)), [['user_id', 'at']]);
+  // still in chat: nothing comes back
+  L.activity([{ ...ann, kind: 'present' }], true);
+  assert.deepEqual(send({ people: [{ ...ann, msgs: 9 }], facts: [{ ...ann, bio: 'hello' }] }).out, ['111']);
+  assert.equal(L.redeem(ann, 'key', null, { live: true }).error, 'opted_out');
+  assert.ok(!/"ann"|hello/.test(everything()));
+  assert.equal(C.read().out, 1);
+  assert.equal(C.read().nights[0].people, 2); // the room's own numbers stay: nobody is in them
+  L.optIn('111');
+  send({ people: [{ ...ann, msgs: 1 }] });
+  assert.equal(C.read().people.find((p) => p.login === 'ann').msgs, 1);
+});
+
+test('90 days after the last visit a person is gone; the nights stay', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, msgs: 1 }], minutes: [{ at: SHOW / 60000, msgs: 1 }] });
+  assert.equal(C.due(), clock.now() + 90 * DAY);
+  clock.tick(90 * DAY);
+  C.sweep();
+  const r = C.read();
+  assert.equal(r.people.length, 0);
+  assert.equal(r.nights[0].people, 1);
+  assert.equal(r.nights[0].minutes.length, 1);
+  assert.equal(C.due(), null);
+});
+
+test('people the points desk already knew count as back the next night', () => {
+  const { C, L, clock, send } = fresh((led, c) => {
+    led.activity([{ ...ann, kind: 'chat' }, { ...bob, kind: 'present' }, { user_id: '1', login: 'pausebreaktv', display_name: 'PauseBreakTV', kind: 'chat' }], true);
+    led.touch({ user_id: '333', login: 'cat', display_name: 'Cat' }); // only logged in on the site
+    c.tick(DAY);
+  });
+  assert.deepEqual(C.read().people.map((p) => p.login).sort(), ['ann', 'bob']);
+  send({ people: [{ ...ann, msgs: 1, first: { at: clock.now(), words: 3, question: true } }, { ...bob, msgs: 1, first: { at: clock.now(), words: 4, question: true } }] });
+  const n = C.read().nights[0];
+  assert.deepEqual([n.back, n.fresh, n.firsts, n.first_questions, n.first_words], [2, 0, 1, 1, 4]); // Ann had talked before
+  const C2 = new Crowd(C.db, L, clock.now); // waking up again does not add them twice
+  assert.equal(C2.read().people.find((p) => p.login === 'ann').nights, 2);
+});
+
+test('a first message, and whether somebody answered it', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, msgs: 1, first: { at: SHOW, words: 5, question: true } }], answered: ['111', '222'] });
+  send({ answered: ['111'], people: [{ ...bob, msgs: 1, first: { at: SHOW, words: 2 } }] });
+  let n = C.read().nights[0];
+  assert.deepEqual([n.firsts, n.first_questions, n.first_words, n.answered], [2, 1, 7, 1]);
+  clock.tick(HOUR);
+  send({ answered: ['222'], people: [{ ...bob, msgs: 1 }] }); // an hour later is not an answer
+  n = C.read().nights[0];
+  assert.deepEqual([n.firsts, n.answered], [2, 1]);
+});
+
+test('minutes are what goober says they are; nonsense times are dropped', () => {
+  const { C, send } = fresh();
+  const m = SHOW / 60000;
+  send({ stream: { started: new Date(SHOW).toISOString(), title: 'Steelman', game: 'Animation' }, minutes: [{ at: m, viewers: 5, msgs: 2 }, { at: m - 9999, msgs: 1 }, { at: 'x' }, null, { at: m + 0.5, msgs: 1 }] });
+  send({ minutes: [{ at: m, viewers: 6, msgs: 3, junk: 1 }] });
+  const n = C.read().nights[0];
+  assert.deepEqual(n.minutes, [{ at: m, viewers: 6, msgs: 3 }]);
+  assert.deepEqual([n.title, n.game, n.started], ['Steelman', 'Animation', SHOW]);
+});
+
+test('running sums add up over reports', () => {
+  const { C, send } = fresh();
+  const m = SHOW / 60000;
+  const one = { sums: { gaps: [2, 10, 60], pairs: [1, 4, 6, 16, 36, 24] }, echo: { laugh: [1, 0, 3] }, emotes: { LUL: 2, Kappa: 1 } };
+  send({ ...one, minutes: [{ at: m, msgs: 1 }] });
+  send({ ...one, minutes: [{ at: m + 1, msgs: 1 }] });
+  const n = C.read().nights[0];
+  assert.deepEqual([n.gaps, n.pairs], [[4, 20, 120], [2, 8, 12, 32, 72, 48]]);
+  assert.deepEqual([n.echo.laugh, n.echo.emote, n.emotes], [[2, 0, 6], [0, 0, 0], { LUL: 4, Kappa: 2 }]);
+});
+
+test('the make-up of a night needs five people', () => {
+  const { C, send } = fresh();
+  const p = (i) => ({ user_id: `90${i}`, login: `viewer${i}`, display_name: `Viewer${i}` });
+  const f = (i) => ({ ...p(i), since: `${2011 + i}-12-22T00:00:00Z`, followers: i * 10, kind: i ? '' : 'affiliate', title: i < 2 ? 'x' : '' });
+  send({ people: [0, 1, 2, 3].map(p), facts: [0, 1, 2, 3].map(f) });
+  send({ people: [0].map(p) });
+  assert.equal(C.read().nights[0].makeup, undefined);
+  send({ people: [p(4)], facts: [f(4)] });
+  send({ people: [p(0)] });
+  assert.deepEqual(C.read().nights[0].makeup, { known: 5, streams: 2, affiliate: 1, partner: 0, years: 13, followers: 20 });
+});
+
+test('whose emotes: the channel names are looked up like facts, and gone after a day like them', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...ann, msgs: 2, emote_from: { 555: 2, 556: 1, junk: 4 } }] });
+  assert.deepEqual(send({ ask: true }).owners.sort(), ['555', '556']);
+  send({ owners: [{ user_id: '555', name: 'Ricky' }, { user_id: '556', name: '' }] }); // 556 is Twitch's own
+  assert.deepEqual(send({ ask: true }).owners, []);
+  assert.deepEqual(C.read().people[0].emote_from, [{ name: 'Ricky', n: 2 }]);
+  clock.tick(DAY);
+  assert.deepEqual(C.read().people[0].emote_from, []);
+  assert.deepEqual(send({ ask: true }).owners.sort(), ['555', '556']);
+});
+
+test('known bots were never viewers, and our own accounts keep their points', () => {
+  const { C, L, send } = fresh();
+  const bot = { user_id: '9', login: 'nightbot', display_name: 'Nightbot' };
+  const host = { user_id: '10', login: 'thehost', display_name: 'TheHost' };
+  L.activity([bot, host].map((p) => ({ ...p, kind: 'present' })), true);
+  send({ people: [{ ...ann, msgs: 1 }, { ...bot, minutes: 5 }, { ...host, msgs: 5 }] });
+  send({ bots: ['nightbot', 'neverhere'], skip: ['thehost'] });
+  assert.deepEqual(C.read().people.map((p) => p.login), ['ann']);
+  assert.deepEqual(L.leaderboard().map((r) => r.login), ['thehost']);
+});
