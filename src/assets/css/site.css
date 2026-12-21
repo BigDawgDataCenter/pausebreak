@@ -309,13 +309,15 @@ html[data-mode="day"] .lineup { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.
 .lineup li:first-child { border-top: 0; }
 .lineup__day { font-weight: 600; color: var(--ink); }
 .lineup__shows { color: var(--ink-2); min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.lineup__shows a { color: inherit; display: inline-flex; align-items: center; min-height: 44px; }
+.lineup__shows a { position: relative; align-self: flex-start; color: inherit; font-weight: 600; }
+.lineup__shows a::after { content: ""; position: absolute; inset: -12px -10px; }
 .lineup__note { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .lineup__time { color: var(--green); white-space: nowrap; }
 .lineup__off .lineup__shows, .lineup__off .lineup__time { color: var(--muted); }
 .lineup li.is-today { background: var(--panel-2); box-shadow: inset 4px 0 0 var(--green); }
 .lineup__tag { display: none; grid-column: 2 / -1; font-size: 12px; letter-spacing: 0.08em; color: var(--green); }
 .lineup li.is-today .lineup__tag { display: block; }
+.lineup li.is-done > span { color: var(--muted); }
 .localtime { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .notices { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
 .notice { border: 1px solid var(--line-2); border-radius: 12px; padding: 16px; background: var(--panel-2); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
@@ -594,7 +596,6 @@ html[data-mode="day"] .roll { display: none; }
   .uptime__bars { gap: 2px; height: 34px; }
   .lineup li { grid-template-columns: minmax(0, 1fr); }
   .lineup__time, .lineup__tag { grid-column: 1; }
-  .lineup__shows a { min-height: 44px; }
   .archive thead { display: none; }
   .archive, .archive tbody, .archive tr, .archive td { display: block; width: 100%; }
   .archive { border-radius: 14px; }
@@ -734,7 +735,7 @@ body[data-live="on"] .pgm .mon__src { background: var(--tally); color: #fff; }
 .mon__body p { font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .mon__h { font-size: 26px; line-height: 1.1; }
 .mon__when { font-family: var(--font-mono); font-size: 14px; color: #ffd166 !important; letter-spacing: 0.02em; }
-.mon__count { font-family: var(--font-crt); font-size: 30px; line-height: 1; color: var(--green) !important; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.mon__body .mon__count { font-family: var(--font-crt); font-size: 38px; line-height: 1; color: var(--green); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .pvw { display: flex; flex-direction: column; gap: 16px; }
 
 .pgm__screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--glass); border: 2px solid #1a2140; box-shadow: inset 0 0 0 1px #000, inset 0 0 40px rgba(0, 0, 0, 0.6); }
@@ -813,6 +814,10 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 .sched__show { font-family: var(--font-display); font-size: 19px; line-height: 1.2; text-decoration: none; }
 .sched__note { font-size: 16px; color: var(--ink-2); }
 .sched a.sched__show { min-height: 44px; display: inline-flex; align-items: center; }
+.sched__tag { grid-column: 4 / -1; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; color: var(--green); }
+.sched__tag:empty { display: none; }
+.sched__row.is-today { background: var(--panel-2); box-shadow: inset 4px 0 0 var(--green); }
+.sched__row.is-done > * { color: var(--muted); }
 
 /* rundown */
 .rundown__line { max-width: 720px; color: var(--ink-2); }
@@ -863,7 +868,7 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
   .pgm__stamp { top: 8px; left: 8px; }
   .rundown__row { grid-template-columns: 62px minmax(0, 1fr); gap: 4px 14px; padding: 14px 2px; }
   .sched__row { grid-template-columns: minmax(0, 1fr); gap: 4px 14px; padding: 14px 14px; }
-  .sched__time, .sched__where, .sched__show, .sched__note { grid-column: 1; }
+  .sched__time, .sched__where, .sched__show, .sched__note, .sched__tag { grid-column: 1; }
   .sched__day { font-size: 24px; }
   .rundown__src, .rundown__note { grid-column: 2; }
   .rundown__at { font-size: 24px; }

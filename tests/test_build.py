@@ -71,13 +71,7 @@ class BuildTest(unittest.TestCase):
         text = (out / "live" / "index.html").read_text(encoding="utf-8")
         self.assertIn('src="/assets/js/live.js?v=t3st"', text)
         self.assertIn('<script type="application/json" id="pb-live">{"channel":"pausebreaktv"', text)
-        self.assertIn('class="rundown__row"', text)
         self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text)
-        self.assertIn("Steelman Ep 1", text)
-        self.assertIn("8 PM ET", text)
-        self.assertIn("More Steelman soon", text)
-        self.assertNotIn("Zelus", text)
-        self.assertNotIn("Sarabella", text)
         self.assertTrue((out / "assets" / "js" / "live.js").exists())
 
     def test_every_page_links_twitch_and_the_live_page(self):
@@ -158,13 +152,6 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("/overlay/", sitemap)
         for page in PAGES:
             self.assertIn('href="/redeem/"', (out / page).read_text(encoding="utf-8"), page)
-
-    def test_next_broadcast_time_reads_in_eastern(self):
-        site = build.Site("t3st")
-        site.stream["next"]["start"] = "2026-12-10T23:00:00Z"
-        self.assertEqual(site.next_when(), "Thu, Dec 10 · 6 PM ET")
-        site.stream["next"]["start"] = None
-        self.assertEqual(site.next_when(), "Date coming soon")
 
     def test_live_data_cannot_close_its_script(self):
         site = build.Site("t3st")

@@ -15,7 +15,6 @@
   try { DATA = JSON.parse($('#pb-data').textContent); } catch (err) { return; }
 
   const AIR = DATA.air;
-  const BOARD = DATA.board || [];
   const V = DATA.v;
   const BASE = DATA.base || '';
   const PAGE = body.dataset.page || 'plain';
@@ -86,7 +85,6 @@
     const hr = et(ms).h;
     return hr >= AIR.hour || hr < AIR.nightEnds ? 'night' : 'day';
   }
-  const isAirDay = (n) => AIR.days.includes(dowOf(n));
   const pad = (x, w = 2) => String(x).padStart(w, '0');
   const hourText = (hr) => `${hr % 12 || 12} ${hr >= 12 ? 'PM' : 'AM'}`;
   const AIR_AT = `${hourText(AIR.hour)} ET`;
@@ -108,15 +106,6 @@
   function ymdOf(n) {
     const p = dayParts(n);
     return `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
-  }
-  function boardOn(n) {
-    const date = ymdOf(n);
-    return BOARD.filter((item) => item.from && item.to && date >= item.from && date <= item.to);
-  }
-  function boardHour(item) {
-    if (!item || !item.time) return '';
-    const h = Number(String(item.time).split(':')[0]);
-    return `${h % 12 || 12} ${h >= 12 ? 'PM' : 'AM'} ET`;
   }
 
   /* ---------- shows and episodes ---------- */
@@ -141,56 +130,62 @@
   const listUrl = (id) => `https://www.youtube.com/playlist?list=${encodeURIComponent(id)}`;
   const names = (list) => list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
 
-  const weekStart = (n) => n - ((dowOf(n) + 6) % 7); // the Monday of that week
-  /* what the lineup promises for night n, minus shows that already aired earlier that week */
-  function planFor(n) {
+  /* ---------- this week's board (data/stream.json), all Eastern ---------- */
+  const BOARD = DATA.board || [];
+  const DATED = BOARD.filter((item) => item.from);
+  const SOMEDAY = BOARD.find((item) => !item.from) || null; // "more soon": it never names a day
+  const onTwitch = (item) => item.where === 'Twitch';
+
+  /* what the board has for night n, earliest first */
+  function boardOn(n) {
     const date = ymdOf(n);
-    if (BOARD.length && date >= '2026-12-21' && date <= '2026-12-27') {
-      return boardOn(n).some((item) => item.where === 'YouTube') ? ['board'] : [];
-    }
-    const keys = (DATA.lineup[String(dowOf(n))] || []).filter((k) => SHOW[k]);
-    const ws = weekStart(n);
-    return keys.filter((k) => !EPS.some((ep) => ep.show === k && ep.night >= ws && ep.night < n));
+    return DATED.filter((item) => date >= item.from && date <= item.to)
+      .sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
   }
-  function nextAirNight(after) {
-    for (let n = after + 1; n <= after + 14; n += 1) if (isAirDay(n) && planFor(n).length) return n;
+  function nextBoardNight(after) {
+    for (let n = after + 1; n <= after + 21; n += 1) {
+      const items = boardOn(n);
+      if (items.length) return { n, items };
+    }
     return null;
   }
-  function whenText(n, now) {
+  function boardHour(item) {
+    const [hr, mi] = item.time.split(':').map(Number);
+    return `${hr % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${hr >= 12 ? 'PM' : 'AM'}`;
+  }
+  /* a YouTube row is out once every show it names has an episode that night */
+  const isOut = (item, n) => item.shows.length > 0
+    && item.shows.every((key) => EPS.some((ep) => ep.show === key && ep.night === n));
+  /* where a row stands: ahead, tonight, on, out, again (a run that is back tomorrow) or done */
+  function boardState(item, now) {
+    if (!item.from) return 'ahead';
+    const n = nightOf(now);
+    const date = ymdOf(n);
+    if (date < item.from) return 'ahead';
+    if (date > item.to) return 'done';
+    if (!onTwitch(item)) return isOut(item, n) ? 'out' : 'tonight';
+    const [hr, mi] = item.time.split(':').map(Number);
+    const start = etAt(n, hr, mi);
+    if (now < start) return 'tonight';
+    if (now < start + item.minutes * 60000) return 'on';
+    return date < item.to ? 'again' : 'done';
+  }
+  function whenText(n, now, item) {
     const today = todayNum(now);
-    if (n === today) return `TONIGHT ${AIR_AT}`;
-    if (n === today + 1) return `TOMORROW ${AIR_AT}`;
-    return `${WD[dowOf(n)]} ${AIR_AT}`;
+    const day = n === today ? 'TONIGHT' : n === today + 1 ? 'TOMORROW' : WD[dowOf(n)];
+    return `${day} ${boardHour(item)} ET`;
   }
 
-  /* tonight on the backup feed: what aired, what is coming, or reruns */
+  /* tonight on the backup feed: what came out (or reruns), what is still coming, and the next night */
   function tonight(now) {
     const n = nightOf(now);
-    const started = now >= etAt(n, AIR.hour);
-    const rows = [];
-    const boardNight = BOARD.length && ymdOf(n) >= '2026-12-21' && ymdOf(n) <= '2026-12-27';
-    if (boardNight) {
-      const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
-      for (const ep of aired) rows.push({ kind: 'new', show: SHOW[ep.show], ep });
-      if (!aired.length && boardOn(n).some((item) => item.where === 'YouTube')) {
-        for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
-      }
-    } else if (isAirDay(n)) {
-      const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
-      const airedShows = new Set(aired.map((ep) => ep.show));
-      for (const ep of aired) rows.push({ kind: 'new', show: SHOW[ep.show], ep });
-      for (const k of planFor(n)) {
-        if (airedShows.has(k) || !SHOW[k]) continue;
-        // after 6 PM the list may lag the upload by a few minutes; before 6 PM the old episode is on
-        rows.push(started ? { kind: 'rewind', show: SHOW[k], ep: null } : { kind: 'early', show: SHOW[k], ep: LATEST[k] || null });
-      }
-      rows.sort((a, b) => a.show.ch - b.show.ch);
-    }
-    const fresh = rows.some((r) => r.kind === 'new');
-    if (!rows.length) for (const ep of EPS.slice(0, AIR.perNight || 2)) rows.push({ kind: 'rerun', show: SHOW[ep.show], ep });
-    const nx = nextAirNight(n);
-    const nextShows = nx == null ? [] : planFor(nx).map((k) => SHOW[k]).filter(Boolean);
-    return { n, started, fresh, rows, next: nx == null || !nextShows.length ? null : { n: nx, shows: nextShows } };
+    const due = boardOn(n).filter((item) => ['tonight', 'on'].includes(boardState(item, now)));
+    const aired = EPS.filter((ep) => ep.night === n).sort(byChannel);
+    const fresh = aired.length > 0;
+    const reruns = Math.max(1, (AIR.perNight || 2) - Math.max(0, due.length - 1));
+    const rows = (fresh ? aired : EPS.slice(0, reruns))
+      .map((ep) => ({ kind: fresh ? 'new' : 'rerun', show: SHOW[ep.show], ep }));
+    return { n, fresh, rows, due, next: nextBoardNight(n) };
   }
 
   /* ---------- mode: day (status page) or night (backup feed) ---------- */
@@ -233,27 +228,27 @@
 
   /* ---------- rendering ---------- */
   function guideRow(r, i) {
-    const s = r.show;
-    let label = i === 0 ? 'NOW' : i === 1 ? 'NEXT' : 'LATER';
-    let tag;
-    let isNew = false;
-    let line;
-    let href = null;
-    if (r.kind === 'new') { tag = 'NEW TONIGHT'; isNew = true; line = `EP ${r.ep.ep} · ${r.ep.title}`; }
-    else if (r.kind === 'rerun') { tag = 'RERUN'; line = `EP ${r.ep.ep} · ${r.ep.title}`; }
-    else if (r.kind === 'rewind') { tag = 'ON AIR'; isNew = true; line = 'The tape is rewinding. Open the playlist'; href = listUrl(s.playlist); }
-    else { label = hourText(AIR.hour); tag = 'NEW TONIGHT'; line = r.ep ? `LAST TIME · EP ${r.ep.ep} · ${r.ep.title}` : 'First episode tonight'; }
-    const kids = [
-      h('span', { class: 'guide__label', text: label }),
-      h('span', { class: 'guide__show', text: s.name }),
-      h('span', { class: `guide__tag${isNew ? ' is-new' : ''}`, text: tag }),
-      h('span', { class: 'guide__ep' }, line, (r.ep || href) ? h('i', { class: 'guide__play', 'aria-hidden': 'true' }) : null)
-    ];
-    if (r.ep) {
-      return h('a', { class: 'guide__row', href: watchUrl(r.ep), 'data-play': r.ep.id }, kids);
-    }
-    if (href) return h('a', { class: 'guide__row', href, target: '_blank', rel: 'noopener' }, kids);
-    return h('div', { class: 'guide__row' }, kids);
+    const isNew = r.kind === 'new';
+    return h('a', { class: 'guide__row', href: watchUrl(r.ep), 'data-play': r.ep.id },
+      h('span', { class: 'guide__label', text: i === 0 ? 'NOW' : i === 1 ? 'NEXT' : 'LATER' }),
+      h('span', { class: 'guide__show', text: r.show.name }),
+      h('span', { class: `guide__tag${isNew ? ' is-new' : ''}`, text: isNew ? 'NEW TONIGHT' : 'RERUN' }),
+      h('span', { class: 'guide__ep' }, `EP ${r.ep.ep} · ${r.ep.title}`, h('i', { class: 'guide__play', 'aria-hidden': 'true' })));
+  }
+  /* something the board still has for tonight: it opens where it airs */
+  function dueRow(item, on) {
+    return h('a', { class: 'guide__row', href: item.url },
+      h('span', { class: 'guide__label', text: on ? 'NOW' : boardHour(item) }),
+      h('span', { class: 'guide__show', text: item.title }),
+      h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW' : `ON ${item.where.toUpperCase()}` }),
+      item.note ? h('span', { class: 'guide__ep', text: item.note }) : null);
+  }
+  function nextRow(next, now) {
+    if (!next && !SOMEDAY) return null;
+    return h('div', { class: 'guide__row guide__row--next' },
+      h('span', { class: 'guide__label', text: next ? WD[dowOf(next.n)] : 'SOON' }),
+      h('span', { class: 'guide__show', text: next ? next.items.map((item) => item.title).join(' + ') : SOMEDAY.title }),
+      h('span', { class: 'guide__tag', text: next ? whenText(next.n, now, next.items[0]) : 'NO DATE YET' }));
   }
 
   function renderNight(now) {
@@ -262,14 +257,14 @@
     setText('#night-kicker', `CHANNEL 01 · BACKUP FEED · ${forced ? 'EARLY CARTOONS' : g.fresh ? 'LATE CARTOONS' : 'LATE RERUNS'}`);
     const guide = $('#guide');
     if (guide) {
-      const rows = g.rows.map(guideRow);
-      if (g.next) {
-        rows.push(h('div', { class: 'guide__row guide__row--next' },
-          h('span', { class: 'guide__label', text: WD[dowOf(g.next.n)] }),
-          h('span', { class: 'guide__show', text: g.next.shows.map((s) => s.name).join(' + ') }),
-          h('span', { class: 'guide__tag', text: whenText(g.next.n, now) })));
-      }
-      guide.replaceChildren(...rows);
+      const on = g.due.filter((item) => boardState(item, now) === 'on');
+      const later = g.due.filter((item) => !on.includes(item));
+      guide.replaceChildren(...[
+        ...on.map((item) => dueRow(item, true)),
+        ...g.rows.map((r, i) => guideRow(r, i + on.length)),
+        ...later.map((item) => dueRow(item, false)),
+        nextRow(g.next, now)
+      ].filter(Boolean));
     }
     const resume = $('#hero-resume');
     if (resume) {
@@ -296,29 +291,16 @@
         tonightLine.replaceChildren('You resumed the servers by hand. The cartoons are still on. ', h('b', { text: 'Press the key' }), ' to go back.');
       } else {
         const n = todayNum(now);
-        const tonight = boardOn(n);
-        if (tonight.length) {
-          const bits = [];
-          tonight.forEach((item, i) => {
-            if (i) bits.push(i === tonight.length - 1 ? ' Then ' : '; ');
-            bits.push(`${boardHour(item)}: `, h('b', { text: item.title }));
-          });
-          tonightLine.replaceChildren('Tonight: ', ...bits, '.');
-        } else if (ymdOf(n) >= '2026-12-21' && ymdOf(n) <= '2026-12-27') {
-          tonightLine.replaceChildren('More Steelman soon. Desk shows post as their renders land.');
+        const items = boardOn(n);
+        const next = items.length ? null : nextBoardNight(n);
+        if (items.length) {
+          tonightLine.replaceChildren('Tonight: ', ...items.flatMap((item, i) => [i ? ', then ' : '',
+            h('b', { text: item.title }), `${onTwitch(item) ? ' on Twitch' : ''} at ${boardHour(item)} ET`]), '.');
+        } else if (next) {
+          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns. Next up: `, h('b', { text: next.items[0].title }),
+            `, ${WD_LONG[dowOf(next.n)]} at ${boardHour(next.items[0])} ET.`);
         } else {
-          const plan = isAirDay(n) ? planFor(n) : [];
-          if (plan.length) {
-            const bits = [];
-            plan.forEach((k, i) => {
-              if (i) bits.push(i === plan.length - 1 ? ' and ' : ', ');
-              bits.push(h('b', { text: SHOW[k].name }));
-            });
-            tonightLine.replaceChildren(`Tonight at ${AIR_AT}: `, ...bits, plan.length > 1 ? ', both new.' : ', new.');
-          } else {
-            const nx = nextAirNight(n);
-            tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns.`, ...(nx == null ? [] : [' New episodes ', h('b', { text: WD_LONG[dowOf(nx)] }), '.']));
-          }
+          tonightLine.replaceChildren(`Tonight at ${AIR_AT}: reruns. The next board goes up here first.`);
         }
       }
     }
@@ -344,7 +326,7 @@
       let tip;
       if (k === n && dayTime && !eps.length) {
         cls = 'is-today';
-        tip = `${dateText(k)}, tonight: ${isAirDay(k) && planFor(k).length ? 'new cartoons' : 'reruns'} at ${AIR_AT}.`;
+        tip = `${dateText(k)}, tonight: ${boardOn(k).some((item) => !onTwitch(item)) ? 'new cartoons' : 'reruns'} at ${AIR_AT}.`;
       } else if (eps.length) {
         cls = 'is-incident';
         incidents += 1;
@@ -361,15 +343,21 @@
     list.setAttribute('aria-label', `${incidents} of the last 30 nights had new cartoons.`);
   }
 
-  function renderLineup(now) {
-    const n = nightOf(now);
-    const date = ymdOf(n);
-    const night = clockMode(now) === 'night';
-    for (const li of $$('.lineup li[data-from]')) {
-      const on = !!(li.dataset.from && li.dataset.to && date >= li.dataset.from && date <= li.dataset.to);
-      li.classList.toggle('is-today', on);
-      setText($('.lineup__tag', li), on ? (night ? 'ON NOW' : 'TONIGHT') : '');
+  const BOARD_TAG = { tonight: 'TONIGHT', on: 'ON NOW', out: 'OUT NOW', again: 'BACK TOMORROW' };
+  function renderBoard(now) {
+    for (const row of $$('[data-board]')) {
+      const item = BOARD[Number(row.dataset.board)];
+      if (!item) continue;
+      const state = boardState(item, now);
+      row.classList.toggle('is-today', state in BOARD_TAG);
+      row.classList.toggle('is-done', state === 'done');
+      setText($('[data-board-tag]', row), BOARD_TAG[state] || '');
     }
+    if (DATED.every((item) => boardState(item, now) === 'done')) {
+      setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
+    }
+  }
+  function renderLocalTime(now) {
     const lt = $('#localtime');
     if (lt) {
       let t = etAt(todayNum(now), AIR.hour);
@@ -407,8 +395,9 @@
     if (PAGE === 'home') {
       renderNight(now);
       renderDay(now);
-      renderLineup(now);
+      renderLocalTime(now);
     }
+    if (PAGE === 'home' || PAGE === 'live') renderBoard(now);
     renderBadges(now);
     updateClocks(now);
   }

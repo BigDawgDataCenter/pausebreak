@@ -1,6 +1,6 @@
 <!--
 title: PauseBreakTV · Live on Twitch · Pause Break
-desc: Master control for Pause Break's live channel on Twitch. Steelman Ep 1 premieres Monday Dec 21 at 8 PM ET. Encore week Tuesday through Sunday at 8 PM ET.
+desc: Master control for Pause Break's channel on Twitch. Cartoon premieres and encore nights at 8 PM ET, with a countdown, a rundown and this week's schedule.
 path: /live/
 mode: night
 csp: live
@@ -46,7 +46,7 @@ csp: live
       <div class="mc__copy">
         <p class="kicker">CH 02 · PAUSE BREAK, LIVE ON TWITCH</p>
         <h1 id="mc-title" tabindex="-1">Master control</h1>
-        <p class="lede">When the network goes live, it happens here on {{TWITCH_HANDLE}}. Steelman Ep 1 premieres tonight at 8 PM Eastern. Encore week follows, Tuesday through Sunday, 8 PM Eastern.</p>
+        <p class="lede">When the network goes live, it happens here on {{TWITCH_HANDLE}}. Twitch nights start at 8 PM Eastern, and the next one is already on the monitor below.</p>
       </div>
       <div class="onair" aria-hidden="true"><span class="onair__text">ON AIR</span></div>
 
@@ -85,10 +85,10 @@ csp: live
           <div class="mon">
             <p class="mon__label"><span class="mon__src">PVW</span><span>NEXT BROADCAST</span></p>
             <div class="mon__body">
-              <h2 class="mon__h">{{NEXT_TITLE}}</h2>
+              <h2 class="mon__h" data-next-title>{{NEXT_TITLE}}</h2>
               <p class="mon__when" data-next-when>{{NEXT_WHEN}}</p>
               <p class="mon__count needs-js" data-next-count hidden></p>
-              <p>{{NEXT_LINE}}</p>
+              <p data-next-line>{{NEXT_LINE}}</p>
               <a class="small-link" href="#schedule">See the schedule</a>
             </div>
           </div>
@@ -116,7 +116,7 @@ csp: live
         <h2 id="schedule-title">Schedule</h2>
         <p class="label">THIS WEEK · ALL EASTERN</p>
       </div>
-      <p class="rundown__line">Twitch nights are 8 PM Eastern. Mug Network Episode 6 posts on YouTube at 6 PM Eastern; desk shows land as their renders finish, so a late one still belongs on its night. More Steelman soon. Follow on Twitch and it pings you when we start.</p>
+      <p class="rundown__line" data-board-line>Twitch nights start at 8 PM Eastern. The Mug Network posts on YouTube at 6 PM Eastern, each show as soon as it is finished. Follow on Twitch and it pings you when we start.</p>
       <ol class="sched">
 {{SCHEDULE}}
       </ol>
@@ -126,13 +126,12 @@ csp: live
   <section class="band" id="rundown" aria-labelledby="rundown-title">
     <div class="wrap section">
       <div class="section__head">
-        <h2 id="rundown-title">Rundown: {{NEXT_TITLE}}</h2>
-        <p class="label">ABOUT {{NEXT_MINUTES}} MIN · {{NEXT_WHEN}}</p>
+        <h2 id="rundown-title">Rundown: <span data-next-title>{{NEXT_TITLE}}</span></h2>
+        <p class="label" data-next-about>{{NEXT_ABOUT}}</p>
       </div>
-      <p class="rundown__line">{{NEXT_LINE}} Times count from the moment we go live.</p>
-      <ol class="rundown">
-{{RUNDOWN}}
-      </ol>
+      <p class="rundown__line">Times count from the moment we go live.</p>
+{{RUNDOWNS}}
+      <p class="notice notice--dashed" data-rundown-none{{NO_RUNDOWN}}><b>NOTHING FILED YET</b>The next premiere files its rundown here.</p>
     </div>
   </section>
 
@@ -148,7 +147,7 @@ csp: live
         <li><a class="patch__jack" href="{{X}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">X</span><span class="patch__note">@PauseBreakTV · notices</span></a></li>
         <li><a class="patch__jack" href="{{BLOCK_PLAYLIST}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The Mug Network</span><span class="patch__note">Slot 01 · on {{BLOCK_CHANNEL_NAME}}</span></a></li>
         <li><a class="patch__jack" href="{{BASE}}/redeem/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The points desk</span><span class="patch__note">Spend chat points on stream</span></a></li>
-        <li><a class="patch__jack" href="{{BASE}}/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The backup feed</span><span class="patch__note">Mug Network Ep 6, 6 PM ET, as renders land</span></a></li>
+        <li><a class="patch__jack" href="{{BASE}}/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The backup feed</span><span class="patch__note">New cartoons, 6 PM ET</span></a></li>
       </ul>
       <p class="notice notice--dashed"><b>HOW TO CATCH IT LIVE</b>Follow {{TWITCH_HANDLE}} on Twitch and turn on notifications. Twitch pings you the second we go on air.</p>
     </div>

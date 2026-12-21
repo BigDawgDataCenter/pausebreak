@@ -9,12 +9,6 @@
     "tz": "America/New_York",
     "hour": 18,
     "nightEnds": 6,
-    "days": [
-      1,
-      2,
-      3,
-      4
-    ],
     "perNight": 2
   },
   "block": {
@@ -24,24 +18,6 @@
     "channelId": "UC6GuTWuNv_yDzPG2I785A4A",
     "channelName": "CoffeeZoomer Clips",
     "channelUrl": "https://www.youtube.com/channel/UC6GuTWuNv_yDzPG2I785A4A"
-  },
-  "lineup": {
-    "1": [
-      "morning_brew",
-      "top10"
-    ],
-    "2": [
-      "gfd",
-      "small_correction"
-    ],
-    "3": [
-      "dead_air",
-      "source"
-    ],
-    "4": [
-      "home_planet",
-      "ten_seconds"
-    ]
   },
   "shows": [
     {

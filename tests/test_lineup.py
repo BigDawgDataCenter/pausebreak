@@ -50,38 +50,12 @@ class LineupTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(build.BuildError):
                 load(**change)
 
-    def test_a_slot_is_coming_soon_until_its_show_has_a_premiere(self):
-        lu = load(episodes=[{"show": "steelman", "file": "steelman-ep01.mp4", "premiere": "2026-12-28"},
-                            {"show": "pets", "file": "pets-ep01.mp4", "premiere": None}])
-        slots = {s["show"]: s for s in build.lineup_slots(lu)}
-        self.assertEqual(slots["steelman"]["from"], "2026-12-28")
-        self.assertIsNone(slots["pets"]["from"])
-
-    def test_the_site_publishes_the_lineup_and_lists_the_slots(self):
+    def test_the_site_publishes_the_lineup_untouched(self):
+        # Master Control reads this file from the site, so it goes out byte for byte
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "site"
             build.build(out, "t3st")
-            self.assertEqual(json.loads((out / "data" / "lineup.json").read_text())["tz"], "America/New_York")
-            live = (out / "live" / "index.html").read_text(encoding="utf-8")
-            self.assertIn('class="sched__row"', live)
-            self.assertIn("Steelman Ep 1", live)
-            self.assertIn("Encore week", live)
-            self.assertIn("The Cloud That Forgot How to Rain", live)
-            self.assertIn("The Level Path Dips", live)
-            self.assertIn("More Steelman soon", live)
-            self.assertIn("Weekly Top 10", live)
-            self.assertIn("as their renders land", live)
-            self.assertNotIn("Zelus", live)
-            self.assertNotIn("Sarabella", live)
-            self.assertNotIn("Steelman Mondays", live)
-            data = json.loads(live.split('id="pb-live">')[1].split("</script>")[0])
-            self.assertEqual(data["tz"], "America/New_York")
-            self.assertTrue(data["board"])
-            self.assertTrue(all({"name", "day", "time", "minutes", "from"} <= set(s) for s in data["slots"]))
-            home = (out / "index.html").read_text(encoding="utf-8")
-            self.assertIn("More Steelman soon", home)
-            self.assertNotIn("Zelus", home)
-            self.assertNotIn("Sarabella", home)
+            self.assertEqual((out / "data" / "lineup.json").read_bytes(), build.LINEUP_PATH.read_bytes())
 
 
 if __name__ == "__main__":

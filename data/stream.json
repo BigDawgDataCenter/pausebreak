@@ -1,36 +1,27 @@
 {
+  "_about": "The live channel and this week's board. \"board\" is the schedule the whole site shows, all Eastern: a row is one night or a run of nights (from, to, time). href is twitch, mug (The Mug Network's playlist) or show:<key>. \"shows\" names what a YouTube row covers, so the row can say OUT NOW once those are up. A Twitch row needs minutes, and its line and rundown fill the monitor on /live/ when its night is next. A row with no date is \"more soon\". \"next\" is what /live/ says when no Twitch night is left.",
   "channel": "pausebreaktv",
   "display": "PauseBreakTV",
   "url": "https://www.twitch.tv/PauseBreakTV",
   "chat": "https://www.twitch.tv/popout/pausebreaktv/chat?popout=",
   "control": "https://pausebreak-control.tyler-b26.workers.dev",
   "next": {
-    "title": "Steelman Ep 1",
-    "start": "2026-12-21T20:00:00-05:00",
-    "minutes": 12,
-    "line": "Steelman Episode 1 premieres on Twitch. About 12 minutes. The show is pre-recorded, so Twitch labels it [Rerun].",
-    "rundown": [
-      {
-        "at": 0,
-        "seg": "Please stand by",
-        "src": "GFX",
-        "note": "The servers start their break."
-      },
-      {
-        "at": 1,
-        "seg": "Steelman Ep 1",
-        "src": "VTR",
-        "note": "The premiere, first time anywhere. About 12 minutes."
-      },
-      {
-        "at": 12,
-        "seg": "Sign-off",
-        "src": "GFX",
-        "note": "More Steelman soon. Encore week starts tomorrow at 8 PM ET."
-      }
-    ]
+    "title": "More Steelman soon",
+    "line": "The next premiere gets its date here first. Follow on Twitch and it pings you when we start."
   },
   "board": [
+    {
+      "from": "2026-12-21",
+      "to": "2026-12-21",
+      "time": "18:00",
+      "where": "YouTube",
+      "href": "show:gfd",
+      "title": "Grounds for Debate Ep 5",
+      "note": "The whole desk argues the week. Episode 5's last show.",
+      "shows": [
+        "gfd"
+      ]
+    },
     {
       "from": "2026-12-21",
       "to": "2026-12-21",
@@ -38,75 +29,131 @@
       "minutes": 12,
       "where": "Twitch",
       "href": "twitch",
-      "day": "MON 12/21",
       "title": "Steelman Ep 1",
-      "note": "Premieres on PauseBreakTV. About 12 min."
+      "note": "The premiere. Straws, shopping carts and a ship of planks.",
+      "line": "The desk argues fun, real questions at 3 AM. Barb keeps order. Mostly. It is pre-recorded, so Twitch labels it [Rerun].",
+      "rundown": [
+        {
+          "at": 0,
+          "seg": "Please stand by",
+          "src": "GFX",
+          "note": "The five minute countdown. Get a drink."
+        },
+        {
+          "at": 5,
+          "seg": "Steelman Ep 1",
+          "src": "VTR",
+          "note": "Straws, carts and a ship of planks. First time anywhere."
+        },
+        {
+          "at": 11,
+          "seg": "The score",
+          "src": "GFX",
+          "note": "Who won the night, then sign-off."
+        }
+      ]
     },
     {
       "from": "2026-12-22",
       "to": "2026-12-22",
       "time": "18:00",
-      "minutes": 30,
       "where": "YouTube",
-      "href": "youtube",
-      "day": "TUE 12/22",
+      "href": "mug",
       "title": "Mug Network Ep 6",
-      "note": "Weekly Top 10 and The Morning Brew. Desk shows post as their renders land."
+      "note": "Weekly Top 10 and The Morning Brew.",
+      "shows": [
+        "top10",
+        "morning_brew"
+      ]
     },
     {
       "from": "2026-12-22",
       "to": "2026-12-27",
       "time": "20:00",
-      "minutes": 30,
+      "minutes": 14,
       "where": "Twitch",
       "href": "twitch",
-      "day": "TUE–SUN",
       "title": "Encore week",
-      "note": "Tue 12/22 to Sun 12/27. The premiere night again, plus The Cloud That Forgot How to Rain and The Level Path Dips."
+      "note": "Premiere night again, plus The Cloud That Forgot How to Rain and The Level Path Dips.",
+      "line": "Premiere night again, plus two Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
+      "rundown": [
+        {
+          "at": 0,
+          "seg": "Please stand by",
+          "src": "GFX",
+          "note": "The five minute countdown. Get a drink."
+        },
+        {
+          "at": 5,
+          "seg": "Steelman Ep 1",
+          "src": "VTR",
+          "note": "Straws, carts and a ship of planks, again."
+        },
+        {
+          "at": 11,
+          "seg": "The score",
+          "src": "GFX",
+          "note": "Same score. We checked."
+        },
+        {
+          "at": 12,
+          "seg": "Happy Accidents",
+          "src": "VTR",
+          "note": "The Cloud That Forgot How to Rain, then The Level Path Dips."
+        },
+        {
+          "at": 13,
+          "seg": "Sign-off",
+          "src": "GFX",
+          "note": "Thanks for watching."
+        }
+      ]
     },
     {
       "from": "2026-12-23",
       "to": "2026-12-23",
       "time": "18:00",
-      "minutes": 30,
       "where": "YouTube",
-      "href": "youtube",
-      "day": "WED 12/23",
+      "href": "mug",
       "title": "Mug Network Ep 6",
-      "note": "Small Correction and Dead Air. Desk shows post as their renders land."
+      "note": "Small Correction and Dead Air.",
+      "shows": [
+        "small_correction",
+        "dead_air"
+      ]
     },
     {
       "from": "2026-12-24",
       "to": "2026-12-24",
       "time": "18:00",
-      "minutes": 30,
       "where": "YouTube",
-      "href": "youtube",
-      "day": "THU 12/24",
+      "href": "mug",
       "title": "Mug Network Ep 6",
-      "note": "Source? and Report to the Home Planet. Desk shows post as their renders land."
+      "note": "Source? and Report to the Home Planet.",
+      "shows": [
+        "source",
+        "home_planet"
+      ]
     },
     {
       "from": "2026-12-25",
       "to": "2026-12-25",
       "time": "18:00",
-      "minutes": 30,
       "where": "YouTube",
-      "href": "youtube",
-      "day": "FRI 12/25",
+      "href": "mug",
       "title": "Mug Network Ep 6",
-      "note": "Ten Seconds and Grounds for Debate. Desk shows post as their renders land."
+      "note": "Ten Seconds and Grounds for Debate.",
+      "shows": [
+        "ten_seconds",
+        "gfd"
+      ]
     },
     {
       "from": null,
-      "to": null,
-      "time": null,
-      "minutes": null,
       "where": "Twitch",
       "href": "twitch",
-      "day": "NEXT",
       "title": "More Steelman soon",
-      "note": "No weekly slot on the board yet."
+      "note": "The date goes up here first."
     }
   ],
   "log": [
@@ -133,7 +180,7 @@
     {
       "date": "2026-12-21",
       "code": "LOG-005",
-      "text": "This week's board: Steelman Ep 1 tonight at 8 PM ET, encore week Tuesday through Sunday at 8 PM ET, Mug Network Episode 6 on YouTube at 6 PM ET as the renders land. More Steelman soon."
+      "text": "This week's board filed: Steelman Ep 1 on Monday, encore week Tuesday through Sunday, 8 PM ET on Twitch. Mug Network Episode 6 on YouTube at 6 PM ET."
     }
   ]
 }

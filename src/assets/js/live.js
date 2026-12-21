@@ -35,13 +35,11 @@
   const countEl = $('[data-next-count]');
   const announceEl = document.getElementById('announce');
 
-  const next = LIVE.next || {};
-  let startAt = next.start ? Date.parse(next.start) : NaN;
-  let span = (Number(next.minutes) || 90) * 60000;
   const whenEl = $('[data-next-when]');
 
-  /* This week's public board, in Eastern. Dated Twitch nights drive the countdown.
-     A row with no date is "more Steelman soon" and never names a day. */
+  /* The Twitch nights on this week's board (data/stream.json), in Eastern. The next one that is
+     not over yet fills the monitor, the countdown and the rundown. When none is left, LIVE.next
+     says so and nothing names a day. */
   const TZ = LIVE.tz || 'America/New_York';
   const zf = new Intl.DateTimeFormat('en-US', {
     timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
@@ -60,7 +58,6 @@
     }
     return t;
   }
-  function ymd(z) { return `${z.y}-${pad(z.mo)}-${pad(z.d)}`; }
   function addDays(date, n) {
     const [y, mo, d] = date.split('-').map(Number);
     const t = Date.UTC(y, mo - 1, d + n);
@@ -70,13 +67,11 @@
   function nextBoard(now) {
     let best = null;
     for (const item of LIVE.board || []) {
-      if (!item.from || !item.time || item.where !== 'Twitch') continue;
-      const [h, mi] = String(item.time).split(':').map(Number);
-      const last = item.to || item.from;
-      for (let date = item.from; date <= last; date = addDays(date, 1)) {
+      const [h, mi] = item.time.split(':').map(Number);
+      for (let date = item.from; date <= item.to; date = addDays(date, 1)) {
         const [y, mo, d] = date.split('-').map(Number);
         const at = utcFor(y, mo, d, h, mi);
-        const end = at + (Number(item.minutes) || 30) * 60000;
+        const end = at + item.minutes * 60000;
         if (end > now && (!best || at < best.at)) best = { at, end, item, date };
       }
     }
@@ -84,22 +79,31 @@
   }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  function useSlot() {
-    const ns = nextBoard(Date.now());
-    if (!ns) {
-      startAt = NaN;
-      setText(whenEl, 'More Steelman soon');
-      next.title = 'More Steelman soon';
-      return;
-    }
-    startAt = ns.at;
-    span = ns.end - ns.at;
-    next.title = ns.item.title;
-    const [h, mi] = String(ns.item.time).split(':').map(Number);
-    const hour = `${h % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
-    const [y, mo, d] = ns.date.split('-').map(Number);
+  function whenText(night) {
+    const [h, mi] = night.item.time.split(':').map(Number);
+    const [y, mo, d] = night.date.split('-').map(Number);
     const wd = WDAY[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
-    setText(whenEl, `${ns.item.title} · ${wd}, ${MONTHS[mo - 1]} ${d} · ${hour} ET`);
+    return `${wd}, ${MONTHS[mo - 1]} ${d} · ${h % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${h >= 12 ? 'PM' : 'AM'} ET`;
+  }
+
+  let up = null;      // the next Twitch night: { at, end, item, date }
+  let upTitle = '';
+  function useBoard() {
+    up = nextBoard(Date.now());
+    const card = up ? up.item : LIVE.next;
+    const when = up ? whenText(up) : 'Date coming soon';
+    upTitle = card.title;
+    for (const el of $$('[data-next-title]')) setText(el, card.title);
+    setText($('[data-next-line]'), card.line);
+    setText(whenEl, when);
+    setText($('[data-next-about]'), up ? `ABOUT ${up.item.minutes} MIN · ${when}` : when);
+    let filed = false;
+    for (const list of $$('[data-rundown]')) {
+      list.hidden = !up || list.dataset.rundown !== String(up.item.i);
+      filed = filed || !list.hidden;
+    }
+    const none = $('[data-rundown-none]');
+    if (none) none.hidden = filed;
   }
 
   let state = 'checking';
@@ -177,20 +181,21 @@
 
   function render() {
     const now = Date.now();
+    if (up && now >= up.end) useBoard(); // that night is over: move on to the next one
     const copy = COPY[state];
     setText(stripEl, copy.strip);
     setText(stamp, copy.stamp);
     setText(labelEl, player ? 'PROGRAM · LIVE · PLAYER ON' : copy.label);
     if (state === 'on') setText(statusEl, `ON AIR · LIVE FOR ${clock(now - since)}`);
-    else if (state === 'off') setText(statusEl, `OFF AIR · NEXT: ${String(next.title || 'the next broadcast').toUpperCase()}`);
+    else if (state === 'off') setText(statusEl, `OFF AIR · NEXT: ${upTitle.toUpperCase()}`);
     else if (state === 'unknown') setText(statusEl, 'The signal check is down. Twitch always knows.');
     else setText(statusEl, 'Checking the signal…');
 
     if (countEl) {
       let text = '';
-      if (!Number.isNaN(startAt)) {
-        if (now < startAt) text = countdown(startAt - now);
-        else if (now < startAt + span) text = state === 'on' ? 'ON AIR NOW' : 'ANY MINUTE NOW';
+      if (up) {
+        if (now < up.at) text = countdown(up.at - now);
+        else text = state === 'on' ? 'ON AIR NOW' : 'ANY MINUTE NOW';
       }
       countEl.hidden = !text;
       setText(countEl, text);
@@ -287,8 +292,7 @@
   });
 
   body.dataset.live = 'checking';
-  useSlot();
-  setInterval(useSlot, 60000);
+  useBoard();
   render();
   setInterval(render, 1000);
   check();
