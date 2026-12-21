@@ -1,6 +1,6 @@
 # Pause Break
 
-The late-night cartoon network from BigDaddy Data Center. Home of The Mug Network.
+The late-night cartoon network from BigDaddy Data Center. Home of Steelman, The Mug Network and Happy Accidents.
 Live at https://pausebreak.live
 
 ## The look
@@ -23,7 +23,7 @@ or show's names, logos, characters or art.
 
 - `src/` holds the pages. `src/_partials/` are shared pieces. `{{PLACEHOLDERS}}` are
   filled by `scripts/build.py` from `data/`.
-- `data/shows.json` is the network: air time, the shows, the cast.
+- `data/shows.json` is the network: air time, the blocks (`rack`), the shows, the cast.
 - `data/stream.json` has this week's **board**, the one schedule every page shows (next section).
 - `data/episodes.json` is the episode archive. `scripts/refresh_episodes.py` fills it from
   YouTube's public feeds (titles look like `Episode title | Show name, Ep 4`).
@@ -53,7 +53,8 @@ is one night, or a run of nights:
 - `href`: `twitch`, `mug` (The Mug Network's playlist) or `show:<key>` (one show's playlist).
 - YouTube rows: `shows` lists the show keys that night covers, so the row says OUT NOW once they are up.
 - Twitch rows: `minutes` is how long it really runs. `line` and `rundown` fill the monitor and the
-  rundown on `/live/` when that night is next.
+  rundown on `/live/` when that night is next. A night lights up every block that its title or a rundown
+  `seg` starts with, so write the full name ("Steelman Ep 2").
 - A row with no `from` is "more soon". It never names a day.
 
 The pages work the rest out from the clock: tonight, on now, back tomorrow, over, and what is next.
@@ -84,9 +85,11 @@ because GitHub Pages lets browsers keep files for ten minutes.
 
 ## Adding a block
 
-1. Put its art in `src/assets/img/`.
-2. Turn Slot 02 in `src/index.html` from "Reserved" into a live block card.
-3. Give it a page like `src/mug-network/index.html`.
+1. Put a 16:9 picture in `src/assets/img/` as `block-<key>-480.webp` and `block-<key>-800.webp`. Take it from
+   the show itself, with no captions on it.
+2. Add it to `rack` in `data/shows.json`. The order there is the slot order on the home page. `idle` is what
+   its pill says when the board has nothing for it.
+3. Give it a page like `src/mug-network/index.html` if it needs one, and point `href` at it.
 
 ## The address
 

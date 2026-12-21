@@ -91,6 +91,33 @@ class BoardTest(unittest.TestCase):
                          [(1, "Premiere", "2027-01-04"), (2, "Encores", "2027-01-10")])
         self.assertTrue(data["next"]["title"] and data["next"]["line"])
 
+    def test_a_twitch_night_lights_every_block_it_names(self):
+        seg = {"at": 5, "src": "VTR", "note": "x"}
+        week = [WEEK[0], {**WEEK[1], "title": "Steelman Ep 9"},
+                {**WEEK[2], "rundown": [{**seg, "seg": "Steelman Ep 9"}, {**seg, "seg": "Happy Accidents"}]}]
+        site = site_at(board=week)
+        self.assertEqual([site._board_blocks(b) for b in site.board],
+                         [["mug_network"], ["steelman"], ["steelman", "happy_accidents"]])
+
+        def pills(when):
+            html = site_at(when, week).rack()
+            return dict(re.findall(r'data-block="(\w+)".*?data-block-state="[^"]*">([^<]*)<', html))
+        self.assertEqual(pills("2027-01-04 12:00"), {"steelman": "MON 1/4 · 8 PM ET", "mug_network": "MON 1/4 · 6 PM ET",
+                                                     "happy_accidents": "TUE 1/5 · 8:30 PM ET"})
+        self.assertEqual(pills("2027-01-12 12:00"), {b["key"]: b["idle"] for b in site.cfg["rack"]})
+
+    def test_every_block_has_its_pictures_and_somewhere_to_go(self):
+        site = build.Site("t3st")
+        self.assertIn(site.cfg["block"]["key"], [b["key"] for b in site.cfg["rack"]])
+        for b in site.cfg["rack"]:
+            with self.subTest(block=b["key"]):
+                for width in (480, 800):
+                    self.assertTrue((ROOT / "src" / "assets" / "img" / f"block-{b['key']}-{width}.webp").exists())
+                if b["href"].startswith("/"):
+                    self.assertTrue((ROOT / "src" / b["href"].strip("/") / "index.html").exists())
+                else:
+                    self.assertTrue(b["href"].startswith("https://"))
+
     def test_the_code_and_the_copy_never_name_a_week(self):
         """Dates and "tonight" lines belong to the board, or the site goes stale the next morning."""
         for js in (ROOT / "src" / "assets" / "js").glob("*.js"):
