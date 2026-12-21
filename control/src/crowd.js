@@ -7,12 +7,16 @@
 //                    hours unless goober looked it up again; he does, daily, for people seen lately.
 //   owners           names of the channels whose emotes people use here. Same 24 hours.
 //   nights, minutes  the shape of each show night. Group numbers only, no ID and no name. Kept.
+//   pitches          ads goober took down ("cheap viewers", "add me on discord"): who, when and the words,
+//                    so the same ad gets caught under its next name. 90 days, like his own log.
+//   bots             known bots that sat in the chat list. 90 days after they were last there.
 // Someone who opted out (ledger.js keeps that list) never gets a row here.
 import { cleanUser } from './ledger.js';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY };
+const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (crowd.py says how he sorts them)
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
 
 export const SCHEMA = [
@@ -30,6 +34,12 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS facts (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS owners (
      user_id TEXT PRIMARY KEY, used INTEGER NOT NULL, at INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS pitches (
+     at INTEGER NOT NULL, user_id TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
+     text TEXT NOT NULL, did TEXT NOT NULL, said INTEGER NOT NULL DEFAULT 0, age TEXT NOT NULL DEFAULT '', PRIMARY KEY (at, user_id))`,
+  `CREATE TABLE IF NOT EXISTS bots (
+     user_id TEXT PRIMARY KEY, login TEXT NOT NULL, name TEXT NOT NULL, first_seen INTEGER NOT NULL,
+     last_seen INTEGER NOT NULL, nights INTEGER NOT NULL DEFAULT 0, night TEXT, minutes INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS nights (
      night TEXT PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER NOT NULL, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, night TEXT NOT NULL, v TEXT NOT NULL)`,
@@ -49,7 +59,7 @@ const num = (v, max = 1e6) => {
 };
 const str = (v, max) => [...String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join('');
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
-const date = (v) => { const t = Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; };
+const date = (v) => { const t = typeof v === 'number' ? Math.trunc(v) : Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; }; // Twitch's text or our milliseconds
 const add = (into, more, size) => Array.from({ length: size }, (_, i) => {
   const n = Number(more?.[i]);
   return (Number(into?.[i]) || 0) + (Number.isFinite(n) ? n : 0);
@@ -66,6 +76,12 @@ const EASTERN = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
 export function nightOf(ms) {
   const p = Object.fromEntries(EASTERN.formatToParts(new Date(ms - 4 * HOUR)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
+}
+
+// How old an account was when it posted an ad. A word, not the date: the date is Twitch's and goes after a day.
+export function ageWord(ms) {
+  const days = ms / DAY;
+  return days < 1 ? 'day' : days < 7 ? 'week' : days < 31 ? 'month' : days < 365 ? 'year' : days < 5 * 365 ? 'years' : 'old';
 }
 
 // Only fields Twitch shows to everyone, each with a length. Anything else in the report is dropped.
@@ -143,6 +159,7 @@ export class Crowd {
       for (const uid of list(b.answered, 500)) this.answered(uid, at, v);
       this.sums(b, v);
       if (people.length) v.makeup = this.makeup(night) || v.makeup;
+      for (const x of list(b.sat, 100)) this.bot(x, at, night);
       for (const m of minutes) this.minute(m);
       const began = date(b.stream?.started);
       const from = minutes.length ? Math.min(...minutes.map((m) => m.at)) * 60000 : at;
@@ -153,6 +170,7 @@ export class Crowd {
         night, started, minutes.length ? (Math.max(...minutes.map((m) => m.at)) + 1) * 60000 : at, JSON.stringify(v),
       );
     }
+    this.pitches(list(b.pitches, 300), t);
     for (const f of list(b.facts, 200)) this.fact(f, t);
     for (const o of list(b.owners, 200)) this.owner(o, t);
     if (id) this.ledger.set('crowd_batch', id);
@@ -165,8 +183,10 @@ export class Crowd {
     if (!b?.ask) return a;
     const t = this.now();
     a.want = this.db.all(
-      `SELECT c.user_id FROM crowd c LEFT JOIN facts f ON f.user_id = c.user_id
-       WHERE c.last_seen > ? AND (f.at IS NULL OR f.at < ?) ORDER BY c.last_seen DESC LIMIT 60`,
+      `SELECT s.user_id FROM (SELECT user_id, last_seen AS at FROM crowd
+         UNION ALL SELECT user_id, at FROM pitches UNION ALL SELECT user_id, last_seen FROM bots) s
+       LEFT JOIN facts f ON f.user_id = s.user_id
+       WHERE s.at > ? AND (f.at IS NULL OR f.at < ?) GROUP BY s.user_id ORDER BY MAX(s.at) DESC LIMIT 60`,
       t - KEEP.lookup, t - KEEP.refresh,
     ).map((r) => r.user_id);
     a.owners = this.db.all('SELECT user_id FROM owners WHERE used > ? AND at < ? LIMIT 100', t - KEEP.lookup, t - KEEP.refresh)
@@ -228,6 +248,36 @@ export class Crowd {
     v.answered += 1;
   }
 
+  // Ads goober took down. He sends his whole log again whenever he starts, so only newer ones get in: that
+  // way nothing is doubled, and nothing a person had erased comes back.
+  pitches(rows, t) {
+    const last = Number(this.ledger.get('crowd_pitch')) || 0;
+    let newest = last;
+    for (const p of rows) {
+      const u = cleanUser(p);
+      const at = date(p?.at);
+      if (!u || at <= last || at <= t - KEEP.away || at > t + 60000) continue;
+      newest = Math.max(newest, at);
+      if (this.ledger.isOut(u.user_id) || !PITCH.includes(p.kind)) continue;
+      this.db.run(
+        'INSERT OR IGNORE INTO pitches (at, user_id, login, name, kind, text, did, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        at, u.user_id, u.login, u.display_name, p.kind, str(p.text, 300), str(p.did, 20), this.row(u.user_id)?.msgs || 0,
+      );
+    }
+    if (newest > last) this.ledger.set('crowd_pitch', newest);
+  }
+
+  bot(x, at, night) {
+    const u = cleanUser(x);
+    if (!u || this.ledger.isOut(u.user_id)) return;
+    this.db.run('INSERT OR IGNORE INTO bots (user_id, login, name, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)', u.user_id, u.login, u.display_name, at, at);
+    const r = this.db.one('SELECT night FROM bots WHERE user_id = ?', u.user_id);
+    this.db.run(
+      'UPDATE bots SET login = ?, name = ?, last_seen = MAX(last_seen, ?), nights = nights + ?, night = ?, minutes = minutes + ? WHERE user_id = ?',
+      u.login, u.display_name, at, r.night === night ? 0 : 1, night, num(x.minutes, 100000), u.user_id,
+    );
+  }
+
   minute(m) {
     const v = {};
     for (const k of PER_MINUTE) if (Number.isFinite(m[k])) v[k] = num(m[k], 1e8);
@@ -270,11 +320,20 @@ export class Crowd {
     };
   }
 
+  // Somebody we have a reason to look up: a viewer, an ad's account or a known bot
+  known(user_id) {
+    const id = String(user_id);
+    return !!(this.row(id) || this.db.one('SELECT 1 AS yes FROM pitches WHERE user_id = ? LIMIT 1', id) || this.db.one('SELECT 1 AS yes FROM bots WHERE user_id = ?', id));
+  }
+
   fact(f, t) {
-    if (!f || !ID_RE.test(String(f.user_id ?? '')) || !this.row(f.user_id)) return;
+    if (!f || !ID_RE.test(String(f.user_id ?? '')) || !this.known(f.user_id)) return;
     // Twitch no longer shows the account (deleted or suspended): drop what we had, ask again tomorrow
     const v = f.gone ? {} : cleanFacts(f);
     this.db.run('INSERT INTO facts (user_id, at, v) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET at = excluded.at, v = excluded.v', String(f.user_id), t, JSON.stringify(v));
+    for (const p of this.db.all("SELECT at FROM pitches WHERE user_id = ? AND age = ''", String(f.user_id))) {
+      this.db.run('UPDATE pitches SET age = ? WHERE at = ? AND user_id = ?', f.gone ? 'gone' : v.since ? ageWord(p.at - v.since) : '', p.at, String(f.user_id));
+    }
     const u = f.gone ? null : cleanUser(f);
     if (u) this.db.run('UPDATE crowd SET login = ?, display_name = ? WHERE user_id = ?', u.login, u.display_name, u.user_id);
   }
@@ -286,15 +345,14 @@ export class Crowd {
 
   // ---- leaving ----
   forget(user_id) {
-    this.db.run('DELETE FROM crowd WHERE user_id = ?', String(user_id));
-    this.db.run('DELETE FROM facts WHERE user_id = ?', String(user_id));
+    for (const table of ['crowd', 'facts', 'pitches', 'bots']) this.db.run(`DELETE FROM ${table} WHERE user_id = ?`, String(user_id));
   }
 
   // goober says who was never a viewer: our own accounts, and known bots (those lose their points too)
   drop(login, bot = false) {
     const name = str(login, 25).toLowerCase();
     const row = this.db.one('SELECT user_id FROM crowd WHERE login = ?', name);
-    if (row) this.forget(row.user_id);
+    if (row) this.db.run('DELETE FROM crowd WHERE user_id = ?', row.user_id);
     const points = bot && this.db.one('SELECT user_id FROM viewers WHERE login = ?', name);
     if (points) this.ledger.forget(points.user_id);
   }
@@ -304,8 +362,10 @@ export class Crowd {
     this.db.run('DELETE FROM facts WHERE at <= ?', t - KEEP.facts);
     this.db.run("UPDATE owners SET at = 0, name = '' WHERE at > 0 AND at <= ?", t - KEEP.facts);
     this.db.run('DELETE FROM owners WHERE used <= ?', t - KEEP.away);
-    this.db.run('DELETE FROM facts WHERE user_id IN (SELECT user_id FROM crowd WHERE last_seen <= ?)', t - KEEP.away);
     this.db.run('DELETE FROM crowd WHERE last_seen <= ?', t - KEEP.away);
+    this.db.run('DELETE FROM pitches WHERE at <= ?', t - KEEP.away);
+    this.db.run('DELETE FROM bots WHERE last_seen <= ?', t - KEEP.away);
+    this.db.run(`DELETE FROM facts WHERE user_id NOT IN (SELECT user_id FROM crowd UNION SELECT user_id FROM pitches UNION SELECT user_id FROM bots)`);
   }
 
   // When the next thing has to go, for the alarm in worker.js. null = nothing is stored.
@@ -315,6 +375,8 @@ export class Crowd {
       first('SELECT MIN(at) AS at FROM facts', KEEP.facts),
       first('SELECT MIN(at) AS at FROM owners WHERE at > 0', KEEP.facts),
       first('SELECT MIN(last_seen) AS at FROM crowd', KEEP.away),
+      first('SELECT MIN(at) AS at FROM pitches', KEEP.away),
+      first('SELECT MIN(last_seen) AS at FROM bots', KEEP.away),
     );
     return next === Infinity ? null : next;
   }
@@ -330,6 +392,11 @@ export class Crowd {
        LEFT JOIN facts f ON f.user_id = c.user_id LEFT JOIN viewers v ON v.user_id = c.user_id
        ORDER BY c.last_seen DESC, c.msgs DESC LIMIT 2000`,
     ).map((r) => ({ ...this.shape(r, names), redeemed: spent[r.user_id] || 0 }));
+    const facts = (r) => ({ facts: r.facts ? JSON.parse(r.facts) : null, facts_at: r.facts_at || null });
+    const pitches = this.db.all('SELECT p.*, f.at AS facts_at, f.v AS facts FROM pitches p LEFT JOIN facts f ON f.user_id = p.user_id ORDER BY p.at DESC LIMIT 1000')
+      .map((r) => ({ at: r.at, user_id: r.user_id, login: r.login, name: r.name, kind: r.kind, text: r.text, did: r.did, said: r.said, age: r.age, ...facts(r) }));
+    const bots = this.db.all('SELECT b.*, f.at AS facts_at, f.v AS facts FROM bots b LEFT JOIN facts f ON f.user_id = b.user_id ORDER BY b.last_seen DESC LIMIT 200')
+      .map((r) => ({ user_id: r.user_id, login: r.login, name: r.name, first_seen: r.first_seen, last_seen: r.last_seen, nights: r.nights, minutes: r.minutes, ...facts(r) }));
     const rows = this.db.all('SELECT * FROM nights ORDER BY night DESC LIMIT ?', nights);
     const oldest = rows[Math.min(curves, rows.length) - 1];
     const minutes = {};
@@ -343,7 +410,7 @@ export class Crowd {
     return {
       ok: true, now: this.now(), people,
       nights: rows.map((n) => ({ night: n.night, started: n.started, ended: n.ended, ...JSON.parse(n.v), minutes: minutes[n.night] || [] })),
-      fires, out: this.ledger.outList().length, keep_days: KEEP.away / DAY,
+      fires, pitches, bots, out: this.ledger.outList().length, keep_days: KEEP.away / DAY,
     };
   }
 

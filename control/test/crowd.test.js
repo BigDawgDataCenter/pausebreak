@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { Ledger } from '../src/ledger.js';
-import { Crowd, cleanFacts, nightOf } from '../src/crowd.js';
+import { Crowd, ageWord, cleanFacts, nightOf } from '../src/crowd.js';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -24,7 +24,7 @@ function fresh(before) {
   const C = new Crowd(db, L, clock.now, ['pausebreaktv']);
   let n = 0;
   const send = (b) => C.report({ id: `b${++n}`, at: clock.now(), live: true, ...b });
-  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
+  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
   return { L, C, db, clock, send, everything };
 }
 
@@ -176,6 +176,14 @@ test('a first message, and whether somebody answered it', () => {
   assert.deepEqual([n.firsts, n.answered], [2, 1]);
 });
 
+test('a report that arrives late counts for the night it was written, not the one it landed on', () => {
+  const { C, clock, send } = fresh();
+  clock.tick(9 * HOUR); // 5 AM: the desk was unreachable since the show
+  send({ at: SHOW + 60000, people: [{ ...ann, msgs: 1, first: { at: SHOW + 30000, words: 2 } }] });
+  const p = C.read().people[0];
+  assert.deepEqual([p.seen, p.last_seen, p.first_talk], [['2026-12-22'], SHOW + 60000, SHOW + 30000]);
+});
+
 test('minutes are what goober says they are; nonsense times are dropped', () => {
   const { C, send } = fresh();
   const m = SHOW / 60000;
@@ -230,4 +238,71 @@ test('known bots were never viewers, and our own accounts keep their points', ()
   send({ bots: ['nightbot', 'neverhere'], skip: ['thehost'] });
   assert.deepEqual(C.read().people.map((p) => p.login), ['ann']);
   assert.deepEqual(L.leaderboard().map((r) => r.login), ['thehost']);
+});
+
+const ad = { user_id: '666', login: 'growthking', display_name: 'GrowthKing' };
+
+test('an ad goober took down: who, when, the words, and how old the account was', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...bob, msgs: 3 }] });
+  send({ pitches: [
+    { ...ad, at: SHOW - 60000, kind: 'scam', text: `cheap viewers on ${'x'.repeat(400)}`, did: 'timeout' },
+    { ...bob, at: SHOW, kind: 'plug', text: 'check out my channel', did: 'delete' },
+    { ...ann, at: SHOW, kind: 'gossip', text: 'SECRETWORDS', did: 'delete' },
+  ] });
+  let p = C.read().pitches;
+  assert.deepEqual(p.map((x) => [x.login, x.kind, x.did, x.said, x.text.length, x.age, x.facts]), [['bob', 'plug', 'delete', 3, 20, '', null], ['growthking', 'scam', 'timeout', 0, 300, '', null]]);
+  assert.deepEqual(send({ ask: true }).want.sort(), ['222', '666']); // his account gets looked up like a viewer's
+  send({ facts: [{ ...ad, since: '2026-12-20T12:00:00-05:00', bio: 'grow fast', followers: 0 }, { user_id: '222', gone: true }] });
+  p = C.read().pitches;
+  assert.deepEqual(p.map((x) => x.age), ['gone', 'week']);
+  assert.equal(p[1].facts.bio, 'grow fast');
+  clock.tick(DAY);
+  p = C.read().pitches;
+  assert.deepEqual([p[1].facts, p[1].age], [null, 'week']); // the facts go after a day, the word stays
+  assert.equal(C.read().people.length, 1); // an ad doesn't make anybody a viewer
+});
+
+test('goober sends his whole log again after a restart: nothing doubles, and what was erased stays erased', () => {
+  const { C, send } = fresh();
+  const log = [{ ...ad, at: SHOW - 5000, kind: 'scam', text: 'cheap viewers', did: 'timeout' }, { ...ann, at: SHOW - 4000, kind: 'plug', text: 'follow me', did: 'delete' }];
+  send({ pitches: log });
+  send({ pitches: log });
+  assert.equal(C.read().pitches.length, 2);
+  C.forget('111');
+  send({ pitches: log });
+  assert.deepEqual(C.read().pitches.map((p) => p.login), ['growthking']);
+  send({ pitches: [...log, { ...ad, at: SHOW, kind: 'scam', text: 'cheap viewers again', did: 'ban' }] });
+  assert.equal(C.read().pitches.length, 2);
+});
+
+test('someone who opted out leaves no ad and no bot row behind', () => {
+  const { L, C, send, everything } = fresh();
+  send({ people: [{ ...bob, msgs: 1 }], pitches: [{ ...ad, at: SHOW, kind: 'scam', text: 'cheap viewers', did: 'timeout' }], sat: [{ ...ad, minutes: 5 }] });
+  L.optOut('666');
+  C.forget('666');
+  send({ people: [{ ...bob, msgs: 1 }], pitches: [{ ...ad, at: SHOW + 1000, kind: 'scam', text: 'cheap viewers', did: 'ban' }], sat: [{ ...ad, minutes: 5 }] });
+  assert.ok(!everything().includes('growthking'));
+});
+
+test('known bots that sat in the room, and how long everything about ads and bots stays', () => {
+  const { C, clock, send } = fresh();
+  const lurk = { user_id: '777', login: 'commanderroot', display_name: 'CommanderRoot' };
+  send({ bots: ['commanderroot'], people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 5 }] });
+  clock.tick(5 * 60000);
+  send({ bots: ['commanderroot'], people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 5 }], pitches: [{ ...ad, at: clock.now(), kind: 'scam', text: 'cheap viewers', did: 'timeout' }], facts: [{ ...lurk, since: '2014-01-01T00:00:00Z' }] });
+  clock.tick(DAY - HOUR);
+  send({ people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 2 }] });
+  const b = C.read().bots[0];
+  assert.deepEqual([b.name, b.nights, b.minutes, b.facts.since], ['CommanderRoot', 2, 12, Date.parse('2014-01-01T00:00:00Z')]);
+  assert.ok(!C.read().people.some((p) => p.login === 'commanderroot'));
+  clock.tick(89 * DAY + HOUR); // the ad is 90 days old, the bot was here a day later
+  assert.deepEqual([C.read().pitches.length, C.read().bots.length], [0, 1]);
+  clock.tick(DAY);
+  assert.deepEqual([C.read().bots.length, C.read().people.length], [0, 0]);
+  assert.equal(C.due(), null);
+});
+
+test('how old an account was, as a word', () => {
+  assert.deepEqual([0.2, 3, 20, 200, 900, 4000].map((d) => ageWord(d * DAY)), ['day', 'week', 'month', 'year', 'years', 'old']);
 });
