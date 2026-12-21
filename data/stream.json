@@ -5,10 +5,10 @@
   "chat": "https://www.twitch.tv/popout/pausebreaktv/chat?popout=",
   "control": "https://pausebreak-control.tyler-b26.workers.dev",
   "next": {
-    "title": "Premiere night",
-    "start": null,
-    "minutes": 60,
-    "line": "A brand new episode, then the back catalog. The shows are pre-recorded, so Twitch labels them [Rerun].",
+    "title": "Steelman Ep 1",
+    "start": "2026-12-21T20:00:00-05:00",
+    "minutes": 12,
+    "line": "Steelman Episode 1 premieres on Twitch. About 12 minutes. The show is pre-recorded, so Twitch labels it [Rerun].",
     "rundown": [
       {
         "at": 0,
@@ -17,25 +17,98 @@
         "note": "The servers start their break."
       },
       {
-        "at": 2,
-        "seg": "The premiere",
+        "at": 1,
+        "seg": "Steelman Ep 1",
         "src": "VTR",
-        "note": "Tonight's brand new episode, first time anywhere."
+        "note": "The premiere, first time anywhere. About 12 minutes."
       },
       {
-        "at": 10,
-        "seg": "The back catalog",
-        "src": "VTR",
-        "note": "Earlier episodes, back to back."
-      },
-      {
-        "at": 58,
+        "at": 12,
         "seg": "Sign-off",
         "src": "GFX",
-        "note": "See you next slot. Check the schedule."
+        "note": "More Steelman soon. Encore week starts tomorrow at 8 PM ET."
       }
     ]
   },
+  "board": [
+    {
+      "from": "2026-12-21",
+      "to": "2026-12-21",
+      "time": "20:00",
+      "minutes": 12,
+      "where": "Twitch",
+      "href": "twitch",
+      "day": "MON 12/21",
+      "title": "Steelman Ep 1",
+      "note": "Premieres on PauseBreakTV. About 12 min."
+    },
+    {
+      "from": "2026-12-22",
+      "to": "2026-12-22",
+      "time": "18:00",
+      "minutes": 30,
+      "where": "YouTube",
+      "href": "youtube",
+      "day": "TUE 12/22",
+      "title": "Mug Network Ep 6",
+      "note": "Weekly Top 10 and The Morning Brew. Desk shows post as their renders land."
+    },
+    {
+      "from": "2026-12-22",
+      "to": "2026-12-27",
+      "time": "20:00",
+      "minutes": 30,
+      "where": "Twitch",
+      "href": "twitch",
+      "day": "TUE–SUN",
+      "title": "Encore week",
+      "note": "Tue 12/22 to Sun 12/27. The premiere night again, plus The Cloud That Forgot How to Rain and The Level Path Dips."
+    },
+    {
+      "from": "2026-12-23",
+      "to": "2026-12-23",
+      "time": "18:00",
+      "minutes": 30,
+      "where": "YouTube",
+      "href": "youtube",
+      "day": "WED 12/23",
+      "title": "Mug Network Ep 6",
+      "note": "Small Correction and Dead Air. Desk shows post as their renders land."
+    },
+    {
+      "from": "2026-12-24",
+      "to": "2026-12-24",
+      "time": "18:00",
+      "minutes": 30,
+      "where": "YouTube",
+      "href": "youtube",
+      "day": "THU 12/24",
+      "title": "Mug Network Ep 6",
+      "note": "Source? and Report to the Home Planet. Desk shows post as their renders land."
+    },
+    {
+      "from": "2026-12-25",
+      "to": "2026-12-25",
+      "time": "18:00",
+      "minutes": 30,
+      "where": "YouTube",
+      "href": "youtube",
+      "day": "FRI 12/25",
+      "title": "Mug Network Ep 6",
+      "note": "Ten Seconds and Grounds for Debate. Desk shows post as their renders land."
+    },
+    {
+      "from": null,
+      "to": null,
+      "time": null,
+      "minutes": null,
+      "where": "Twitch",
+      "href": "twitch",
+      "day": "NEXT",
+      "title": "More Steelman soon",
+      "note": "No weekly slot on the board yet."
+    }
+  ],
   "log": [
     {
       "date": "2026-12-07",
@@ -55,7 +128,12 @@
     {
       "date": "2026-12-15",
       "code": "LOG-004",
-      "text": "Line-up filed: premiere nights. Steelman Mondays and Zelus & Sarabella Thursdays, 8 PM ET, starting when episode one is ready."
+      "text": "Premiere night filed: Steelman Ep 1, Monday Dec 21, 8 PM ET."
+    },
+    {
+      "date": "2026-12-21",
+      "code": "LOG-005",
+      "text": "This week's board: Steelman Ep 1 tonight at 8 PM ET, encore week Tuesday through Sunday at 8 PM ET, Mug Network Episode 6 on YouTube at 6 PM ET as the renders land. More Steelman soon."
     }
   ]
 }
