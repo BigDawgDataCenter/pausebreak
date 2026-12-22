@@ -20,13 +20,19 @@
       "name": "Premiere Night Encore",
       "line": "The Steelman premiere night again, then two Happy Accidents cartoons. Every night this week.",
       "title": "[Rerun] Premiere Night encore: Steelman Ep. 1 + Happy Accidents cartoons"
+    },
+    {
+      "key": "fire",
+      "name": "Encore, then the Fire",
+      "line": "The encore, then the Steelman cast by the fire at 3 AM, half an hour that goes around until morning.",
+      "title": "[Rerun] Steelman Ep. 1, then the cast by the fire until morning"
     }
   ],
   "slots": [
     {"show": "encore", "day": "tue", "time": "20:00", "minutes": 30},
     {"show": "encore", "day": "wed", "time": "20:00", "minutes": 30},
-    {"show": "encore", "day": "thu", "time": "20:00", "minutes": 30},
-    {"show": "encore", "day": "fri", "time": "20:00", "minutes": 30},
+    {"show": "fire", "day": "thu", "time": "20:00", "minutes": 660},
+    {"show": "fire", "day": "fri", "time": "20:00", "minutes": 660},
     {"show": "encore", "day": "sat", "time": "20:00", "minutes": 30},
     {"show": "encore", "day": "sun", "time": "20:00", "minutes": 30}
   ],
@@ -34,6 +40,10 @@
     {"show": "steelman", "file": "steelman-ep1-premiere.mp4", "premiere": "2026-12-21"},
     {"show": "encore", "file": "steelman-ep1-premiere.mp4", "premiere": "2026-12-22"},
     {"show": "encore", "file": "the-cloud-that-forgot-how-to-rain.mp4", "premiere": "2026-12-22"},
-    {"show": "encore", "file": "the-level-path-dips.mp4", "premiere": "2026-12-22"}
+    {"show": "encore", "file": "the-level-path-dips.mp4", "premiere": "2026-12-22"},
+    {"show": "fire", "file": "steelman-ep1-premiere.mp4", "premiere": "2026-12-22"},
+    {"show": "fire", "file": "the-cloud-that-forgot-how-to-rain.mp4", "premiere": "2026-12-22"},
+    {"show": "fire", "file": "the-level-path-dips.mp4", "premiere": "2026-12-22"},
+    {"show": "fire", "file": "three-am-by-the-fire.mp4", "premiere": "2026-12-22"}
   ]
 }

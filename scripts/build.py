@@ -372,6 +372,11 @@ class Site:
         return self._coming(lambda item: item["where"] == "Twitch")
 
     @staticmethod
+    def length_text(minutes: int) -> str:
+        """live.js writes it the same way."""
+        return f"{minutes} MIN" if minutes < 120 else f"{int(minutes / 60 + .5)} HOURS"
+
+    @staticmethod
     def when_text(at: datetime) -> str:
         return f"{at:%a}, {at:%b} {at.day} · {Site._hour_et(f'{at:%H:%M}')}"
 
@@ -646,7 +651,7 @@ class Site:
             "NEXT_TITLE": esc(coming["title"]),
             "NEXT_LINE": esc(coming.get("line", "")),
             "NEXT_WHEN": esc(when),
-            "NEXT_ABOUT": esc(f"ABOUT {up[0]['minutes']} MIN · {when}" if up else when),
+            "NEXT_ABOUT": esc(f"ABOUT {self.length_text(up[0]['minutes'])} · {when}" if up else when),
             "NO_RUNDOWN": " hidden" if up and up[0].get("rundown") else "",
             "RUNDOWNS": self.rundowns(),
             "SCHEDULE": self.schedule(),
