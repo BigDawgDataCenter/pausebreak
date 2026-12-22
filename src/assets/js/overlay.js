@@ -184,18 +184,21 @@
 
   // ---- every four minutes: a word to the viewers while we're on (every second time), a newer version of this page while we're not ----
   let told = -Infinity;
+  let hints = 0;      // this broadcast; after two, a long night only hears it every 45 minutes
   async function checkIn() {
     if (queue.length || running) return;
     const desk = await fetch(`${API}/api/rewards`).then((r) => r.json()).catch(() => null);
     if (!desk || queue.length || running) return;
     if (desk.live) {
       const menu = (desk.rewards || []).map((r) => r.id);
-      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > 420000) {
+      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > (hints < 2 ? 420000 : 2700000)) {
         told = performance.now();
+        hints += 1;
         take({ type: 'fx', id: `hint${told}`, reward: 'hint', by: 'There\'s one for you', title: '!redeem present' });
       }
       return;
     }
+    hints = 0;
     // Master Control keeps this page open for days, so it would miss what we ship. Off air and idle it looks for a newer
     // version of itself and starts over with that; each version is tried once, so it can never go round in circles.
     const page = await fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');

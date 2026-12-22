@@ -136,6 +136,37 @@
       ]
     },
     {
+      "from": "2026-12-24",
+      "to": "2026-12-25",
+      "time": "20:15",
+      "minutes": 628,
+      "where": "Twitch",
+      "href": "twitch",
+      "title": "Steelman by the fire",
+      "note": "Right after the encore: the cast, a fire and half an hour that goes around until morning.",
+      "line": "The cast by the fire at 3 AM: half an hour that goes around until morning. Nobody argues. Much. It is pre-recorded, so Twitch labels it [Rerun].",
+      "rundown": [
+        {
+          "at": 0,
+          "seg": "By the fire",
+          "src": "VTR",
+          "note": "Barb is asleep already. Keep it down."
+        },
+        {
+          "at": 30,
+          "seg": "By the fire, again",
+          "src": "VTR",
+          "note": "Same fire. We checked."
+        },
+        {
+          "at": 628,
+          "seg": "Sign-off",
+          "src": "GFX",
+          "note": "Good morning."
+        }
+      ]
+    },
+    {
       "from": "2026-12-25",
       "to": "2026-12-25",
       "time": "18:00",

@@ -86,6 +86,8 @@
     return `${wd}, ${MONTHS[mo - 1]} ${d} · ${h % 12 || 12}${mi ? `:${pad(mi)}` : ''} ${h >= 12 ? 'PM' : 'AM'} ET`;
   }
 
+  const lengthText = (min) => (min < 120 ? `${min} MIN` : `${Math.round(min / 60)} HOURS`);  // build.py writes it the same way
+
   let up = null;      // the next Twitch night: { at, end, item, date }
   let upTitle = '';
   function useBoard() {
@@ -96,7 +98,7 @@
     for (const el of $$('[data-next-title]')) setText(el, card.title);
     setText($('[data-next-line]'), card.line);
     setText(whenEl, when);
-    setText($('[data-next-about]'), up ? `ABOUT ${up.item.minutes} MIN · ${when}` : when);
+    setText($('[data-next-about]'), up ? `ABOUT ${lengthText(up.item.minutes)} · ${when}` : when);
     let filed = false;
     for (const list of $$('[data-rundown]')) {
       list.hidden = !up || list.dataset.rundown !== String(up.item.i);

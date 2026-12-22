@@ -77,6 +77,15 @@ class BoardTest(unittest.TestCase):
         self.assertIsNone(site_at("2027-01-10 20:44").up_next())
         self.assertIsNone(site_at(board=[]).up_next())
 
+    def test_a_night_can_run_until_morning(self):
+        week = [*WEEK[:3], {**WEEK[2], "from": "2027-01-07", "to": "2027-01-07", "time": "20:45", "minutes": 600, "title": "Fire"}]
+        for when, title in (("2027-01-07 20:43", "Encores"), ("2027-01-07 20:44", "Fire"), ("2027-01-08 03:00", "Fire"),
+                            ("2027-01-08 06:44", "Fire"), ("2027-01-08 06:45", "Encores")):
+            with self.subTest(when=when):
+                self.assertEqual(site_at(when, week).up_next()[0]["title"], title)
+        self.assertEqual([build.Site.length_text(m) for m in (14, 119, 120, 628, 630)],
+                         ["14 MIN", "119 MIN", "2 HOURS", "10 HOURS", "11 HOURS"])
+
     def test_only_the_next_nights_rundown_shows(self):
         def shown(site):
             return re.findall(r'<ol class="rundown" data-rundown="(\d+)">', site.rundowns())
