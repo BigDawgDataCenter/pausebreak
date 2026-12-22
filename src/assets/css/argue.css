@@ -62,15 +62,22 @@
 .stamp--in { animation: ar-stamp 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes ar-stamp { 0% { opacity: 0; transform: rotate(-14deg) scale(1.8); } 60% { opacity: 1; transform: rotate(-7deg) scale(0.94); } 100% { transform: rotate(-7deg) scale(1); } }
 
+/* one column: the slip comes right after the intro and the tips go under it, so a phone opens on the first box */
 @media (max-width: 900px) {
   .ar-hero { padding: 32px 0 48px; }
-  .ar-hero__in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .ar-copy { padding-top: 0; }
+  .ar-hero__in { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+  .ar-copy { display: contents; }
+  .ar-tips { order: 1; margin-top: 14px; }
 }
 @media (max-width: 480px) {
-  .ar-stand { padding-top: 112px; }
-  .ar-barb { width: 162px; }
-  .slip { padding: 22px 18px 20px; }
+  .ar-hero { padding-top: 20px; }
+  .ar-hero__in { gap: 12px; }
+  .ar-copy .lede { font-size: 17px; line-height: 1.45; }
+  .ar-stand { padding-top: 92px; }
+  .ar-barb { width: 134px; }
+  .slip { padding: 18px 18px 20px; }
+  .slip__head { padding: 0 12px 10px; }
+  .slip__form { padding-top: 14px; }
   .slip__done .btn { flex: 1 1 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
