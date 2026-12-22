@@ -5,7 +5,9 @@ the points desk (`/redeem/` on the site) and the live feed for the OBS overlay (
 A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 
 - `src/rewards.js`: the menu (costs, cooldowns) and how points are earned. Change it here.
-- `src/ledger.js`: the points logic. `src/worker.js`: HTTP routes, Twitch login, sockets.
+- `src/ledger.js`: the points logic, and the list of people who opted out. `src/worker.js`: HTTP routes, Twitch login, sockets.
+- `src/crowd.js`: who watches, counted by goober: visits and counts per person, the shape of each show, ads he took down.
+  What is kept and for how long is at the top of that file and, for viewers, on `src/privacy/index.html`: change both.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
 - Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
   `TWITCH_ID_URL`, `TWITCH_API_URL` and `DECAPI_URL` point it at a fake Twitch for tests.
@@ -21,9 +23,22 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 | `POST /api/bot/redeem` | `{"user_id","login","display_name","reward","input"}` | `{"ok": true, "points"}` or `{"ok": false, "error"}` |
 | `GET /api/rewards` (public) | | `{"rewards": [...], "live", "paused", "cooldowns"}` |
 | `GET /ws/bot?key=<BOT_KEY>` | websocket | `{"type": "say", "text"}` when someone redeems on the website |
+| `POST /api/bot/crowd` | counts since his last report (never the words), what Twitch shows about people he was asked to look up, ads he took down. `id` makes a repeat harmless; the shapes are in `test/crowd.test.js` | `{"ok", "out": [ids to leave out], "want": [ids to look up], "owners": [emote channels to name]}` |
+| `POST /api/bot/out` | `{"user_id", "out": true\|false}` for `!optout` and `!optin` | `{"ok", "out"}` |
 
 Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points`, `cost`),
-`slow_down`, `needs_choice` (+`choices`), `unknown_reward`, `bad_user`, `bad_key`.
+`slow_down`, `needs_choice` (+`choices`), `unknown_reward`, `opted_out`, `bad_user`, `bad_key`.
+
+## Canis (Tyler's private page) reads who watches
+
+`GET /api/crowd` with `Authorization: Bearer <Canis's key>`: everybody in the last 90 days, every show, the ads, the bots. Ads for viewers or followers have no end date (Tyler, 12/21), and an account that only ever posted those is not in the headcount or on the leaderboard.
+Only the hash of that key is here (`CROWD_KEY_SHA256` in `wrangler.toml`); without it the answer is always 401.
+
+## Opting out
+
+`!optout` in chat or "Stop counting me" on the points desk (`POST /api/out {"out": true}`) deletes everything about that
+person here, puts their Twitch ID on the list of people to leave out, and goober takes their words out of his own log.
+Only proof stays there for its 90 days: what got somebody banned, hate, threats, and anything under chat rule 5.
 
 ## Turning it on
 

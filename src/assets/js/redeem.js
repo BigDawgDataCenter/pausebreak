@@ -72,6 +72,7 @@
     needs_choice: 'Pick a line first.',
     unknown_reward: 'That one is off the menu.',
     login: 'Log in with Twitch first.',
+    opted_out: 'You opted out, so there are no points to spend. "Count me in again" starts you over.',
   };
   function errText(r) {
     const e = ERR[r.error];
@@ -81,18 +82,33 @@
 
   // ---- drawing ----
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function many(n, word) { return `${fmt(n)} ${word}${n === 1 ? '' : 's'}`; }
+
+  // what the desk has on you, in one line (the privacy page has the whole list)
+  function visitsLine(v) {
+    const h = Math.floor(v.minutes / 60);
+    const since = new Date(v.first_seen).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const parts = [v.minutes ? `${h ? `${h} h ` : ''}${v.minutes % 60} min in chat` : '', many(v.msgs, 'message'), v.laughs ? many(v.laughs, 'laugh') : ''];
+    return `What we have on you: ${many(v.nights, 'show')} since ${since}, ${parts.filter(Boolean).join(', ')}.`;
+  }
 
   function drawPass() {
     const inEl = $('[data-pass-in]');
     const outEl = $('[data-pass-out]');
     inEl.hidden = !me; outEl.hidden = !!me;
-    $('[data-forget-row]').hidden = !me;
+    const out = !!(me && me.out);
+    $('[data-forget-row]').hidden = !me || out;
+    $('[data-back-in]').hidden = !out;
+    $('[data-earn]').hidden = out;
+    const mine = $('[data-my-visits]');
+    mine.hidden = !(me && me.visits);
+    if (me && me.visits) mine.textContent = visitsLine(me.visits);
     $('[data-admin]').hidden = !(me && me.admin);
     $('[data-pass-rank]').textContent = me && me.rank ? `NO. ${String(me.rank).padStart(3, '0')}` : 'NO. ---';
     if (!me) return;
     $('[data-me-name]').textContent = me.user.display_name;
     $('[data-me-points]').textContent = fmt(me.points);
-    $('[data-me-life]').textContent = `Rank #${me.rank} · ${fmt(me.lifetime)} earned all time`;
+    $('[data-me-life]').textContent = out ? 'You opted out: no points, and nobody counts you.' : `Rank #${me.rank} · ${fmt(me.lifetime)} earned all time`;
   }
 
   function drawAir() {
@@ -148,16 +164,17 @@
       const r = rewards.find((x) => x.id === li.dataset.reward);
       const b = $('[data-redeem]', li);
       const left = cdLeft(r.id);
-      const poor = me && me.points < r.cost;
+      const poor = me && !me.out && me.points < r.cost;
       li.dataset.state = left ? 'cooling' : poor ? 'poor' : 'ready';
       let label = 'Redeem';
       if (!me) label = 'Log in to redeem';
+      else if (me.out) label = 'You opted out';
       else if (!status.live) label = 'Opens when live';
       else if (status.paused) label = 'Paused';
       else if (left) label = `Cooling down · ${left}s`;
       else if (poor) label = `Need ${fmt(r.cost - me.points)} more`;
       b.textContent = label;
-      b.disabled = busy || (!!me && (!status.live || status.paused || left > 0 || poor));
+      b.disabled = busy || (!!me && (me.out || !status.live || status.paused || left > 0 || poor));
     }
   }
 
@@ -239,6 +256,16 @@
   }
 
   // ---- actions ----
+  // Two presses for what can't be undone: the first one only asks.
+  function sure(b, question) {
+    if (b.dataset.armed === '1') return true;
+    const label = b.textContent;
+    b.dataset.armed = '1';
+    b.textContent = question;
+    setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 6000);
+    return false;
+  }
+
   document.addEventListener('click', async (ev) => {
     if (!API) { if (ev.target.closest('[data-login]')) ev.preventDefault(); return; }
     const login = ev.target.closest('[data-login]');
@@ -255,14 +282,22 @@
     }
     const forget = ev.target.closest('[data-forget]');
     if (forget) {
-      if (forget.dataset.armed !== '1') {
-        forget.dataset.armed = '1';
-        forget.textContent = 'Press again to delete for good';
-        setTimeout(() => { forget.dataset.armed = ''; forget.textContent = 'Delete my points and history'; }, 6000);
-        return;
-      }
+      if (!sure(forget, 'Press again to delete for good')) return;
       const r = await api('/api/me', { method: 'DELETE' });
       if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Deleted. Your points and history are gone.', 'ok'); }
+      return;
+    }
+    const leave = ev.target.closest('[data-out]');
+    if (leave) {
+      if (!sure(leave, 'Press again: delete everything and leave me out')) return;
+      const r = await api('/api/out', { method: 'POST', body: { out: true } });
+      if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
+      return;
+    }
+    if (ev.target.closest('[data-back-in]')) {
+      const r = await api('/api/out', { method: 'POST', body: { out: false } });
+      await refresh(true);
+      if (r.ok) say(msgEl, 'Welcome back. You start over from scratch.', 'ok');
       return;
     }
     const red = ev.target.closest('[data-redeem]');

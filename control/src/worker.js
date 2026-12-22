@@ -5,12 +5,16 @@
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
 // Viewers:  GET  /auth/login?return=<page>  ->  Twitch  ->  /auth/callback  ->  <page>#pb=<token>
 //           GET  /api/me   POST /api/redeem {reward, input}   POST /api/logout   DELETE /api/me
+//           POST /api/out {out: true|false}   (stop counting me and erase me, or start again)
 //           (Authorization: Bearer <token>)
 // Admin:    POST /api/admin {action: pause|resume|test|grant|live, ...}  (logged-in channel owner)
 // goober:   POST /api/bot/activity  GET /api/bot/points  POST /api/bot/redeem  GET /ws/bot
+//           POST /api/bot/crowd  POST /api/bot/out {user_id, out}
 //           (Authorization: Bearer <BOT_KEY>)
+// Canis:    GET  /api/crowd   who watches, for the Audience tab  (Authorization: Bearer <its own key>)
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
+import { Crowd } from './crowd.js';
 import { publicRewards, BY_ID } from './rewards.js';
 
 export default {
@@ -63,11 +67,13 @@ export class Station extends DurableObject {
     super(ctx, env);
     this.env = env;
     const sql = ctx.storage.sql;
-    this.ledger = new Ledger({
+    const db = {
       all: (q, ...a) => sql.exec(q, ...a).toArray(),
       one: (q, ...a) => sql.exec(q, ...a).toArray()[0],
       run: (q, ...a) => { sql.exec(q, ...a); },
-    });
+    };
+    this.ledger = new Ledger(db);
+    this.crowd = new Crowd(db, this.ledger, () => Date.now(), [env.CHANNEL_LOGIN || '', ...this.admins()]);
     this.liveCache = { at: 0, live: false, title: '', game: '' };
   }
 
@@ -165,9 +171,33 @@ export class Station extends DurableObject {
     return { live, title: live ? this.liveCache.title : '', game: live ? this.liveCache.game : '', forced: false };
   }
 
+  admins() {
+    return (this.env.ADMINS || this.env.CHANNEL_LOGIN || '').toLowerCase().split(',').map((s) => s.trim());
+  }
   isAdmin(u) {
-    const admins = (this.env.ADMINS || this.env.CHANNEL_LOGIN || '').toLowerCase().split(',').map((s) => s.trim());
-    return !!u && admins.includes(u.login);
+    return !!u && this.admins().includes(u.login);
+  }
+
+  // ---- letting go of things on time (crowd.js says what goes when) ----
+  async arm() {
+    const due = this.crowd.due();
+    if (due === null) return;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > due) await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 1000));
+  }
+  async alarm() {
+    this.crowd.sweep();
+    await this.arm();
+  }
+
+  forget(user_id) {
+    this.ledger.forget(user_id);
+    this.crowd.forget(user_id);
+  }
+  setOut(user_id, out) {
+    if (!out) { this.ledger.optIn(user_id); return; }
+    this.crowd.forget(user_id);
+    this.ledger.optOut(user_id);
   }
 
   // ---- sockets ----
@@ -215,6 +245,13 @@ export class Station extends DurableObject {
     if (key.length < 32) return false;
     if (this.env.BOT_KEY_SHA256) return safeEqual(await sha256(key), String(this.env.BOT_KEY_SHA256).toLowerCase());
     return safeEqual(key, this.env.BOT_KEY || '');
+  }
+
+  // Canis reads the crowd with a key of its own, made on its box the same way: only the SHA-256 is here
+  // (CROWD_KEY_SHA256). It opens nothing else, and goober's key does not open this.
+  async readerOk(request) {
+    const key = bearer(request);
+    return key.length >= 32 && safeEqual(await sha256(key), String(this.env.CROWD_KEY_SHA256 || '').toLowerCase());
   }
 
   goodReturn(ret) {
@@ -275,17 +312,21 @@ export class Station extends DurableObject {
     const d = (await ur.json()).data?.[0];
     const u = cleanUser({ user_id: d?.id, login: d?.login, display_name: d?.display_name });
     if (!u) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
-    this.ledger.touch(u);
+    if (!this.ledger.isOut(u.user_id)) this.ledger.touch(u);
     const token = randomToken(32);
     this.ledger.saveSession(await sha256(token), u);
     return Response.redirect(`${saved.ret}#pb=${token}`, 302);
   }
 
   async me(request, u) {
+    if (this.ledger.isOut(u.user_id)) {
+      return { user: { login: u.login, display_name: u.display_name }, points: 0, lifetime: 0, rank: null, admin: this.isAdmin(u), out: true };
+    }
     const row = this.ledger.touch(u);
     return {
       user: { login: row.login, display_name: row.display_name },
       points: row.points, lifetime: row.lifetime, rank: this.ledger.rank(u.user_id), admin: this.isAdmin(u),
+      out: false, visits: this.crowd.mine(u.user_id),
     };
   }
 
@@ -356,7 +397,24 @@ export class Station extends DurableObject {
           if (r.ok) this.announce(r.fx, 'chat');
           return this.json(request, r.ok ? { ok: true, points: r.points } : r);
         }
+        if (p === '/api/bot/crowd' && m === 'POST') {
+          const answer = this.crowd.report(await request.json());
+          await this.arm();
+          return this.json(request, answer);
+        }
+        if (p === '/api/bot/out' && m === 'POST') {
+          const b = await request.json();
+          if (!/^[0-9]{1,20}$/.test(String(b.user_id ?? '')) || typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_user' }, 400);
+          this.setOut(String(b.user_id), b.out);
+          return this.json(request, { ok: true, out: b.out });
+        }
         return this.json(request, { ok: false, error: 'not_found' }, 404);
+      }
+
+      // ---- Canis ----
+      if (p === '/api/crowd' && m === 'GET') {
+        if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
+        return this.json(request, this.crowd.read());
       }
 
       // ---- logged-in viewers ----
@@ -364,7 +422,13 @@ export class Station extends DurableObject {
         const u = await this.viewerFrom(request);
         if (!u) return this.json(request, { ok: false, error: 'login' }, 401);
         if (p === '/api/me' && m === 'GET') return this.json(request, await this.me(request, u));
-        if (p === '/api/me' && m === 'DELETE') { this.ledger.forget(u.user_id); return this.json(request, { ok: true }); }
+        if (p === '/api/me' && m === 'DELETE') { this.forget(u.user_id); return this.json(request, { ok: true }); }
+        if (p === '/api/out' && m === 'POST') {
+          const b = await request.json();
+          if (typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_request' }, 400);
+          this.setOut(u.user_id, b.out);
+          return this.json(request, { ok: true, out: b.out });
+        }
         if (p === '/api/logout' && m === 'POST') { this.ledger.dropSession(await sha256(bearer(request))); return this.json(request, { ok: true }); }
         if (p === '/api/redeem' && m === 'POST') {
           const b = await request.json();

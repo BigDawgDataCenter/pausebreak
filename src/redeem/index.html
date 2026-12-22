@@ -61,7 +61,8 @@ csp: control
           <p class="pass__points"><span data-me-points>0</span><small>PTS</small></p>
           <p class="pass__note" data-me-life></p>
           <div class="btn-row">
-            <a class="btn btn--line" href="{{TWITCH}}">Earn more in chat</a>
+            <button class="btn btn--go" type="button" data-back-in hidden>Count me in again</button>
+            <a class="btn btn--line" href="{{TWITCH}}" data-earn>Earn more in chat</a>
             <button class="btn btn--line" type="button" data-logout>Log out</button>
           </div>
         </div>
@@ -148,10 +149,13 @@ csp: control
         <h2 id="data-title">Your data</h2>
         <p class="label">WHAT WE KEEP</p>
       </div>
-      <p class="rd-small">Your Twitch name and ID, your points and what you redeemed. That's it. Details on the <a href="{{BASE}}/privacy/">privacy page</a>.</p>
+      <p class="rd-small">Your Twitch name and ID, your points and what you redeemed, your visits, and how many messages you sent. What you say in chat isn't here. The whole list, and how long we keep it, is on the <a href="{{BASE}}/privacy/#chat">privacy page</a>.</p>
+      <p class="rd-small" data-my-visits hidden></p>
       <div class="btn-row" data-forget-row hidden>
         <button class="btn btn--line" type="button" data-forget>Delete my points and history</button>
+        <button class="btn btn--line" type="button" data-out>Stop counting me</button>
       </div>
+      <p class="rd-small" data-out-hint>No login needed to get out: type !optout in our chat and goober leaves you out.</p>
     </div>
   </section>
 </main>
