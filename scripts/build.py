@@ -467,8 +467,8 @@ class Site:
             href = self.base + b["href"] if b["href"].startswith("/") else b["href"]
             up = self._coming(lambda item: b["key"] in self._board_blocks(item))
             state = (f'{up[1]:%a} {up[1].month}/{up[1].day} · {self._hour_et(up[0]["time"])}'.upper() if up else b["idle"])
-            also = (f'<a class="block__also" href="{esc(b["also"]["href"])}">{esc(b["also"]["text"])}</a>'
-                    if b.get("also") else "")
+            also = "".join(f'<a class="block__also" href="{esc(self.base + a["href"] if a["href"].startswith("/") else a["href"])}">{esc(a["text"])}</a>'
+                           for a in b.get("also", []))
             cards.append(
                 f'<article class="block" data-block="{esc(b["key"])}">'
                 f'<div class="block__top"><span class="block__slot">SLOT {slot:02d}</span>'
