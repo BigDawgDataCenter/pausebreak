@@ -70,12 +70,12 @@
       "from": "2026-12-22",
       "to": "2026-12-27",
       "time": "20:00",
-      "minutes": 14,
+      "minutes": 16,
       "where": "Twitch",
       "href": "twitch",
       "title": "Encore week",
-      "note": "Premiere night again, plus The Cloud That Forgot How to Rain and The Level Path Dips.",
-      "line": "Premiere night again, plus two Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
+      "note": "Premiere night again, plus The Cloud That Forgot How to Rain, The Level Path Dips and The One Facing Back.",
+      "line": "Premiere night again, plus three Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
       "rundown": [
         {
           "at": 0,
@@ -99,10 +99,10 @@
           "at": 12,
           "seg": "Happy Accidents",
           "src": "VTR",
-          "note": "The Cloud That Forgot How to Rain, then The Level Path Dips."
+          "note": "The Cloud That Forgot How to Rain, The Level Path Dips, then The One Facing Back."
         },
         {
-          "at": 13,
+          "at": 15,
           "seg": "Sign-off",
           "src": "GFX",
           "note": "Thanks for watching."
