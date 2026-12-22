@@ -9,13 +9,11 @@
     "tz": "America/New_York",
     "hour": 18,
     "nightEnds": 6,
-    "days": [
-      1,
-      2,
-      3,
-      4
-    ],
     "perNight": 2
+  },
+  "christmas": {
+    "from": "12-15",
+    "to": "01-01"
   },
   "block": {
     "key": "mug_network",
@@ -25,24 +23,48 @@
     "channelName": "CoffeeZoomer Clips",
     "channelUrl": "https://www.youtube.com/channel/UC6GuTWuNv_yDzPG2I785A4A"
   },
-  "lineup": {
-    "1": [
-      "morning_brew",
-      "top10"
-    ],
-    "2": [
-      "gfd",
-      "small_correction"
-    ],
-    "3": [
-      "dead_air",
-      "source"
-    ],
-    "4": [
-      "home_planet",
-      "ten_seconds"
-    ]
-  },
+  "rack": [
+    {
+      "key": "steelman",
+      "name": "Steelman",
+      "line": "The 3 AM debate show. To score, you argue the other side's best case first. Barb keeps order. Mostly.",
+      "href": "/live/",
+      "go": "Watch live",
+      "idle": "MORE SOON",
+      "also": [
+        {
+          "text": "Meet the panel",
+          "href": "https://www.youtube.com/watch?v=pk_pYtzUkTM"
+        },
+        {
+          "text": "Hand us an argument",
+          "href": "/argue/"
+        }
+      ]
+    },
+    {
+      "key": "mug_network",
+      "name": "The Mug Network",
+      "line": "A desk of opinionated cartoons arguing about one streamer's week. Made for CoffeeZoomer, carried here.",
+      "href": "/mug-network/",
+      "go": "Open the block",
+      "idle": "ON YOUTUBE"
+    },
+    {
+      "key": "happy_accidents",
+      "name": "Happy Accidents",
+      "line": "Half-minute cartoons where the mistake turns out to be the good part. Every one gets its own art style.",
+      "href": "https://www.youtube.com/watch?v=cmNrWVaoyao",
+      "go": "The Cloud That Forgot How to Rain",
+      "idle": "ON YOUTUBE",
+      "also": [
+        {
+          "text": "The Level Path Dips",
+          "href": "https://www.youtube.com/watch?v=qK9EXaFZYRM"
+        }
+      ]
+    }
+  ],
   "shows": [
     {
       "key": "gfd",

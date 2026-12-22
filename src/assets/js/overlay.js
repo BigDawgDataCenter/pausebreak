@@ -1,8 +1,9 @@
 /* PauseBreakTV overlay for OBS (/overlay/). Listens to the points server's overlay feed and
    plays each redemption in turn: picture, motion and a sound made right here in the browser
-   (no sound files). Address options:
+   (the only sound files are the lines people say when they pop out of a present, overlay-xmas.js). Address options:
      ?vol=0.5   sound volume 0 to 1 (default 0.8)
-     ?demo=1    plays every effect in a loop without the server (to line it up in OBS)
+     ?demo=1    plays every effect in a loop without the server (to line it up in OBS); &fx=present&who=barb&take=2
+                plays only that one, and lists work too: &fx=snow,present&who=walt,barb
      ?debug=1   shows the connection state in the corner */
 (() => {
   'use strict';
@@ -137,6 +138,10 @@
     },
   };
 
+  // Christmas (overlay-xmas.js, loaded before this file): present, bells, snow
+  const xmas = window.PauseBreakXmas ? window.PauseBreakXmas({ BASE, V, VOL, audio, out, noise, esc, wait, third, thirdText, canvas, stage: document.getElementById('stage') }) : {};
+  Object.assign(EFFECTS, xmas);
+
   // ---- queue: one at a time, the lower third rides along ----
   const queue = [];
   const seen = new Set();
@@ -149,8 +154,10 @@
       const effect = EFFECTS[fx.reward];
       if (!effect) continue;
       thirdText.innerHTML = `<b>${esc(fx.by)}</b>${esc(fx.title)}${fx.test ? ' (test)' : ''}`;
+      third.classList.toggle('is-note', !!xmas[fx.reward]);
+      third.classList.toggle('is-long', String(fx.by).length > 15);
       third.classList.add('is-on');
-      try { await effect(fx); } catch (e) { /* skip a broken one */ }
+      try { await effect(fx); } catch (e) { if (xmas[fx.reward]) { play('confetti'); await confetti(4200); } /* a picture didn't load: still something for their points */ }
       third.classList.remove('is-on');
       await wait(500);
     }
@@ -175,18 +182,52 @@
     ws.onerror = () => { try { ws.close(); } catch (e) { /* already */ } };
   }
 
+  // ---- every four minutes: a word to the viewers while we're on (every second time), a newer version of this page while we're not ----
+  let told = -Infinity;
+  let hints = 0;      // this broadcast; after two, a long night only hears it every 45 minutes
+  async function checkIn() {
+    if (queue.length || running) return;
+    const desk = await fetch(`${API}/api/rewards`).then((r) => r.json()).catch(() => null);
+    if (!desk || queue.length || running) return;
+    if (desk.live) {
+      const menu = (desk.rewards || []).map((r) => r.id);
+      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > (hints < 2 ? 420000 : 2700000)) {
+        told = performance.now();
+        hints += 1;
+        take({ type: 'fx', id: `hint${told}`, reward: 'hint', by: 'There\'s one for you', title: '!redeem present' });
+      }
+      return;
+    }
+    hints = 0;
+    // Master Control keeps this page open for days, so it would miss what we ship. Off air and idle it looks for a newer
+    // version of itself and starts over with that; each version is tried once, so it can never go round in circles.
+    const page = await fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+    const next = (/data-v="([\w.-]+)"/.exec(page) || [])[1];
+    try {
+      if (!next || next === V || sessionStorage.getItem('pb-next') === next || queue.length || running) return;
+      sessionStorage.setItem('pb-next', next);
+    } catch (e) { return; }
+    location.reload();
+  }
+
   if (DEMO) {
     log('demo loop');
     const names = ['NightShiftNate', 'TeaFiend', 'clayhands', 'PauseBreakTV'];
     let i = 0;
-    const order = ['key', 'confetti', 'rimshot', 'applause', 'tea', 'lights', 'static', 'pausebreak'];
-    const titles = { key: 'Press Pause/Break', confetti: 'Confetti cannon', rimshot: 'Rimshot', applause: 'Applause sign', tea: 'Tea time', lights: 'Your name in lights', static: 'Signal loss', pausebreak: 'Pause Break!' };
-    const only = q.get('fx');
+    const order = ['present', 'bells', 'snow', 'key', 'confetti', 'rimshot', 'applause', 'tea', 'lights', 'static', 'pausebreak'].filter((r) => EFFECTS[r]);
+    const titles = { hint: '!redeem present', present: 'Present drop', bells: 'Sleigh bells', snow: 'Make it snow', key: 'Press Pause/Break', confetti: 'Confetti cannon', rimshot: 'Rimshot', applause: 'Applause sign', tea: 'Tea time', lights: 'Your name in lights', static: 'Signal loss', pausebreak: 'Pause Break!' };
+    const list = (k, all) => { const some = (q.get(k) || '').split(',').filter((v) => all.includes(v)); return some.length ? some : all; };
+    const only = list('fx', order.concat('hint'));
+    const cast = list('who', ['strawman', 'barb', 'zib', 'clyde', 'walt', 'kernel']);
+    const takes = list('take', ['1', '2', '3']);
     setInterval(() => {
       if (queue.length || running) return;
-      const r = only && titles[only] ? only : order[i % order.length];
-      take({ type: 'fx', id: `demo${i}`, reward: r, title: titles[r], by: names[i % names.length], line: r === 'lights' ? 'is working the night shift' : null, test: true });
+      const r = q.get('fx') ? only[i % only.length] : order[i % order.length];
+      take({ type: 'fx', id: `demo${i}`, reward: r, title: titles[r], by: names[i % names.length], line: r === 'lights' ? 'is working the night shift' : null, who: cast[i % cast.length], take: Number(takes[i % takes.length]), test: true });
       i += 1;
     }, 1500);
-  } else connect();
+  } else {
+    connect();
+    if (API) setInterval(checkIn, 240000);
+  }
 })();

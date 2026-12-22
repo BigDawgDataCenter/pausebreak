@@ -1,7 +1,10 @@
 """Tests for scripts/build.py. Run: python3 -m unittest discover -s tests"""
 import base64
 import hashlib
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,7 +16,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build  # noqa: E402
 
 PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html",
-         "appeals/index.html", "redeem/index.html", "404.html"]
+         "appeals/index.html", "redeem/index.html", "argue/index.html", "404.html"]
+ASKS_THE_POINTS_SERVER = ("redeem/index.html", "argue/index.html")
+
+
+def jpeg_size(path: Path) -> tuple[int, int]:
+    """Width and height from a JPEG's start-of-frame marker."""
+    data, at = path.read_bytes(), 2
+    while data[at + 1] not in (0xC0, 0xC1, 0xC2):
+        at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
 
 
 class BuildTest(unittest.TestCase):
@@ -44,6 +56,47 @@ class BuildTest(unittest.TestCase):
             self.assertIn(f"'sha256-{digest}'", text, page)
             self.assertNotIn("unsafe-inline", text, page)
 
+    @unittest.skipUnless(shutil.which("node"), "needs node to run the page's own script")
+    def test_christmas_goes_up_and_comes_down_by_itself(self):
+        out = self.built()
+        moments = [  # (now, the address, is it Christmas?) The days are Eastern: 5 AM UTC is midnight there.
+            ("2026-12-15T04:59:00Z", "", False), ("2026-12-15T05:00:00Z", "", True), ("2026-12-25T17:00:00Z", "", True),
+            ("2027-01-02T04:59:00Z", "", True), ("2027-01-02T05:00:00Z", "", False), ("2027-07-04T16:00:00Z", "", False),
+            ("2027-12-20T16:00:00Z", "", True), ("2027-07-04T16:00:00Z", "?season=christmas", True),
+            ("2026-12-25T17:00:00Z", "?season=off", False),
+        ]
+        run = """
+            const [script, moments] = JSON.parse(require('fs').readFileSync(0, 'utf8')), Real = Date;
+            const thing = () => ({ setAttribute() {} });
+            console.log(JSON.stringify(moments.map(([now, search]) => {
+              const got = {};
+              globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now])); } };
+              globalThis.location = { search };
+              globalThis.document = { documentElement: { setAttribute: (k, v) => { got[k] = v; } }, querySelector: thing,
+                createElement: thing, head: { appendChild() {} } };
+              (0, eval)(script);
+              return got['data-season'] === 'christmas' && 'data-js' in got;
+            })));
+        """
+        for page in ("index.html", "live/index.html"):  # the page that goes by the clock, and one that is always night
+            text = (out / page).read_text(encoding="utf-8")
+            script = re.search(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>(.*?)</script>", text, re.S).group(1)
+            seen = subprocess.run(["node", "-e", run], input=json.dumps([script, moments]), capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(seen.stdout), [m[2] for m in moments], page)
+
+    def test_the_christmas_touches_cost_nothing_the_rest_of_the_year(self):
+        out = self.built()
+        text = (out / "index.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        hats = re.findall(r'<img class="logo__hat"[^>]*>', text)
+        self.assertEqual(len(hats), 2)  # one for the night logo, one for the day logo
+        for hat in hats:
+            self.assertIn('loading="lazy"', hat)  # and hidden, so it isn't even downloaded
+        self.assertIn('html:not([data-season="christmas"]) .logo__hat { display: none; }', css)
+        for name in re.findall(r'url\("\.\./img/([^"]+)"\)', css):
+            self.assertTrue((out / "assets" / "img" / name).is_file(), name)
+        self.assertNotIn("data-season", (out / "assets" / "css" / "overlay.css").read_text(encoding="utf-8"))
+
     def test_base_path_prefixes_every_local_link(self):
         out = self.built("/pausebreak")
         text = (out / "index.html").read_text(encoding="utf-8")
@@ -62,7 +115,7 @@ class BuildTest(unittest.TestCase):
                 self.assertIn("connect-src 'self' https://decapi.me;", policy)
                 self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
             else:
-                self.assertIn(desk if page == "redeem/index.html" else "connect-src 'self';", policy, page)
+                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else "connect-src 'self';", policy, page)
                 self.assertNotIn("twitch", policy, page)
                 self.assertNotIn("decapi", policy, page)
 
@@ -71,7 +124,6 @@ class BuildTest(unittest.TestCase):
         text = (out / "live" / "index.html").read_text(encoding="utf-8")
         self.assertIn('src="/assets/js/live.js?v=t3st"', text)
         self.assertIn('<script type="application/json" id="pb-live">{"channel":"pausebreaktv"', text)
-        self.assertIn('class="rundown__row"', text)
         self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text)
         self.assertTrue((out / "assets" / "js" / "live.js").exists())
 
@@ -105,7 +157,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
         self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
-    def test_points_server_reaches_only_the_desk_and_overlay(self):
+    def test_points_server_reaches_only_the_desk_the_form_and_the_overlay(self):
         def policy(out, page):
             text = (out / page).read_text(encoding="utf-8")
             return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -119,11 +171,57 @@ class BuildTest(unittest.TestCase):
             out = self.built()
         finally:
             build.Site.control = orig
-        for page in ("redeem/index.html", "overlay/index.html"):
+        for page in (*ASKS_THE_POINTS_SERVER, "overlay/index.html"):
             self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev wss://pausebreak-control.example.workers.dev;", policy(out, page), page)
         for page in PAGES:
-            if page != "redeem/index.html":
+            if page not in ASKS_THE_POINTS_SERVER:
                 self.assertNotIn("workers.dev", policy(out, page), page)
+
+    def test_every_page_has_a_share_picture(self):
+        out = self.built()
+        for page in PAGES:
+            text = (out / page).read_text(encoding="utf-8")
+            picture = re.search(r'<meta property="og:image" content="https://pausebreak\.live/([^"]+)">', text)
+            self.assertIsNotNone(picture, page)
+            self.assertEqual(jpeg_size(out / picture.group(1)), (1200, 630), page)
+
+    def test_the_argument_form_keeps_its_promises(self):
+        """/privacy/#docket says what happens to what people type. The code has to agree with it."""
+        server = (ROOT / "control" / "src" / "docket.js").read_text(encoding="utf-8")
+        worker = (ROOT / "control" / "src" / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("KEEP = 90 * DAY", server)
+        self.assertIn("get('docket_open', false)", server)  # shut until the owner opens it
+        self.assertEqual(worker.count("cf-connecting-ip"), 1)  # scrambled on the spot, never stored
+        out = self.built()
+        privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+        for promise in ('id="docket"', "We delete it after 90 days, or sooner", "it is never saved", "we show you a number to call and keep nothing"):
+            self.assertIn(promise, privacy)
+        page = (out / "argue" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/privacy/#docket"', page)
+        for field, (low, high) in {"argument": (8, 140), "mine": (2, 200), "theirs": (10, 240)}.items():
+            self.assertIn(f"{field}: {{ min: {low}, max: {high} }}", server)
+            self.assertRegex(page, rf'name="{field}"[^>]* minlength="{low}" maxlength="{high}"')
+        js = (out / "assets" / "js" / "argue.js").read_text(encoding="utf-8")
+        for call in ("localStorage", "sessionStorage", "cookie", "sendBeacon", "innerHTML"):
+            self.assertNotIn(call, js)
+        hurting = re.search(r"const HURTING = (/.+/i);", server).group(1)
+        self.assertIn(hurting, js)  # practice or not, nobody hurting gets a joke back
+
+    def test_the_chat_notice_says_what_the_points_server_really_keeps(self):
+        """/privacy/ is a promise. Change how long something is kept, and the page changes with it."""
+        crowd = (ROOT / "control" / "src" / "crowd.js").read_text(encoding="utf-8")
+        self.assertIn("KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY }", crowd)
+        self.assertIn("""EXPIRES = "kind != 'scam'";""", crowd)     # viewers and followers for sale: no end date
+        out = self.built()
+        privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+        for promise in ("one day at most", "gone once you haven't been here for a month",
+                        "until 90 days after your last visit", "Messages held or taken down: 90 days", "Chat lines: 14 days.",
+                        "Ads for fake viewers or followers, and the account that posted them: no end date.",
+                        "Type <b>!optout</b> in our chat", "Nobody gets to erase the proof", 'href="/redeem/#your-data"'):
+            self.assertIn(promise, privacy)
+        desk = (out / "redeem" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="your-data"', desk)
+        self.assertRegex(desk, r"<button[^>]*data-out[^>]*>Stop counting me</button>")
 
     def test_overlay_page_needs_no_css_from_obs(self):
         # OBS injects its default CSS as an inline style, which the page's CSP refuses,
@@ -143,23 +241,34 @@ class BuildTest(unittest.TestCase):
         site.stream["control"] = "https://pausebreak-control.abc.workers.dev/"
         self.assertEqual(site.control(), "https://pausebreak-control.abc.workers.dev")
 
+    def test_overlay_bar_waits_fully_off_screen(self):
+        # Empty, the "redeemed" bar is only about 265px wide, so a percentage alone left its edge showing on stream.
+        css = (ROOT / "src" / "assets" / "css" / "overlay.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.third \{([^}]*)\}", css).group(1)
+        self.assertIn("left: 64px;", rule)
+        self.assertIn("transform: translateX(calc(-100% - 160px));", rule)
+
     def test_overlay_is_hidden_and_the_desk_is_listed(self):
         out = self.built()
         overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
         self.assertIn('<meta name="robots" content="noindex">', overlay)
         self.assertIn('src="/assets/js/overlay.js?v=t3st"', overlay)
+        # overlay.js opens the box overlay-xmas.js leaves for it, so that one has to run first
+        self.assertLess(overlay.index("/assets/js/overlay-xmas.js?v=t3st"), overlay.index("/assets/js/overlay.js?v=t3st"))
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
         self.assertIn("/redeem/</loc>", sitemap)
         self.assertNotIn("/overlay/", sitemap)
         for page in PAGES:
             self.assertIn('href="/redeem/"', (out / page).read_text(encoding="utf-8"), page)
 
-    def test_next_broadcast_time_reads_in_eastern(self):
-        site = build.Site("t3st")
-        site.stream["next"]["start"] = "2026-12-10T23:00:00Z"
-        self.assertEqual(site.next_when(), "Thu, Dec 10 · 6 PM ET")
-        site.stream["next"]["start"] = None
-        self.assertEqual(site.next_when(), "Date coming soon")
+    def test_the_christmas_rewards_are_light_and_say_what_they_keep(self):
+        out = self.built()
+        files = list((out / "assets" / "xmas").iterdir())
+        self.assertEqual({f.suffix for f in files}, {".webp", ".ogg"})
+        self.assertLess(sum(f.stat().st_size for f in files), 4_000_000)  # the stream PC loads all of it in one go
+        self.assertIn("stocking:${user_id}", (ROOT / "control" / "src" / "ledger.js").read_text(encoding="utf-8"))
+        self.assertIn("a mark that you had your Christmas stocking, so nobody gets two",
+                      (out / "privacy" / "index.html").read_text(encoding="utf-8"))
 
     def test_live_data_cannot_close_its_script(self):
         site = build.Site("t3st")
@@ -178,6 +287,10 @@ class BuildTest(unittest.TestCase):
         day = re.search(r'html\[data-mode="day"\]\s*\{([^}]*)\}', css)
         self.assertIsNotNone(day)
         self.assertRegex(day.group(1), r"color-scheme:\s*only light;")
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('meta[name="color-scheme"]', home)
+        self.assertIn('only light', home)
 
 
 if __name__ == "__main__":

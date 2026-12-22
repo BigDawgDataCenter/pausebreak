@@ -27,7 +27,7 @@ import json
 import re
 import shutil
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,11 +36,12 @@ SRC = ROOT / "src"
 PARTIALS = SRC / "_partials"
 SHOWS_PATH = ROOT / "data" / "shows.json"
 EPISODES_PATH = ROOT / "data" / "episodes.json"
-STREAM_PATH = ROOT / "data" / "stream.json"  # the live channel on Twitch
+STREAM_PATH = ROOT / "data" / "stream.json"  # the live channel on Twitch, and this week's board
 LINEUP_PATH = ROOT / "data" / "lineup.json"  # THE line-up: site schedule, Twitch schedule, Master Control
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
+SHARE_ALT = "The Pause Break logo in clay letters next to a TV on a school cart in a dark server aisle"
 
 FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
 INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
@@ -59,7 +60,6 @@ CAST_SIZE = {  # intrinsic size of the 440 cut of each cast picture
     "zoom": (440, 369), "barb": (440, 409), "clyde": (440, 467), "strawman": (440, 418),
     "walt": (440, 520), "kernel": (440, 471), "zib": (440, 573),
 }
-BLOCK_HEADS = ("zoom", "barb", "clyde", "strawman", "kernel", "zib")
 
 
 class BuildError(Exception):
@@ -114,19 +114,8 @@ def load_lineup(path: Path = LINEUP_PATH) -> dict:
     return lu
 
 
-def lineup_slots(lu: dict) -> list[dict]:
-    """The slots with what the schedule needs: their show, and the first premiere date (None = coming soon)."""
-    shows = {s["key"]: s for s in lu.get("shows", [])}
-    out = []
-    for sl in lu.get("slots", []):
-        dates = sorted(e["premiere"] for e in lu.get("episodes", []) if e["show"] == sl["show"] and e.get("premiere"))
-        out.append({**sl, "name": shows[sl["show"]]["name"], "line": shows[sl["show"]].get("line", ""),
-                    "from": dates[0] if dates else None})
-    return out
-
-
 class Site:
-    def __init__(self, version: str, base: str = ""):
+    def __init__(self, version: str, base: str = "", now: datetime | None = None):
         self.v = version
         self.base = base
         self.cfg = json.loads(SHOWS_PATH.read_text(encoding="utf-8"))
@@ -145,6 +134,8 @@ class Site:
         if not self.eps:
             raise BuildError("data/episodes.json has no episodes for the shows in data/shows.json")
         self.lineup_cfg = load_lineup()
+        self.now = now or datetime.now(self.tz)
+        self.board = self.load_board()
 
     # ---- small helpers ----
     def asset(self, path: str) -> str:
@@ -158,6 +149,12 @@ class Site:
         return (f'<img class="{cls}" src="{self.asset(f"img/{stem}-{widths[-1]}.webp")}" '
                 f'srcset="{self.srcset(stem, widths)}" sizes="{sizes}" width="{w}" height="{h}" '
                 f'alt="{esc(alt)}" loading="lazy" decoding="async"{extra}>')
+
+    def hat(self, mode: str) -> str:
+        """The P's Santa hat, drawn on the logo's own grid so it sits right at any size. site.css hides it
+        outside the season, and a hidden lazy picture is never downloaded."""
+        return (f'<img class="logo__hat" src="{self.asset(f"img/logo-hat-{mode}.webp")}" width="330" height="270" '
+                'alt="The P is wearing a small Santa hat." loading="lazy" decoding="async">')
 
     def preload(self, *names: str) -> list[list[str]]:
         return [[self.srcset(IMAGES[n][0], IMAGES[n][1]), IMAGES[n][3]] for n in names]
@@ -183,9 +180,26 @@ class Site:
         return f"CH {show['ch']:02d}"
 
     # ---- the inline head script and the policy that allows it ----
+    def season_script(self) -> str:
+        """Marks the page while it is Christmas at the station (the days are in data/shows.json), so the hat and
+        the lights go up and come down by themselves, every year. ?season=christmas shows them any day."""
+        days = self.cfg["christmas"]
+        if not all(re.fullmatch(r"\d\d-\d\d", days.get(k, "")) for k in ("from", "to")):
+            raise BuildError('data/shows.json: christmas needs "from" and "to", each a month and a day like 12-15')
+        first, last = (int(days[k].replace("-", "")) for k in ("from", "to"))
+        return (
+            'try{var s=new URLSearchParams(location.search).get("season"),'
+            f'n=new Intl.DateTimeFormat("en-US",{{timeZone:{json.dumps(self.cfg["air"]["tz"])},month:"numeric",day:"numeric"}})'
+            '.format(new Date()).split("/"),k=n[0]*100+ +n[1];'
+            f'if(s?s==="christmas":k>={first}||k<={last})d.setAttribute("data-season","christmas")}}catch(e){{}}'
+        )
+
     def mode_script(self, mode: str, preload: list) -> str:
+        season = self.season_script()
         if mode == "night":
-            return '(function(){document.documentElement.setAttribute("data-js","")})();'
+            return ('(function(){var d=document.documentElement;d.setAttribute("data-js","");'
+                    + season +
+                    'var c=document.querySelector(\'meta[name="color-scheme"]\');if(c)c.setAttribute("content","dark")})();')
         air = self.cfg["air"]
         js = (
             '(function(){var d=document.documentElement,m=null;'
@@ -194,14 +208,18 @@ class Site:
             '{timeZone:TZ,hourCycle:"h23",hour:"numeric"}).format(new Date()),10)%24;'
             'if(h>=ENDS&&h<HOUR)m="day"}catch(e){}}'
             'd.setAttribute("data-mode",m);d.setAttribute("data-js","");'
+            'SEASON'
             'var t=document.querySelector(\'meta[name="theme-color"]\');'
             'if(t)t.setAttribute("content",m==="day"?"#e8dfcb":"#060814");'
+            'var c=document.querySelector(\'meta[name="color-scheme"]\');'
+            'if(c)c.setAttribute("content",m==="day"?"only light":"dark");'
             'var P=PRELOAD;(P[m]||[]).forEach(function(x){var l=document.createElement("link");'
             'l.rel="preload";l.as="image";l.setAttribute("imagesrcset",x[0]);'
             'l.setAttribute("imagesizes",x[1]);l.setAttribute("fetchpriority","high");'
             'document.head.appendChild(l)})})();'
         )
-        return (js.replace("TZ", json.dumps(air["tz"]))
+        return (js.replace("SEASON", season)
+                  .replace("TZ", json.dumps(air["tz"]))
                   .replace("ENDS", str(int(air["nightEnds"])))
                   .replace("HOUR", str(int(air["hour"])))
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
@@ -236,7 +254,10 @@ class Site:
             "v": self.v,
             "base": self.base,
             "air": self.cfg["air"],
-            "lineup": self.cfg["lineup"],
+            "board": [{"from": b.get("from"), "to": b.get("to"), "time": b.get("time"), "minutes": b.get("minutes"),
+                       "where": b["where"], "title": b["title"], "note": b.get("note", ""),
+                       "shows": b.get("shows", []), "blocks": self._board_blocks(b), "url": self._board_url(b)}
+                      for b in self.board],
             "shows": [{k: s[k] for k in keep} for s in self.shows],
             "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in self.eps],
         }
@@ -258,52 +279,134 @@ class Site:
             "display": s["display"],
             "url": s["url"],
             "chat": s["chat"],
-            "next": {k: s["next"].get(k) for k in ("title", "start", "minutes")},
+            "next": {k: s["next"].get(k, "") for k in ("title", "line")},
             "tz": self.lineup_cfg["tz"],
-            "slots": [{k: sl[k] for k in ("name", "day", "time", "minutes", "from")} for sl in lineup_slots(self.lineup_cfg)],
+            "board": [{"i": i, **{k: b.get(k, "") for k in ("from", "to", "time", "minutes", "title", "line")}}
+                      for i, b in enumerate(self.board) if b["where"] == "Twitch" and b.get("from")],
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
 
-    def next_when(self) -> str:
-        start = self.stream["next"].get("start")
-        if not start:
-            return "Date coming soon"
-        t = datetime.fromisoformat(start.replace("Z", "+00:00")).astimezone(self.tz)
-        hour = f"{t.hour % 12 or 12}" + (f":{t.minute:02d}" if t.minute else "")
-        return f"{t.strftime('%a')}, {t.strftime('%b')} {t.day} · {hour} {'PM' if t.hour >= 12 else 'AM'} ET"
+    # ---- this week's board (data/stream.json "board") ----
+    def load_board(self) -> list[dict]:
+        """The board, checked. A row the pages could not show truthfully stops the build."""
+        rows = []
+        for item in self.stream.get("board") or []:
+            row = f"data/stream.json: board row {item.get('title')!r}"
+            if not item.get("title") or item.get("where") not in ("Twitch", "YouTube"):
+                raise BuildError(f"{row} needs a title, and where must be Twitch or YouTube")
+            unknown = [k for k in item.get("shows", []) if k not in self.show]
+            if unknown:
+                raise BuildError(f"{row} names unknown shows: {', '.join(unknown)}")
+            if not self._board_url(item):
+                raise BuildError(f"{row} href must be twitch, mug or show:<key>")
+            if not item.get("from"):  # "more soon": no date, so no time either
+                if item.get("to") or item.get("time"):
+                    raise BuildError(f"{row} has a time but no date")
+                rows.append(item)
+                continue
+            try:
+                first, last = date.fromisoformat(item["from"]), date.fromisoformat(item.get("to") or item["from"])
+            except ValueError:
+                raise BuildError(f"{row} from and to must be YYYY-MM-DD")
+            if last < first:
+                raise BuildError(f"{row} ends before it starts")
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(item.get("time", ""))):
+                raise BuildError(f"{row} time must be HH:MM, Eastern")
+            if item["where"] == "Twitch" and not 1 <= int(item.get("minutes") or 0) <= 1380:
+                raise BuildError(f"{row} is a Twitch night, so it needs minutes")
+            rows.append({**item, "to": last.isoformat()})
+        return rows
+
+    def _board_url(self, item: dict) -> str:
+        kind = str(item.get("href") or "")
+        if kind == "twitch":
+            return self.stream["url"]
+        if kind == "mug":  # The Mug Network lives on CoffeeZoomer Clips, not on the network's own channel
+            return self.playlist(self.cfg["block"]["playlist"])
+        if kind.startswith("show:") and kind[5:] in self.show:
+            return self.playlist(self.show[kind[5:]]["playlist"])
+        return ""
+
+    @staticmethod
+    def _board_day(item: dict) -> str:
+        if not item.get("from"):
+            return "NEXT"
+        first, last = date.fromisoformat(item["from"]), date.fromisoformat(item["to"])
+        if first == last:
+            return f"{first:%a} {first.month}/{first.day}".upper()
+        return f"{first:%a}–{last:%a} {first.month}/{first.day}–{last.month}/{last.day}".upper()
+
+    @staticmethod
+    def _hour_et(time: str | None) -> str:
+        if not time:
+            return ""
+        h, m = map(int, time.split(":"))
+        hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "")
+        return f"{hour} {'PM' if h >= 12 else 'AM'} ET"
+
+    def _board_blocks(self, item: dict) -> list[str]:
+        """The blocks a row is for. A Twitch night carries every block its title or rundown names."""
+        if item["where"] == "YouTube":  # every YouTube row is The Mug Network's
+            return [self.cfg["block"]["key"]]
+        names = [item["title"], *(r["seg"] for r in item.get("rundown", []))]
+        return [b["key"] for b in self.cfg["rack"] if any(n.startswith(b["name"]) for n in names)]
+
+    def _coming(self, wanted) -> tuple[dict, datetime] | None:
+        """The next night on the board that wanted(row) picks and that is not over yet, as of this build."""
+        best = None
+        for item in self.board:
+            if not item.get("from") or not wanted(item):
+                continue
+            h, m = map(int, item["time"].split(":"))
+            day, last = date.fromisoformat(item["from"]), date.fromisoformat(item["to"])
+            while day <= last:
+                at = datetime(day.year, day.month, day.day, h, m, tzinfo=self.tz)
+                if at + timedelta(minutes=int(item.get("minutes") or 0)) > self.now and (best is None or at < best[1]):
+                    best = (item, at)
+                day += timedelta(days=1)
+        return best
+
+    def up_next(self) -> tuple[dict, datetime] | None:
+        """The next Twitch night. live.js checks it again every minute."""
+        return self._coming(lambda item: item["where"] == "Twitch")
+
+    @staticmethod
+    def length_text(minutes: int) -> str:
+        """live.js writes it the same way."""
+        return f"{minutes} MIN" if minutes < 120 else f"{int(minutes / 60 + .5)} HOURS"
+
+    @staticmethod
+    def when_text(at: datetime) -> str:
+        return f"{at:%a}, {at:%b} {at.day} · {Site._hour_et(f'{at:%H:%M}')}"
 
     def schedule(self) -> str:
-        """The weekly slots, as the /live/ page lists them."""
-        rows = []
-        for sl in lineup_slots(self.lineup_cfg):
-            h, m = map(int, sl["time"].split(":"))
-            hour = f"{h % 12 or 12}" + (f":{m:02d}" if m else "") + (" PM" if h >= 12 else " AM")
-            if sl["from"]:
-                d = datetime.fromisoformat(sl["from"])
-                when = f"From {d.strftime('%b')} {d.day}"
-            else:
-                when = "Coming soon"
-            rows.append(
-                f'<li class="sched__row"><span class="sched__day">{sl["day"].upper()}</span>'
-                f'<span class="sched__time">{hour} ET</span>'
-                f'<span class="sched__show">{esc(sl["name"])}</span>'
-                f'<span class="sched__note">{esc(sl["line"])} About {int(sl["minutes"])} min.</span>'
-                f'<span class="sched__from">{when}</span></li>'
-            )
-        return "\n".join(rows)
+        """The board as the /live/ page lists it. site.js marks what is tonight, on, out or over."""
+        return "\n".join(
+            f'<li class="sched__row" data-board="{i}">'
+            f'<span class="sched__day">{esc(self._board_day(b))}</span>'
+            f'<span class="sched__time">{esc(self._hour_et(b.get("time")) or "Soon")}</span>'
+            f'<span class="sched__where">{esc(b["where"])}</span>'
+            f'<a class="sched__show" href="{esc(self._board_url(b))}">{esc(b["title"])}</a>'
+            f'<span class="sched__note">{esc(b.get("note", ""))}</span>'
+            f'<span class="sched__tag" data-board-tag></span></li>'
+            for i, b in enumerate(self.board))
 
-    def rundown(self) -> str:
-        rows = []
-        for r in self.stream["next"].get("rundown", []):
-            at = int(r["at"])
-            rows.append(
-                f'<li class="rundown__row"><span class="rundown__at">{at // 60:02d}:{at % 60:02d}</span>'
+    def rundowns(self) -> str:
+        """One list per Twitch night on the board. Only the next night's shows; live.js moves it along."""
+        up = self.up_next()
+        lists = []
+        for i, item in enumerate(self.board):
+            rows = "\n".join(
+                f'<li class="rundown__row"><span class="rundown__at">{int(r["at"]) // 60:02d}:{int(r["at"]) % 60:02d}</span>'
                 f'<span class="rundown__seg">{esc(r["seg"])}</span>'
                 f'<span class="rundown__src">{esc(r["src"])}</span>'
                 f'<span class="rundown__note">{esc(r["note"])}</span></li>'
-            )
-        return "\n".join(rows)
+                for r in item.get("rundown", []))
+            if rows:
+                hidden = "" if up and up[0] is item else " hidden"
+                lists.append(f'<ol class="rundown" data-rundown="{i}"{hidden}>\n{rows}\n</ol>')
+        return "\n".join(lists)
 
     def station_log(self) -> str:
         rows = []
@@ -376,32 +479,40 @@ class Site:
         return "\n".join(cards)
 
     def lineup(self) -> str:
-        days = {1: "MON", 2: "TUE", 3: "WED", 4: "THU"}
-        air = self.cfg["air"]
-        when = f"{air['hour'] % 12 or 12} PM ET" if air["hour"] >= 12 else f"{air['hour']} AM ET"
-        rows = []
-        for dow, label in days.items():
-            keys = [k for k in self.cfg["lineup"].get(str(dow), []) if k in self.show]
-            shows = " + ".join(f"<span>{esc(self.show[k]['name'])}</span>" for k in keys) or "Reruns"
-            rows.append(
-                f'<li data-dows="{dow}"><span class="lineup__day">{label}</span>'
-                f'<span class="lineup__shows">{shows}</span><span class="lineup__time">{when}</span>'
-                f'<span class="lineup__tag" aria-hidden="true"></span></li>'
-            )
-        rows.append(
-            '<li class="lineup__off" data-dows="5,6,0"><span class="lineup__day">FRI-SUN</span>'
-            '<span class="lineup__shows">Reruns. Servers pretend to work.</span>'
-            f'<span class="lineup__time">{when}</span><span class="lineup__tag" aria-hidden="true"></span></li>'
-        )
-        return "\n".join(rows)
+        """The same board on the home page."""
+        return "\n".join(
+            f'<li data-board="{i}">'
+            f'<span class="lineup__day">{esc(self._board_day(b))}</span>'
+            f'<span class="lineup__shows"><a href="{esc(self._board_url(b))}">{esc(b["title"])}</a>'
+            f'<span class="lineup__note">{esc(b.get("note", ""))}</span></span>'
+            f'<span class="lineup__time">{esc(" · ".join(x for x in (self._hour_et(b.get("time")), b["where"]) if x))}</span>'
+            f'<span class="lineup__tag" data-board-tag></span></li>'
+            for i, b in enumerate(self.board))
 
-    def block_heads(self) -> str:
-        out = []
-        for key in BLOCK_HEADS:
-            w, h = CAST_SIZE[key]
-            out.append(f'<img src="{self.asset(f"img/cast-{key}-220.webp")}" width="{w // 2}" height="{h // 2}" '
-                       f'alt="" loading="lazy" decoding="async">')
-        return "".join(out)
+    def rack(self) -> str:
+        """The blocks on the home page, one slot each. site.js keeps each pill right by the clock."""
+        arrow = (PARTIALS / "icon-arrow.html").read_text(encoding="utf-8").strip()
+        cards = []
+        for slot, b in enumerate(self.cfg["rack"], start=1):
+            href = self.base + b["href"] if b["href"].startswith("/") else b["href"]
+            up = self._coming(lambda item: b["key"] in self._board_blocks(item))
+            state = (f'{up[1]:%a} {up[1].month}/{up[1].day} · {self._hour_et(up[0]["time"])}'.upper() if up else b["idle"])
+            also = "".join(f'<a class="block__also" href="{esc(self.base + a["href"] if a["href"].startswith("/") else a["href"])}">{esc(a["text"])}</a>'
+                           for a in b.get("also", []))
+            cards.append(
+                f'<article class="block" data-block="{esc(b["key"])}">'
+                f'<div class="block__top"><span class="block__slot">SLOT {slot:02d}</span>'
+                f'<span class="pill {"pill--reserved" if up else "pill--off"}" data-block-state="{esc(b["idle"])}">{esc(state)}</span></div>'
+                f'<div class="block__pic"><img src="{self.asset(f"img/block-{b["key"]}-800.webp")}" '
+                f'srcset="{self.srcset("block-" + b["key"], (480, 800))}" '
+                f'sizes="(max-width: 700px) 88vw, (max-width: 1040px) 44vw, 350px" width="800" height="450" '
+                f'alt="" loading="lazy" decoding="async"></div>'
+                f'<h3><a class="block__link" href="{esc(href)}" aria-label="{esc(b["name"])}: {esc(b["go"])}">{esc(b["name"])}</a></h3>'
+                f'<p>{esc(b["line"])}</p>'
+                f'<div class="block__foot"><span class="block__go" aria-hidden="true">{esc(b["go"])} {arrow}</span>{also}</div>'
+                f'</article>'
+            )
+        return "\n".join(cards)
 
     def cast(self) -> str:
         cards = []
@@ -474,6 +585,13 @@ class Site:
         )
 
     # ---- pages ----
+    def share(self, meta: dict) -> tuple[str, str]:
+        """The 1200x630 picture that shows when somebody shares the page, and its alt text."""
+        name = meta.get("share", "share-pausebreak")
+        if not (SRC / "assets" / "img" / f"{name}.jpg").is_file():
+            raise BuildError(f"{meta.get('path')}: there is no src/assets/img/{name}.jpg (scripts/share-cards.html draws them)")
+        return f"/assets/img/{name}.jpg", meta.get("share_alt", SHARE_ALT)
+
     def values(self, meta: dict) -> dict[str, str]:
         url = self.cfg["network"]["url"].rstrip("/") + meta.get("path", "/")
         mode = meta.get("mode", "clock")
@@ -482,6 +600,9 @@ class Site:
         blk = self.cfg["block"]
         net = self.cfg["network"]
         eps = len(self.eps)
+        up = self.up_next()
+        coming = up[0] if up else self.stream["next"]
+        when = self.when_text(up[1]) if up else "Date coming soon"
         return {
             "V": self.v,
             "BASE": self.base,
@@ -489,7 +610,8 @@ class Site:
             "TITLE": esc(meta.get("title", "Pause Break")),
             "DESC": esc(meta.get("desc", "")),
             "URL": esc(url),
-            "OG_IMAGE": esc(net["url"].rstrip("/") + "/assets/img/share-1200x630.jpg"),
+            "OG_IMAGE": esc(net["url"].rstrip("/") + self.share(meta)[0]),
+            "OG_ALT": esc(self.share(meta)[1]),
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
             "CSP": self.csp(script, live=meta.get("csp") == "live",
@@ -505,7 +627,9 @@ class Site:
             "GUIDE": self.guide_static(),
             "INCIDENTS": self.incidents(),
             "LINEUP": self.lineup(),
-            "BLOCK_HEADS": self.block_heads(),
+            "RACK": self.rack(),
+            "SLOT_COUNT": str(len(self.cfg["rack"]) + 1),
+            "SLOT_FREE": f"SLOT {len(self.cfg['rack']) + 1:02d}",
             "CAST": self.cast(),
             "SHOWROWS": self.showrows(),
             "ARCHIVE_ROWS": self.archive_rows(),
@@ -513,8 +637,10 @@ class Site:
             "MUG_FRAME": self.mug_frame(),
             "SHOW_COUNT": str(len(self.shows)),
             "CAST_COUNT": str(len(self.cfg.get("cast", []))),
-            "IMG_LOGO_NIGHT": self.img("logo-night", "hero__logo", "Pause Break"),
-            "IMG_LOGO_DAY": self.img("logo-day", "day-hero__logo", "Pause Break"),
+            "IMG_LOGO_NIGHT": self.img("logo-night", "logo__img", "Pause Break"),
+            "IMG_LOGO_DAY": self.img("logo-day", "logo__img", "Pause Break"),
+            "HAT_NIGHT": self.hat("night"),
+            "HAT_DAY": self.hat("day"),
             "IMG_CART": self.img("cart", "cart__img", "A clay TV and VCR on a school AV cart, parked in a dark server aisle"),
             "IMG_KEY_UP": self.img("key-up", "key__up", ""),
             "IMG_KEY_DOWN": self.img("key-down", "key__down", ""),
@@ -522,11 +648,12 @@ class Site:
             "TWITCH_CHAT": esc(self.stream["chat"]),
             "TWITCH_HANDLE": esc(self.stream["display"]),
             "LIVE_DATA": self.live_json(),
-            "NEXT_TITLE": esc(self.stream["next"]["title"]),
-            "NEXT_LINE": esc(self.stream["next"]["line"]),
-            "NEXT_WHEN": esc(self.next_when()),
-            "NEXT_MINUTES": str(int(self.stream["next"].get("minutes") or 90)),
-            "RUNDOWN": self.rundown(),
+            "NEXT_TITLE": esc(coming["title"]),
+            "NEXT_LINE": esc(coming.get("line", "")),
+            "NEXT_WHEN": esc(when),
+            "NEXT_ABOUT": esc(f"ABOUT {self.length_text(up[0]['minutes'])} · {when}" if up else when),
+            "NO_RUNDOWN": " hidden" if up and up[0].get("rundown") else "",
+            "RUNDOWNS": self.rundowns(),
             "SCHEDULE": self.schedule(),
             "STATION_LOG": self.station_log(),
             "VTR_MONITOR": self.vtr_monitor(),

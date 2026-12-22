@@ -3,15 +3,23 @@
 //
 // Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
+// /argue/:  GET  /api/docket {open}   POST /api/docket {argument, mine, theirs, name}   -> {no, key}
+//           POST /api/docket/back {no, key}           (the site's own pages only; closed until the owner opens it)
 // Viewers:  GET  /auth/login?return=<page>  ->  Twitch  ->  /auth/callback  ->  <page>#pb=<token>
 //           GET  /api/me   POST /api/redeem {reward, input}   POST /api/logout   DELETE /api/me
+//           POST /api/out {out: true|false}   (stop counting me and erase me, or start again)
 //           (Authorization: Bearer <token>)
-// Admin:    POST /api/admin {action: pause|resume|test|grant|live, ...}  (logged-in channel owner)
+// Admin:    POST /api/admin {action: pause|resume|test|grant|live|docket, ...}  (logged-in channel owner)
+//           GET  /api/admin/docket                    (what people handed in)
 // goober:   POST /api/bot/activity  GET /api/bot/points  POST /api/bot/redeem  GET /ws/bot
+//           POST /api/bot/crowd  POST /api/bot/out {user_id, out}
 //           (Authorization: Bearer <BOT_KEY>)
+// Canis:    GET  /api/crowd   who watches, for the Audience tab  (Authorization: Bearer <its own key>)
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
-import { publicRewards, BY_ID } from './rewards.js';
+import { Crowd } from './crowd.js';
+import { Docket } from './docket.js';
+import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 
 export default {
   async fetch(request, env) {
@@ -63,11 +71,15 @@ export class Station extends DurableObject {
     super(ctx, env);
     this.env = env;
     const sql = ctx.storage.sql;
-    this.ledger = new Ledger({
+    const db = {
       all: (q, ...a) => sql.exec(q, ...a).toArray(),
       one: (q, ...a) => sql.exec(q, ...a).toArray()[0],
       run: (q, ...a) => { sql.exec(q, ...a); },
-    });
+    };
+    this.ledger = new Ledger(db);
+    this.crowd = new Crowd(db, this.ledger, () => Date.now(), [env.CHANNEL_LOGIN || '', ...this.admins()]);
+    this.docket = new Docket(db, this.ledger);
+    this.salt = randomToken(16); // for the docket's daily limit: new on every start, kept nowhere
     this.liveCache = { at: 0, live: false, title: '', game: '' };
   }
 
@@ -165,9 +177,55 @@ export class Station extends DurableObject {
     return { live, title: live ? this.liveCache.title : '', game: live ? this.liveCache.game : '', forced: false };
   }
 
+  admins() {
+    return (this.env.ADMINS || this.env.CHANNEL_LOGIN || '').toLowerCase().split(',').map((s) => s.trim());
+  }
   isAdmin(u) {
-    const admins = (this.env.ADMINS || this.env.CHANNEL_LOGIN || '').toLowerCase().split(',').map((s) => s.trim());
-    return !!u && admins.includes(u.login);
+    return !!u && this.admins().includes(u.login);
+  }
+
+  // ---- letting go of things on time (crowd.js and docket.js say what goes when) ----
+  async arm() {
+    const all = [this.crowd.due(), this.docket.due()].filter((at) => at !== null);
+    if (!all.length) return;
+    const due = Math.min(...all);
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > due) await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 1000));
+  }
+  async alarm() {
+    this.crowd.sweep();
+    this.docket.sweep();
+    await this.arm();
+  }
+
+  // ---- the docket (/argue/): arguments people hand in. No login, so only our own pages may send, and little ----
+  async docketCall(request, p, m) {
+    if (p === '/api/docket' && m === 'GET') return this.json(request, { open: this.docket.open });
+    if (m !== 'POST') return this.json(request, { ok: false, error: 'not_found' }, 404);
+    if (!this.origins().includes(request.headers.get('origin') || '')) return this.json(request, { ok: false, error: 'not_here' }, 403);
+    const text = await request.text();
+    let b = null;
+    if (text.length <= 4000) try { b = JSON.parse(text); } catch (e) { /* answered below */ }
+    if (!b || typeof b !== 'object') return this.json(request, { ok: false, error: 'bad_request' }, 400);
+    if (p === '/api/docket/back') {
+      const key = String(b.key || '');
+      return this.json(request, { ok: /^[0-9a-f]{32}$/.test(key) && this.docket.takeBack(b.no, await sha256(key)) });
+    }
+    const who = await sha256(this.salt + (request.headers.get('cf-connecting-ip') || ''));
+    const key = randomToken(16);
+    const r = this.docket.file(b, who, await sha256(key));
+    if (r.ok) await this.arm();
+    return this.json(request, r.ok ? { ...r, key } : r, r.ok ? 200 : 409);
+  }
+
+  forget(user_id) {
+    this.ledger.forget(user_id);
+    this.crowd.forget(user_id);
+  }
+  setOut(user_id, out) {
+    if (!out) { this.ledger.optIn(user_id); return; }
+    this.crowd.forget(user_id);
+    this.ledger.optOut(user_id);
   }
 
   // ---- sockets ----
@@ -215,6 +273,13 @@ export class Station extends DurableObject {
     if (key.length < 32) return false;
     if (this.env.BOT_KEY_SHA256) return safeEqual(await sha256(key), String(this.env.BOT_KEY_SHA256).toLowerCase());
     return safeEqual(key, this.env.BOT_KEY || '');
+  }
+
+  // Canis reads the crowd with a key of its own, made on its box the same way: only the SHA-256 is here
+  // (CROWD_KEY_SHA256). It opens nothing else, and goober's key does not open this.
+  async readerOk(request) {
+    const key = bearer(request);
+    return key.length >= 32 && safeEqual(await sha256(key), String(this.env.CROWD_KEY_SHA256 || '').toLowerCase());
   }
 
   goodReturn(ret) {
@@ -275,17 +340,25 @@ export class Station extends DurableObject {
     const d = (await ur.json()).data?.[0];
     const u = cleanUser({ user_id: d?.id, login: d?.login, display_name: d?.display_name });
     if (!u) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
-    this.ledger.touch(u);
+    if (!this.ledger.isOut(u.user_id)) this.ledger.touch(u);
     const token = randomToken(32);
     this.ledger.saveSession(await sha256(token), u);
     return Response.redirect(`${saved.ret}#pb=${token}`, 302);
   }
 
   async me(request, u) {
-    const row = this.ledger.touch(u);
+    if (this.ledger.isOut(u.user_id)) {
+      return { user: { login: u.login, display_name: u.display_name }, points: 0, lifetime: 0, rank: null, admin: this.isAdmin(u), out: true };
+    }
+    this.ledger.touch(u);
+    const stocking = this.ledger.stocking(u.user_id); // (only the call that finds it says so)
+    const row = this.ledger.viewer(u.user_id);
     return {
-      user: { login: row.login, display_name: row.display_name },
+      user: { login: row.login, display_name: row.display_name }, stocking,
       points: row.points, lifetime: row.lifetime, rank: this.ledger.rank(u.user_id), admin: this.isAdmin(u),
+      out: false, visits: this.crowd.mine(u.user_id),
+      // the owner can test fire everything, also what isn't in season yet
+      ...(this.isAdmin(u) ? { tests: REWARDS.map(({ id, title }) => ({ id, title })) } : {}),
     };
   }
 
@@ -294,7 +367,7 @@ export class Station extends DurableObject {
     return {
       live: l.live, title: l.title, game: l.game, forced: l.forced,
       paused: this.ledger.get('paused', false),
-      cooldowns: Object.fromEntries(Object.values(BY_ID).map((r) => [r.id, this.ledger.cooldownLeft(r)])),
+      cooldowns: Object.fromEntries(Object.values(BY_ID).filter((r) => inSeason(r, Date.now())).map((r) => [r.id, this.ledger.cooldownLeft(r)])),
     };
   }
 
@@ -327,7 +400,7 @@ export class Station extends DurableObject {
       if (p === '/api/feed' && m === 'GET') {
         const feed = this.ledger.feed(15).map((r) => ({
           id: r.id, by: r.display_name, reward: r.reward, title: BY_ID[r.reward]?.title || r.reward,
-          line: r.choice !== null && BY_ID[r.reward]?.choices ? BY_ID[r.reward].choices[r.choice] : null, at: r.at,
+          line: lineOf(BY_ID[r.reward], r.choice), at: r.at,
         }));
         return this.json(request, { feed });
       }
@@ -340,7 +413,9 @@ export class Station extends DurableObject {
           const b = await request.json();
           if (typeof b.live === 'boolean') this.ledger.set('bot_live', { live: b.live, at: Date.now() });
           const l = await this.live();
-          const given = this.ledger.activity(b.events, l.live);
+          const found = [];
+          const given = this.ledger.activity(b.events, l.live, (name) => found.push(name));
+          if (found.length) this.broadcast('bot', { type: 'say', text: stockingLine(found) });
           return this.json(request, { ok: true, live: l.live, given });
         }
         if (p === '/api/bot/points' && m === 'GET') {
@@ -356,15 +431,40 @@ export class Station extends DurableObject {
           if (r.ok) this.announce(r.fx, 'chat');
           return this.json(request, r.ok ? { ok: true, points: r.points } : r);
         }
+        if (p === '/api/bot/crowd' && m === 'POST') {
+          const answer = this.crowd.report(await request.json());
+          await this.arm();
+          return this.json(request, answer);
+        }
+        if (p === '/api/bot/out' && m === 'POST') {
+          const b = await request.json();
+          if (!/^[0-9]{1,20}$/.test(String(b.user_id ?? '')) || typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_user' }, 400);
+          this.setOut(String(b.user_id), b.out);
+          return this.json(request, { ok: true, out: b.out });
+        }
         return this.json(request, { ok: false, error: 'not_found' }, 404);
       }
+
+      // ---- Canis ----
+      if (p === '/api/crowd' && m === 'GET') {
+        if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
+        return this.json(request, this.crowd.read());
+      }
+
+      if (p === '/api/docket' || p === '/api/docket/back') return this.docketCall(request, p, m);
 
       // ---- logged-in viewers ----
       if (p.startsWith('/api/')) {
         const u = await this.viewerFrom(request);
         if (!u) return this.json(request, { ok: false, error: 'login' }, 401);
         if (p === '/api/me' && m === 'GET') return this.json(request, await this.me(request, u));
-        if (p === '/api/me' && m === 'DELETE') { this.ledger.forget(u.user_id); return this.json(request, { ok: true }); }
+        if (p === '/api/me' && m === 'DELETE') { this.forget(u.user_id); return this.json(request, { ok: true }); }
+        if (p === '/api/out' && m === 'POST') {
+          const b = await request.json();
+          if (typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_request' }, 400);
+          this.setOut(u.user_id, b.out);
+          return this.json(request, { ok: true, out: b.out });
+        }
         if (p === '/api/logout' && m === 'POST') { this.ledger.dropSession(await sha256(bearer(request))); return this.json(request, { ok: true }); }
         if (p === '/api/redeem' && m === 'POST') {
           const b = await request.json();
@@ -372,6 +472,10 @@ export class Station extends DurableObject {
           const r = this.ledger.redeem(u, b.reward, b.input, { live: l.live, source: 'site' });
           if (r.ok) this.announce(r.fx, 'site');
           return this.json(request, r.ok ? { ok: true, points: r.points } : r, r.ok ? 200 : 409);
+        }
+        if (p === '/api/admin/docket' && m === 'GET') {
+          if (!this.isAdmin(u)) return this.json(request, { ok: false, error: 'not_admin' }, 403);
+          return this.json(request, { ok: true, open: this.docket.open, cases: this.docket.list() });
         }
         if (p === '/api/admin' && m === 'POST') {
           if (!this.isAdmin(u)) return this.json(request, { ok: false, error: 'not_admin' }, 403);
@@ -392,6 +496,11 @@ export class Station extends DurableObject {
             const n = Math.trunc(Number(b.points));
             if (!row || !Number.isFinite(n) || Math.abs(n) > 100000) return this.json(request, { ok: false, error: 'bad_grant' }, 400);
             this.ledger.add(row.user_id, n);
+          } else if (b.action === 'docket') {
+            if (b.do === 'open' || b.do === 'close') this.docket.open = b.do === 'open';
+            else if (b.do === 'keep' || b.do === 'unkeep') this.docket.keep(b.no, b.do === 'keep');
+            else if (b.do === 'toss') this.docket.toss(b.no);
+            else return this.json(request, { ok: false, error: 'unknown_action' }, 400);
           } else return this.json(request, { ok: false, error: 'unknown_action' }, 400);
           return this.json(request, { ok: true, ...(await this.status()) });
         }

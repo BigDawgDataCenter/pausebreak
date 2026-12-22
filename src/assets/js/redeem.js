@@ -72,6 +72,7 @@
     needs_choice: 'Pick a line first.',
     unknown_reward: 'That one is off the menu.',
     login: 'Log in with Twitch first.',
+    opted_out: 'You opted out, so there are no points to spend. "Count me in again" starts you over.',
   };
   function errText(r) {
     const e = ERR[r.error];
@@ -81,18 +82,33 @@
 
   // ---- drawing ----
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function many(n, word) { return `${fmt(n)} ${word}${n === 1 ? '' : 's'}`; }
+
+  // what the desk has on you, in one line (the privacy page has the whole list)
+  function visitsLine(v) {
+    const h = Math.floor(v.minutes / 60);
+    const since = new Date(v.first_seen).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const parts = [v.minutes ? `${h ? `${h} h ` : ''}${v.minutes % 60} min in chat` : '', many(v.msgs, 'message'), v.laughs ? many(v.laughs, 'laugh') : ''];
+    return `What we have on you: ${many(v.nights, 'show')} since ${since}, ${parts.filter(Boolean).join(', ')}.`;
+  }
 
   function drawPass() {
     const inEl = $('[data-pass-in]');
     const outEl = $('[data-pass-out]');
     inEl.hidden = !me; outEl.hidden = !!me;
-    $('[data-forget-row]').hidden = !me;
+    const out = !!(me && me.out);
+    $('[data-forget-row]').hidden = !me || out;
+    $('[data-back-in]').hidden = !out;
+    $('[data-earn]').hidden = out;
+    const mine = $('[data-my-visits]');
+    mine.hidden = !(me && me.visits);
+    if (me && me.visits) mine.textContent = visitsLine(me.visits);
     $('[data-admin]').hidden = !(me && me.admin);
     $('[data-pass-rank]').textContent = me && me.rank ? `NO. ${String(me.rank).padStart(3, '0')}` : 'NO. ---';
     if (!me) return;
     $('[data-me-name]').textContent = me.user.display_name;
     $('[data-me-points]').textContent = fmt(me.points);
-    $('[data-me-life]').textContent = `Rank #${me.rank} · ${fmt(me.lifetime)} earned all time`;
+    $('[data-me-life]').textContent = out ? 'You opted out: no points, and nobody counts you.' : `Rank #${me.rank} · ${fmt(me.lifetime)} earned all time`;
   }
 
   function drawAir() {
@@ -113,12 +129,18 @@
 
   function drawMenu() {
     const ul = $('[data-menu]');
-    if (!ul.children.length && rewards.length) {
+    // the menu can change while the page is open: the Christmas ones come and go by the station's clock
+    const ids = rewards.map((r) => r.id).join(' ');
+    if (rewards.length && ul.dataset.ids !== ids) {
+      ul.dataset.ids = ids;
+      ul.textContent = '';
       for (const r of rewards) {
         const li = document.createElement('li');
         li.className = 'reward';
         li.dataset.reward = r.id;
+        if (r.season) li.dataset.season = r.season;
         li.innerHTML = `
+          <p class="reward__season" hidden></p>
           <p class="reward__cost"><span class="reward__pts"></span><small>PTS</small></p>
           <h3 class="reward__title"></h3>
           <p class="reward__blurb"></p>
@@ -127,6 +149,11 @@
         $('.reward__pts', li).textContent = fmt(r.cost);
         $('.reward__title', li).textContent = r.title;
         $('.reward__blurb', li).textContent = r.blurb;
+        if (r.season) {
+          const lastDay = new Date(r.until - 1).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+          $('.reward__season', li).textContent = `${r.season} · until ${lastDay}`;
+          $('.reward__season', li).hidden = false;
+        }
         $('.reward__meta', li).textContent = `!redeem ${r.id}${r.choices ? ' <1-' + r.choices.length + '>' : ''} · ${r.cooldown}s cooldown`;
         const go = $('.reward__go', li);
         if (r.choices) {
@@ -148,16 +175,17 @@
       const r = rewards.find((x) => x.id === li.dataset.reward);
       const b = $('[data-redeem]', li);
       const left = cdLeft(r.id);
-      const poor = me && me.points < r.cost;
+      const poor = me && !me.out && me.points < r.cost;
       li.dataset.state = left ? 'cooling' : poor ? 'poor' : 'ready';
       let label = 'Redeem';
       if (!me) label = 'Log in to redeem';
+      else if (me.out) label = 'You opted out';
       else if (!status.live) label = 'Opens when live';
       else if (status.paused) label = 'Paused';
       else if (left) label = `Cooling down · ${left}s`;
       else if (poor) label = `Need ${fmt(r.cost - me.points)} more`;
       b.textContent = label;
-      b.disabled = busy || (!!me && (!status.live || status.paused || left > 0 || poor));
+      b.disabled = busy || (!!me && (me.out || !status.live || status.paused || left > 0 || poor));
     }
   }
 
@@ -201,12 +229,37 @@
 
   function drawTests() {
     const box = $('[data-admin-tests]');
-    if (box.children.length || !rewards.length) return;
-    for (const r of rewards) {
+    const all = (me && me.tests) || rewards;
+    if (box.children.length || !me || !all.length) return;
+    for (const r of all) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn btn--line'; b.dataset.test = r.id; b.textContent = r.title;
       box.appendChild(b);
     }
+  }
+
+  // ---- the docket: what people handed in on /argue/ (owner only) ----
+  async function loadDocket() {
+    if (!me || !me.admin) return;
+    const r = await api('/api/admin/docket');
+    if (!r.ok) return;
+    $('[data-docket="open"]').hidden = r.open;
+    $('[data-docket="close"]').hidden = !r.open;
+    const n = r.cases.length;
+    $('[data-docket-label]').textContent = `${r.open ? 'OPEN' : 'SHUT: NOBODY CAN SEND ANYTHING'} · ${n ? many(n, 'case') : 'nothing in it yet'}`.toUpperCase();
+    const line = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+    const side = (head, text) => { const p = line('p', 'case__side', ''); p.append(line('b', '', head), text); return p; };
+    $('[data-cases]').replaceChildren(...r.cases.map((c) => {
+      const li = line('li', `case${c.kept ? ' case--kept' : ''}`, '');
+      const row = line('div', 'desk-row', '');
+      for (const [what, label] of [[c.kept ? 'unkeep' : 'keep', c.kept ? 'Put it back' : 'Keep for the show'], ['toss', 'Toss']]) {
+        const b = line('button', 'btn btn--line', label);
+        b.type = 'button'; b.dataset.docket = what; b.dataset.no = c.no;
+        row.append(b);
+      }
+      li.append(line('p', 'case__no', `CASE ${c.no} · ${ago(c.at)}${c.name ? ` · ${c.name}` : ''}`), line('h3', 'case__what', c.argument), side('THEIR SIDE', c.mine), side('THE OTHER SIDE', c.theirs), row);
+      return li;
+    }));
   }
 
   // ---- loading ----
@@ -221,6 +274,7 @@
     if (!token) { me = null; return; }
     const r = await api('/api/me');
     me = r.user ? r : null;
+    if (me && me.stocking) say(msgEl, `Merry Christmas! There were ${fmt(me.stocking)} points in your stocking.`, 'ok');
   }
   async function loadLists() {
     const [b, f] = await Promise.all([api('/api/leaderboard'), api('/api/feed')]);
@@ -236,9 +290,20 @@
       say(msgEl, 'The points desk is not answering right now. Try again in a minute.', 'bad');
     }
     drawAir(); drawPass(); drawMenu(); drawTests();
+    if (all) loadDocket().catch(() => {});
   }
 
   // ---- actions ----
+  // Two presses for what can't be undone: the first one only asks.
+  function sure(b, question) {
+    if (b.dataset.armed === '1') return true;
+    const label = b.textContent;
+    b.dataset.armed = '1';
+    b.textContent = question;
+    setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 6000);
+    return false;
+  }
+
   document.addEventListener('click', async (ev) => {
     if (!API) { if (ev.target.closest('[data-login]')) ev.preventDefault(); return; }
     const login = ev.target.closest('[data-login]');
@@ -255,14 +320,22 @@
     }
     const forget = ev.target.closest('[data-forget]');
     if (forget) {
-      if (forget.dataset.armed !== '1') {
-        forget.dataset.armed = '1';
-        forget.textContent = 'Press again to delete for good';
-        setTimeout(() => { forget.dataset.armed = ''; forget.textContent = 'Delete my points and history'; }, 6000);
-        return;
-      }
+      if (!sure(forget, 'Press again to delete for good')) return;
       const r = await api('/api/me', { method: 'DELETE' });
       if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Deleted. Your points and history are gone.', 'ok'); }
+      return;
+    }
+    const leave = ev.target.closest('[data-out]');
+    if (leave) {
+      if (!sure(leave, 'Press again: delete everything and leave me out')) return;
+      const r = await api('/api/out', { method: 'POST', body: { out: true } });
+      if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
+      return;
+    }
+    if (ev.target.closest('[data-back-in]')) {
+      const r = await api('/api/out', { method: 'POST', body: { out: false } });
+      await refresh(true);
+      if (r.ok) say(msgEl, 'Welcome back. You start over from scratch.', 'ok');
       return;
     }
     const red = ev.target.closest('[data-redeem]');
@@ -283,6 +356,15 @@
       } catch (e) { say(msgEl, 'The points desk is not answering right now.', 'bad'); }
       busy = false;
       await refresh(true);
+      return;
+    }
+    const doc = ev.target.closest('[data-docket]');
+    if (doc) {
+      const what = doc.dataset.docket;
+      if (what === 'toss' && !sure(doc, 'Press again to toss it')) return;
+      const r = await api('/api/admin', { method: 'POST', body: { action: 'docket', do: what, no: Number(doc.dataset.no) || undefined } });
+      if (!r.ok) say($('[data-admin-msg]'), errText(r), 'bad');
+      await loadDocket();
       return;
     }
     const act = ev.target.closest('[data-admin-act],[data-admin-live],[data-test]');
