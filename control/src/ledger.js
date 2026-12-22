@@ -1,7 +1,7 @@
 // The points ledger: plain logic over a tiny SQL interface, so it runs the same inside the
 // Durable Object (SQLite) and in the tests (node:sqlite).
 //   db.all(sql, ...args) -> rows    db.one(sql, ...args) -> row | undefined    db.run(sql, ...args)
-import { BY_ID, EARN, pickChoice } from './rewards.js';
+import { BY_ID, EARN, STOCKING, inSeason, lineOf, pickChoice } from './rewards.js';
 
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS viewers (
@@ -36,9 +36,10 @@ export function cleanUser(u) {
 }
 
 export class Ledger {
-  constructor(db, now = () => Date.now()) {
+  constructor(db, now = () => Date.now(), random = Math.random) {
     this.db = db;
     this.now = now;
+    this.random = random;
     for (const s of SCHEMA) db.run(s);
     this.hidden = () => []; // who isn't on the leaderboard: crowd.js knows who only came to sell viewers
   }
@@ -77,6 +78,15 @@ export class Ledger {
     this.db.run('UPDATE viewers SET points = points + ?, lifetime = lifetime + MAX(?, 0) WHERE user_id = ?', n, n, user_id);
   }
 
+  // The Christmas stocking (rewards.js). Returns the points it held, 0 when they had it already or it isn't Christmas.
+  // The mark that says you had yours is erased with the rest of you (forget).
+  stocking(user_id) {
+    if (!inSeason(STOCKING, this.now()) || this.get(`stocking:${user_id}`)) return 0;
+    this.set(`stocking:${user_id}`, this.now());
+    this.add(user_id, STOCKING.points);
+    return STOCKING.points;
+  }
+
   // ---- opting out: erase the person, then ignore them until they ask to come back ----
   isOut(user_id) { return !!this.db.one('SELECT 1 AS yes FROM optout WHERE user_id = ?', String(user_id)); }
   outList() { return this.db.all('SELECT user_id FROM optout').map((r) => r.user_id); }
@@ -87,7 +97,8 @@ export class Ledger {
   optIn(user_id) { this.db.run('DELETE FROM optout WHERE user_id = ?', String(user_id)); }
 
   // The bot's report. Points only count while live. Returns how many points went out.
-  activity(events, live) {
+  // onStocking(name) hears who just found theirs: only people who said something, never who sat there quietly.
+  activity(events, live, onStocking = () => {}) {
     if (!Array.isArray(events)) return 0;
     let given = 0;
     const t = this.now();
@@ -100,6 +111,9 @@ export class Ledger {
         this.db.run('UPDATE viewers SET last_chat = ? WHERE user_id = ?', t, u.user_id);
         this.add(u.user_id, EARN.chat);
         given += EARN.chat;
+        const gift = this.stocking(u.user_id);
+        given += gift;
+        if (gift) onStocking(u.display_name);
       } else if (e.kind === 'present' && t - row.last_present >= EARN.presentEveryS * 1000) {
         this.db.run('UPDATE viewers SET last_present = ? WHERE user_id = ?', t, u.user_id);
         this.add(u.user_id, EARN.present);
@@ -128,10 +142,19 @@ export class Ledger {
     return Math.max(0, Math.ceil((last + reward.cooldown * 1000 - this.now()) / 1000));
   }
 
+  // Who is in this present: anybody but the last two, saying one of their lines. {i, id, take}
+  unwrap(reward) {
+    const last = this.get(`inside:${reward.id}`, []);
+    const open = reward.inside.map((who, i) => ({ ...who, i })).filter((who) => !last.includes(who.id));
+    const who = open[Math.floor(this.random() * open.length)];
+    this.set(`inside:${reward.id}`, [who.id, ...last].slice(0, 2));
+    return { i: who.i, id: who.id, take: 1 + Math.floor(this.random() * who.lines) };
+  }
+
   // Spend points. Returns {ok, ...}. opts: {live, admin, source, test}
   redeem(u, rewardId, input, opts = {}) {
     const reward = BY_ID[String(rewardId || '').toLowerCase()];
-    if (!reward) return { ok: false, error: 'unknown_reward' };
+    if (!reward || (!opts.test && !inSeason(reward, this.now()))) return { ok: false, error: 'unknown_reward' };
     if (this.isOut(u.user_id)) return { ok: false, error: 'opted_out' };
     const choice = pickChoice(reward, input);
     if (choice === null) return { ok: false, error: 'needs_choice', choices: reward.choices };
@@ -148,16 +171,19 @@ export class Ledger {
     // one statement so two quick presses can never spend the same points twice
     this.db.run('UPDATE viewers SET points = points - ?, last_redeem = ? WHERE user_id = ? AND points >= ?', cost, t, u.user_id, cost);
     this.set(`cd:${reward.id}`, t);
+    const inside = reward.inside ? this.unwrap(reward) : null;
+    const kept = reward.choices ? choice : inside ? inside.i : null;
     this.db.run(
       'INSERT INTO redemptions (user_id, display_name, reward, choice, cost, source, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      u.user_id, row.display_name, reward.id, reward.choices ? choice : null, cost, opts.test ? 'test' : (opts.source || 'site'), t,
+      u.user_id, row.display_name, reward.id, kept, cost, opts.test ? 'test' : (opts.source || 'site'), t,
     );
     const id = this.db.one('SELECT MAX(id) AS id FROM redemptions').id;
     this.db.run('DELETE FROM redemptions WHERE id <= ?', id - 5000); // keep the log small
     const fx = {
       type: 'fx', id, reward: reward.id, title: reward.title, by: row.display_name,
-      line: reward.choices ? reward.choices[choice] : null, test: !!opts.test, at: t,
+      line: lineOf(reward, kept), test: !!opts.test, at: t,
     };
+    if (inside) Object.assign(fx, { who: inside.id, take: inside.take });
     return { ok: true, points: this.viewer(u.user_id).points, fx };
   }
 
@@ -170,6 +196,7 @@ export class Ledger {
     this.db.run('DELETE FROM viewers WHERE user_id = ?', user_id);
     this.db.run('DELETE FROM redemptions WHERE user_id = ?', user_id);
     this.db.run('DELETE FROM sessions WHERE user_id = ?', user_id);
+    this.del(`stocking:${user_id}`);
   }
 
   // ---- website sessions (token hashes only) ----

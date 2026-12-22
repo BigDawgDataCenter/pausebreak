@@ -19,7 +19,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
 import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
-import { publicRewards, BY_ID } from './rewards.js';
+import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 
 export default {
   async fetch(request, env) {
@@ -350,11 +350,15 @@ export class Station extends DurableObject {
     if (this.ledger.isOut(u.user_id)) {
       return { user: { login: u.login, display_name: u.display_name }, points: 0, lifetime: 0, rank: null, admin: this.isAdmin(u), out: true };
     }
-    const row = this.ledger.touch(u);
+    this.ledger.touch(u);
+    const stocking = this.ledger.stocking(u.user_id); // (only the call that finds it says so)
+    const row = this.ledger.viewer(u.user_id);
     return {
-      user: { login: row.login, display_name: row.display_name },
+      user: { login: row.login, display_name: row.display_name }, stocking,
       points: row.points, lifetime: row.lifetime, rank: this.ledger.rank(u.user_id), admin: this.isAdmin(u),
       out: false, visits: this.crowd.mine(u.user_id),
+      // the owner can test fire everything, also what isn't in season yet
+      ...(this.isAdmin(u) ? { tests: REWARDS.map(({ id, title }) => ({ id, title })) } : {}),
     };
   }
 
@@ -363,7 +367,7 @@ export class Station extends DurableObject {
     return {
       live: l.live, title: l.title, game: l.game, forced: l.forced,
       paused: this.ledger.get('paused', false),
-      cooldowns: Object.fromEntries(Object.values(BY_ID).map((r) => [r.id, this.ledger.cooldownLeft(r)])),
+      cooldowns: Object.fromEntries(Object.values(BY_ID).filter((r) => inSeason(r, Date.now())).map((r) => [r.id, this.ledger.cooldownLeft(r)])),
     };
   }
 
@@ -396,7 +400,7 @@ export class Station extends DurableObject {
       if (p === '/api/feed' && m === 'GET') {
         const feed = this.ledger.feed(15).map((r) => ({
           id: r.id, by: r.display_name, reward: r.reward, title: BY_ID[r.reward]?.title || r.reward,
-          line: r.choice !== null && BY_ID[r.reward]?.choices ? BY_ID[r.reward].choices[r.choice] : null, at: r.at,
+          line: lineOf(BY_ID[r.reward], r.choice), at: r.at,
         }));
         return this.json(request, { feed });
       }
@@ -409,7 +413,9 @@ export class Station extends DurableObject {
           const b = await request.json();
           if (typeof b.live === 'boolean') this.ledger.set('bot_live', { live: b.live, at: Date.now() });
           const l = await this.live();
-          const given = this.ledger.activity(b.events, l.live);
+          const found = [];
+          const given = this.ledger.activity(b.events, l.live, (name) => found.push(name));
+          if (found.length) this.broadcast('bot', { type: 'say', text: stockingLine(found) });
           return this.json(request, { ok: true, live: l.live, given });
         }
         if (p === '/api/bot/points' && m === 'GET') {
