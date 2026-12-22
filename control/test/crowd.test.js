@@ -167,6 +167,19 @@ test('people the points desk already knew count as back the next night', () => {
   assert.equal(C2.read().nights.length, 2);
 });
 
+test('bots and our own second account leave the headcount of the night before anything was counted', () => {
+  const { C, send } = fresh((led, c) => {
+    led.activity([{ ...ann, kind: 'chat' }, { ...bob, kind: 'present' }, { user_id: '6', login: 'bigdaddydatacenter', display_name: 'BigDaddyDataCenter', kind: 'chat' },
+      { user_id: '7', login: 'nightbot', display_name: 'Nightbot', kind: 'present' }], true);
+    c.tick(DAY);
+  });
+  const first = () => { const n = C.read().nights[0]; return [n.night, n.people, n.fresh, n.back, n.talkers]; };
+  assert.deepEqual(first(), ['2026-12-22', 4, 4, 0, 2]);
+  for (let i = 0; i < 2; i++) send({ skip: ['bigdaddydatacenter'], bots: ['nightbot', 'moobot'] }); // he says it again whenever he starts
+  assert.deepEqual(first(), ['2026-12-22', 2, 2, 0, 1]);
+  assert.deepEqual(C.read().people.map((p) => p.login).sort(), ['ann', 'bob']);
+});
+
 test('a first message, and whether somebody answered it', () => {
   const { C, clock, send } = fresh();
   send({ people: [{ ...ann, msgs: 1, first: { at: SHOW, words: 5, question: true } }], answered: ['111', '222'] });

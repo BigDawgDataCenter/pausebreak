@@ -362,10 +362,20 @@ export class Crowd {
     for (const table of ['crowd', 'facts', 'pitches', 'bots']) this.db.run(`DELETE FROM ${table} WHERE user_id = ?`, String(user_id));
   }
 
-  // goober says who was never a viewer: our own accounts, and known bots (those lose their points too)
+  // goober says who was never a viewer: our own accounts, and known bots (those lose their points too). The nights
+  // from before he counted had them in the headcount, so they come out of that as well.
   drop(login, bot = false) {
     const name = str(login, 25).toLowerCase();
-    const row = this.db.one('SELECT user_id FROM crowd WHERE login = ?', name);
+    const row = this.db.one('SELECT * FROM crowd WHERE login = ?', name);
+    for (const night of row ? JSON.parse(row.seen) : []) {
+      const n = this.db.one('SELECT v FROM nights WHERE night = ?', night);
+      if (!n) continue;
+      const v = JSON.parse(n.v);
+      v.people -= 1;
+      v[night === nightOf(row.first_seen) ? 'fresh' : 'back'] -= 1;
+      if (night === row.talk_night) v.talkers -= 1;
+      this.db.run('UPDATE nights SET v = ? WHERE night = ?', JSON.stringify(v), night);
+    }
     if (row) this.db.run('DELETE FROM crowd WHERE user_id = ?', row.user_id);
     const points = bot && this.db.one('SELECT user_id FROM viewers WHERE login = ?', name);
     if (points) this.ledger.forget(points.user_id);
