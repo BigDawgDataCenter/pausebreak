@@ -132,7 +132,7 @@ class BuildTest(unittest.TestCase):
         privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
         for promise in ("one day at most", "gone once you haven't been here for a month",
                         "until 90 days after your last visit", "Messages held or taken down: 90 days",
-                        "Type <b>!optout</b> in our chat", 'href="/redeem/#your-data"'):
+                        "Type <b>!optout</b> in our chat", "Nobody gets to erase the proof", 'href="/redeem/#your-data"'):
             self.assertIn(promise, privacy)
         desk = (out / "redeem" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="your-data"', desk)

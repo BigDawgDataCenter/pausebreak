@@ -38,6 +38,7 @@ Only the hash of that key is here (`CROWD_KEY_SHA256` in `wrangler.toml`); witho
 
 `!optout` in chat or "Stop counting me" on the points desk (`POST /api/out {"out": true}`) deletes everything about that
 person here, puts their Twitch ID on the list of people to leave out, and goober takes their words out of his own log.
+Only proof stays there for its 90 days: what got somebody banned, hate, threats, and anything under chat rule 5.
 
 ## Turning it on
 

@@ -44,14 +44,15 @@ mode: clock
     <ul>
       <li>What Twitch shows about your account: one day at most. Then it is looked up again, or gone once you haven't been here for a month.</li>
       <li>Your visits and counts: until 90 days after your last visit.</li>
-      <li>Messages held or taken down: 90 days.</li>
+      <li>Messages held or taken down: 90 days. If you opt out, most of them go right then (<a href="#optout">what stays</a>).</li>
       <li>Points and redemptions: until you delete them.</li>
       <li>The crowd's numbers: we keep those. Nobody is in them.</li>
     </ul>
     <p><b>Who sees it:</b> the people who run PauseBreakTV, on a private page. Points and redemptions are public, on the leaderboard and on stream. It is stored on our Cloudflare server and our own computers. We don't sell it, trade it or hand it to anybody, we don't use it to contact you or to aim ads at you, and it is not used for research. If any of that ever changes, this page changes first, and nobody's own numbers go into a study without their yes.</p>
     <h2 id="optout">How to opt out</h2>
-    <p>Type <b>!optout</b> in our chat, or press "Stop counting me" on the <a href="{{BASE}}/redeem/#your-data">points desk</a>. Your visits, counts, points, redemptions and account details are deleted right there, what you wrote is taken out of goober's list of removed messages, and nobody counts you again. You can still watch and chat like everybody else, just without points. Two things stay: your Twitch ID on the list of people to leave out and, if goober ever stopped a message of yours, the fact that he did, for its 90 days. <b>!optin</b> starts you over from scratch.</p>
-    <p>Want to see or fix what we have on you, or can't get into chat? Write to our support inbox: support at bigdaddydatacenter.com. Twitch is for people 13 and older. If somebody younger is in here, tell us and we delete it.</p>
+    <p>Type <b>!optout</b> in our chat, or press "Stop counting me" on the <a href="{{BASE}}/redeem/#your-data">points desk</a>. Your visits, counts, points, redemptions and account details are deleted right there, what you wrote is taken out of goober's list of removed messages, and nobody counts you again. You can still watch and chat like everybody else, just without points. <b>!optin</b> starts you over from scratch.</p>
+    <p><b>What stays:</b> your Twitch ID, on the list of people to leave out. If goober ever stopped a message of yours, the fact that he did, for 90 days. And what that message said, for the same 90 days, if it got you banned, was hate or a threat, or asked somebody for their DMs, age, school or address. Nobody gets to erase the proof of that by opting out.</p>
+    <p>Want to see, fix or delete anything we have on you, or can't get into chat? Write to our support inbox: support at bigdaddydatacenter.com. Twitch is for people 13 and older. If somebody younger is in here, tell us and we delete it.</p>
     <h2 id="points">Points and the points desk</h2>
     <p>PauseBreakTV's chat points are kept by our own small server (a Cloudflare Worker run by Pause Break), next to the counts above. It keeps your points balance and the last few thousand redemptions.</p>
     <p>On the <a href="{{BASE}}/redeem/">points desk</a> you can log in with Twitch. We ask Twitch for no permissions at all: only who you are. We use Twitch's answer once to learn your name and ID, then hand Twitch's token straight back. Your browser keeps a random login token in its local storage (not a cookie) until you log out. Your name, points and redemptions show on the leaderboard, on the page and on stream.</p>
