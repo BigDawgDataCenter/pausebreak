@@ -27,10 +27,16 @@
       "href": "/live/",
       "go": "Watch live",
       "idle": "MORE SOON",
-      "also": {
-        "text": "Meet the panel",
-        "href": "https://www.youtube.com/watch?v=pk_pYtzUkTM"
-      }
+      "also": [
+        {
+          "text": "Meet the panel",
+          "href": "https://www.youtube.com/watch?v=pk_pYtzUkTM"
+        },
+        {
+          "text": "Hand us an argument",
+          "href": "/argue/"
+        }
+      ]
     },
     {
       "key": "mug_network",
@@ -47,10 +53,12 @@
       "href": "https://www.youtube.com/watch?v=cmNrWVaoyao",
       "go": "The Cloud That Forgot How to Rain",
       "idle": "ON YOUTUBE",
-      "also": {
-        "text": "The Level Path Dips",
-        "href": "https://www.youtube.com/watch?v=qK9EXaFZYRM"
-      }
+      "also": [
+        {
+          "text": "The Level Path Dips",
+          "href": "https://www.youtube.com/watch?v=qK9EXaFZYRM"
+        }
+      ]
     }
   ],
   "shows": [
