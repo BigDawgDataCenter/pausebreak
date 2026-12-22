@@ -13,7 +13,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build  # noqa: E402
 
 PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/index.html",
-         "appeals/index.html", "redeem/index.html", "404.html"]
+         "appeals/index.html", "redeem/index.html", "argue/index.html", "404.html"]
+ASKS_THE_POINTS_SERVER = ("redeem/index.html", "argue/index.html")
+
+
+def jpeg_size(path: Path) -> tuple[int, int]:
+    """Width and height from a JPEG's start-of-frame marker."""
+    data, at = path.read_bytes(), 2
+    while data[at + 1] not in (0xC0, 0xC1, 0xC2):
+        at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
 
 
 class BuildTest(unittest.TestCase):
@@ -62,7 +71,7 @@ class BuildTest(unittest.TestCase):
                 self.assertIn("connect-src 'self' https://decapi.me;", policy)
                 self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
             else:
-                self.assertIn(desk if page == "redeem/index.html" else "connect-src 'self';", policy, page)
+                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else "connect-src 'self';", policy, page)
                 self.assertNotIn("twitch", policy, page)
                 self.assertNotIn("decapi", policy, page)
 
@@ -104,7 +113,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
         self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
-    def test_points_server_reaches_only_the_desk_and_overlay(self):
+    def test_points_server_reaches_only_the_desk_the_form_and_the_overlay(self):
         def policy(out, page):
             text = (out / page).read_text(encoding="utf-8")
             return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -118,11 +127,41 @@ class BuildTest(unittest.TestCase):
             out = self.built()
         finally:
             build.Site.control = orig
-        for page in ("redeem/index.html", "overlay/index.html"):
+        for page in (*ASKS_THE_POINTS_SERVER, "overlay/index.html"):
             self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev wss://pausebreak-control.example.workers.dev;", policy(out, page), page)
         for page in PAGES:
-            if page != "redeem/index.html":
+            if page not in ASKS_THE_POINTS_SERVER:
                 self.assertNotIn("workers.dev", policy(out, page), page)
+
+    def test_every_page_has_a_share_picture(self):
+        out = self.built()
+        for page in PAGES:
+            text = (out / page).read_text(encoding="utf-8")
+            picture = re.search(r'<meta property="og:image" content="https://pausebreak\.live/([^"]+)">', text)
+            self.assertIsNotNone(picture, page)
+            self.assertEqual(jpeg_size(out / picture.group(1)), (1200, 630), page)
+
+    def test_the_argument_form_keeps_its_promises(self):
+        """/privacy/#docket says what happens to what people type. The code has to agree with it."""
+        server = (ROOT / "control" / "src" / "docket.js").read_text(encoding="utf-8")
+        worker = (ROOT / "control" / "src" / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("KEEP = 90 * DAY", server)
+        self.assertIn("get('docket_open', false)", server)  # shut until the owner opens it
+        self.assertEqual(worker.count("cf-connecting-ip"), 1)  # scrambled on the spot, never stored
+        out = self.built()
+        privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+        for promise in ('id="docket"', "We delete it after 90 days, or sooner", "it is never saved", "we show you a number to call and keep nothing"):
+            self.assertIn(promise, privacy)
+        page = (out / "argue" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/privacy/#docket"', page)
+        for field, (low, high) in {"argument": (8, 140), "mine": (2, 200), "theirs": (10, 240)}.items():
+            self.assertIn(f"{field}: {{ min: {low}, max: {high} }}", server)
+            self.assertRegex(page, rf'name="{field}"[^>]* minlength="{low}" maxlength="{high}"')
+        js = (out / "assets" / "js" / "argue.js").read_text(encoding="utf-8")
+        for call in ("localStorage", "sessionStorage", "cookie", "sendBeacon", "innerHTML"):
+            self.assertNotIn(call, js)
+        hurting = re.search(r"const HURTING = (/.+/i);", server).group(1)
+        self.assertIn(hurting, js)  # practice or not, nobody hurting gets a joke back
 
     def test_the_chat_notice_says_what_the_points_server_really_keeps(self):
         """/privacy/ is a promise. Change how long something is kept, and the page changes with it."""

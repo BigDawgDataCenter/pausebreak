@@ -3,11 +3,14 @@
 //
 // Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
+// /argue/:  GET  /api/docket {open}   POST /api/docket {argument, mine, theirs, name}   -> {no, key}
+//           POST /api/docket/back {no, key}           (the site's own pages only; closed until the owner opens it)
 // Viewers:  GET  /auth/login?return=<page>  ->  Twitch  ->  /auth/callback  ->  <page>#pb=<token>
 //           GET  /api/me   POST /api/redeem {reward, input}   POST /api/logout   DELETE /api/me
 //           POST /api/out {out: true|false}   (stop counting me and erase me, or start again)
 //           (Authorization: Bearer <token>)
-// Admin:    POST /api/admin {action: pause|resume|test|grant|live, ...}  (logged-in channel owner)
+// Admin:    POST /api/admin {action: pause|resume|test|grant|live|docket, ...}  (logged-in channel owner)
+//           GET  /api/admin/docket                    (what people handed in)
 // goober:   POST /api/bot/activity  GET /api/bot/points  POST /api/bot/redeem  GET /ws/bot
 //           POST /api/bot/crowd  POST /api/bot/out {user_id, out}
 //           (Authorization: Bearer <BOT_KEY>)
@@ -15,6 +18,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
 import { Crowd } from './crowd.js';
+import { Docket } from './docket.js';
 import { publicRewards, BY_ID } from './rewards.js';
 
 export default {
@@ -74,6 +78,8 @@ export class Station extends DurableObject {
     };
     this.ledger = new Ledger(db);
     this.crowd = new Crowd(db, this.ledger, () => Date.now(), [env.CHANNEL_LOGIN || '', ...this.admins()]);
+    this.docket = new Docket(db, this.ledger);
+    this.salt = randomToken(16); // for the docket's daily limit: new on every start, kept nowhere
     this.liveCache = { at: 0, live: false, title: '', game: '' };
   }
 
@@ -178,16 +184,38 @@ export class Station extends DurableObject {
     return !!u && this.admins().includes(u.login);
   }
 
-  // ---- letting go of things on time (crowd.js says what goes when) ----
+  // ---- letting go of things on time (crowd.js and docket.js say what goes when) ----
   async arm() {
-    const due = this.crowd.due();
-    if (due === null) return;
+    const all = [this.crowd.due(), this.docket.due()].filter((at) => at !== null);
+    if (!all.length) return;
+    const due = Math.min(...all);
     const set = await this.ctx.storage.getAlarm();
     if (set === null || set > due) await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 1000));
   }
   async alarm() {
     this.crowd.sweep();
+    this.docket.sweep();
     await this.arm();
+  }
+
+  // ---- the docket (/argue/): arguments people hand in. No login, so only our own pages may send, and little ----
+  async docketCall(request, p, m) {
+    if (p === '/api/docket' && m === 'GET') return this.json(request, { open: this.docket.open });
+    if (m !== 'POST') return this.json(request, { ok: false, error: 'not_found' }, 404);
+    if (!this.origins().includes(request.headers.get('origin') || '')) return this.json(request, { ok: false, error: 'not_here' }, 403);
+    const text = await request.text();
+    let b = null;
+    if (text.length <= 4000) try { b = JSON.parse(text); } catch (e) { /* answered below */ }
+    if (!b || typeof b !== 'object') return this.json(request, { ok: false, error: 'bad_request' }, 400);
+    if (p === '/api/docket/back') {
+      const key = String(b.key || '');
+      return this.json(request, { ok: /^[0-9a-f]{32}$/.test(key) && this.docket.takeBack(b.no, await sha256(key)) });
+    }
+    const who = await sha256(this.salt + (request.headers.get('cf-connecting-ip') || ''));
+    const key = randomToken(16);
+    const r = this.docket.file(b, who, await sha256(key));
+    if (r.ok) await this.arm();
+    return this.json(request, r.ok ? { ...r, key } : r, r.ok ? 200 : 409);
   }
 
   forget(user_id) {
@@ -417,6 +445,8 @@ export class Station extends DurableObject {
         return this.json(request, this.crowd.read());
       }
 
+      if (p === '/api/docket' || p === '/api/docket/back') return this.docketCall(request, p, m);
+
       // ---- logged-in viewers ----
       if (p.startsWith('/api/')) {
         const u = await this.viewerFrom(request);
@@ -437,6 +467,10 @@ export class Station extends DurableObject {
           if (r.ok) this.announce(r.fx, 'site');
           return this.json(request, r.ok ? { ok: true, points: r.points } : r, r.ok ? 200 : 409);
         }
+        if (p === '/api/admin/docket' && m === 'GET') {
+          if (!this.isAdmin(u)) return this.json(request, { ok: false, error: 'not_admin' }, 403);
+          return this.json(request, { ok: true, open: this.docket.open, cases: this.docket.list() });
+        }
         if (p === '/api/admin' && m === 'POST') {
           if (!this.isAdmin(u)) return this.json(request, { ok: false, error: 'not_admin' }, 403);
           const b = await request.json();
@@ -456,6 +490,11 @@ export class Station extends DurableObject {
             const n = Math.trunc(Number(b.points));
             if (!row || !Number.isFinite(n) || Math.abs(n) > 100000) return this.json(request, { ok: false, error: 'bad_grant' }, 400);
             this.ledger.add(row.user_id, n);
+          } else if (b.action === 'docket') {
+            if (b.do === 'open' || b.do === 'close') this.docket.open = b.do === 'open';
+            else if (b.do === 'keep' || b.do === 'unkeep') this.docket.keep(b.no, b.do === 'keep');
+            else if (b.do === 'toss') this.docket.toss(b.no);
+            else return this.json(request, { ok: false, error: 'unknown_action' }, 400);
           } else return this.json(request, { ok: false, error: 'unknown_action' }, 400);
           return this.json(request, { ok: true, ...(await this.status()) });
         }

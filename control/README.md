@@ -8,6 +8,8 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 - `src/ledger.js`: the points logic, and the list of people who opted out. `src/worker.js`: HTTP routes, Twitch login, sockets.
 - `src/crowd.js`: who watches, counted by goober: visits and counts per person, the shape of each show, ads he took down.
   What is kept and for how long is at the top of that file and, for viewers, on `src/privacy/index.html`: change both.
+- `src/docket.js`: arguments people hand in on `/argue/` for Steelman: the limits, what is refused, and when each one is deleted.
+  It takes nothing until the owner opens it on the points desk. Same rule: what is kept is written there and on the privacy page.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
 - Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
   `TWITCH_ID_URL`, `TWITCH_API_URL` and `DECAPI_URL` point it at a fake Twitch for tests.

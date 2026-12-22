@@ -76,6 +76,23 @@ next broadcast with a countdown, its rundown, a patch bay of links and a station
   under 400 px that button just opens Twitch, since Twitch's player needs 400 px).
 - Only this page's Content-Security-Policy allows decapi.me and player.twitch.tv.
 
+## The docket
+
+`/argue/` is where people hand Steelman an argument: their side, then the other side's best case. That
+second part is the whole show, so the form won't file without it.
+
+- It is shut until the owner opens it: `/redeem/`, logged in as PauseBreakTV, "Open the docket". While it is
+  shut, or with `/argue/?try=1`, the page is a practice run and nothing typed leaves it.
+- What people hand in shows up in that same list. "Keep for the show" pins one, "Toss" deletes it.
+  Read the list before writing an episode; anything left is deleted after 90 days.
+- The page tells people what we keep and `src/privacy/index.html` says it in full: change them together.
+- How it works: `src/assets/js/argue.js` here and `control/src/docket.js` on the points server.
+
+## Share pictures
+
+What shows when somebody shares a page is `src/assets/img/share-<name>.jpg`, 1200x630. A page picks its own with
+`share: share-argue` in its front matter; the rest use `share-pausebreak`. `scripts/share-cards.html` draws them.
+
 ## Deploys
 
 `.github/workflows/pages.yml` builds and deploys to GitHub Pages on every push to `main`,
