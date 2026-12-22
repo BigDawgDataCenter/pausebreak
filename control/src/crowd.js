@@ -8,7 +8,8 @@
 //   owners           names of the channels whose emotes people use here. Same 24 hours.
 //   nights, minutes  the shape of each show night. Group numbers only, no ID and no name. Kept.
 //   pitches          ads goober took down ("cheap viewers", "add me on discord"): who, when and the words,
-//                    so the same ad gets caught under its next name. 90 days, like his own log.
+//                    so the same ad gets caught under its next name. 90 days, like his own log. Whoever sold
+//                    viewers or followers stays for good: the same sellers come back for years.
 //   bots             known bots that sat in the chat list. 90 days after they were last there.
 // Someone who opted out (ledger.js keeps that list) never gets a row here.
 import { cleanUser } from './ledger.js';
@@ -16,7 +17,8 @@ import { cleanUser } from './ledger.js';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY };
-const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (crowd.py says how he sorts them)
+const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (ads.py says how he sorts them)
+const EXPIRES = "kind != 'scam'"; // scam = viewers and followers for sale, the one kind with no end date
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
 
 export const SCHEMA = [
@@ -113,6 +115,7 @@ export class Crowd {
     this.now = now;
     for (const s of SCHEMA) db.run(s);
     this.seed(skip.map((s) => s.toLowerCase()));
+    ledger.hidden = () => this.sellers();
   }
 
   // The points list already knew who came before any of this was counted. Once: give them their first
@@ -266,19 +269,32 @@ export class Crowd {
     const last = Number(this.ledger.get('crowd_pitch')) || 0;
     let newest = last;
     for (const p of rows) {
-      const u = cleanUser(p);
+      // an ad put in by hand comes without a Twitch ID: the points list knows who that was
+      const id = p?.user_id || this.db.one('SELECT user_id FROM viewers WHERE login = ?', str(p?.login, 25).toLowerCase())?.user_id;
+      const u = cleanUser({ ...p, user_id: id });
       const at = date(p?.at);
       if (!u || at <= last || at <= t - KEEP.away || at > t + 60000) continue;
       newest = Math.max(newest, at);
       if (this.ledger.isOut(u.user_id) || !PITCH.includes(p.kind)) continue;
       const { since } = JSON.parse(this.db.one('SELECT v FROM facts WHERE user_id = ?', u.user_id)?.v || '{}');
+      const row = this.row(u.user_id);
       this.db.run(
         'INSERT OR IGNORE INTO pitches (at, user_id, login, name, kind, text, did, said, age) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        at, u.user_id, u.login, u.display_name, p.kind, str(p.text, 300), str(p.did, 20), this.row(u.user_id)?.msgs || 0,
+        at, u.user_id, u.login, u.display_name, p.kind, str(p.text, 300), str(p.did, 20), row?.msgs || 0,
         since ? ageWord(at - since) : '',       // not looked up yet: fact() fills it in
       );
+      // came once, sold viewers, said nothing else: that night had one viewer less than we thought
+      if (p.kind === 'scam' && row && !row.msgs && row.nights <= 1) this.drop(u.login);
     }
     if (newest > last) this.ledger.set('crowd_pitch', newest);
+  }
+
+  // Sold viewers and never said a normal word: on the list of ads, not on the leaderboard (ledger.js asks)
+  sellers() {
+    return this.db.all(
+      `SELECT v.user_id FROM viewers v LEFT JOIN crowd c ON c.user_id = v.user_id
+       WHERE COALESCE(c.msgs, 0) = 0 AND v.user_id IN (SELECT user_id FROM pitches WHERE kind = 'scam')`,
+    ).map((r) => r.user_id);
   }
 
   bot(x, at, night) {
@@ -362,8 +378,8 @@ export class Crowd {
     for (const table of ['crowd', 'facts', 'pitches', 'bots']) this.db.run(`DELETE FROM ${table} WHERE user_id = ?`, String(user_id));
   }
 
-  // goober says who was never a viewer: our own accounts, and known bots (those lose their points too). The nights
-  // from before he counted had them in the headcount, so they come out of that as well.
+  // Never a viewer: our own accounts, known bots (those lose their points too) and somebody who only came to sell.
+  // The nights they were counted in had them in the headcount, so they come out of that as well.
   drop(login, bot = false) {
     const name = str(login, 25).toLowerCase();
     const row = this.db.one('SELECT * FROM crowd WHERE login = ?', name);
@@ -387,7 +403,7 @@ export class Crowd {
     this.db.run("UPDATE owners SET at = 0, name = '' WHERE at > 0 AND at <= ?", t - KEEP.facts);
     this.db.run('DELETE FROM owners WHERE used <= ?', t - KEEP.away);
     this.db.run('DELETE FROM crowd WHERE last_seen <= ?', t - KEEP.away);
-    this.db.run('DELETE FROM pitches WHERE at <= ?', t - KEEP.away);
+    this.db.run(`DELETE FROM pitches WHERE ${EXPIRES} AND at <= ?`, t - KEEP.away);
     this.db.run('DELETE FROM bots WHERE last_seen <= ?', t - KEEP.away);
     this.db.run(`DELETE FROM facts WHERE user_id NOT IN (SELECT user_id FROM crowd UNION SELECT user_id FROM pitches UNION SELECT user_id FROM bots)`);
   }
@@ -399,7 +415,7 @@ export class Crowd {
       first('SELECT MIN(at) AS at FROM facts', KEEP.facts),
       first('SELECT MIN(at) AS at FROM owners WHERE at > 0', KEEP.facts),
       first('SELECT MIN(last_seen) AS at FROM crowd', KEEP.away),
-      first('SELECT MIN(at) AS at FROM pitches', KEEP.away),
+      first(`SELECT MIN(at) AS at FROM pitches WHERE ${EXPIRES}`, KEEP.away),
       first('SELECT MIN(last_seen) AS at FROM bots', KEEP.away),
     );
     return next === Infinity ? null : next;
@@ -417,7 +433,7 @@ export class Crowd {
        ORDER BY c.last_seen DESC, c.msgs DESC LIMIT 2000`,
     ).map((r) => ({ ...this.shape(r, names), redeemed: spent[r.user_id] || 0 }));
     const facts = (r) => ({ facts: r.facts ? JSON.parse(r.facts) : null, facts_at: r.facts_at || null });
-    const pitches = this.db.all('SELECT p.*, f.at AS facts_at, f.v AS facts FROM pitches p LEFT JOIN facts f ON f.user_id = p.user_id ORDER BY p.at DESC LIMIT 1000')
+    const pitches = this.db.all('SELECT p.*, f.at AS facts_at, f.v AS facts FROM pitches p LEFT JOIN facts f ON f.user_id = p.user_id ORDER BY p.at DESC LIMIT 3000')
       .map((r) => ({ at: r.at, user_id: r.user_id, login: r.login, name: r.name, kind: r.kind, text: r.text, did: r.did, said: r.said, age: r.age, ...facts(r) }));
     const bots = this.db.all('SELECT b.*, f.at AS facts_at, f.v AS facts FROM bots b LEFT JOIN facts f ON f.user_id = b.user_id ORDER BY b.last_seen DESC LIMIT 200')
       .map((r) => ({ user_id: r.user_id, login: r.login, name: r.name, first_seen: r.first_seen, last_seen: r.last_seen, nights: r.nights, minutes: r.minutes, ...facts(r) }));

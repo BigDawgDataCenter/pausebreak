@@ -31,7 +31,7 @@ Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points
 
 ## Canis (Tyler's private page) reads who watches
 
-`GET /api/crowd` with `Authorization: Bearer <Canis's key>`: everybody in the last 90 days, every show, the ads, the bots.
+`GET /api/crowd` with `Authorization: Bearer <Canis's key>`: everybody in the last 90 days, every show, the ads, the bots. Ads for viewers or followers have no end date (Tyler, 12/21), and an account that only ever posted those is not in the headcount or on the leaderboard.
 Only the hash of that key is here (`CROWD_KEY_SHA256` in `wrangler.toml`); without it the answer is always 401.
 
 ## Opting out

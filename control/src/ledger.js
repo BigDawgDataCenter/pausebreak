@@ -40,6 +40,7 @@ export class Ledger {
     this.db = db;
     this.now = now;
     for (const s of SCHEMA) db.run(s);
+    this.hidden = () => []; // who isn't on the leaderboard: crowd.js knows who only came to sell viewers
   }
 
   // ---- small key/value state (paused, cooldowns, oauth states) ----
@@ -112,13 +113,14 @@ export class Ledger {
     const row = this.viewer(user_id);
     if (!row) return null;
     const r = this.db.one('SELECT COUNT(*) AS n FROM viewers WHERE points > ?', row.points);
-    return r.n + 1;
+    return r.n + 1 - this.hidden().filter((id) => this.viewer(id)?.points > row.points).length;
   }
 
   leaderboard(n = 20) {
+    const skip = this.hidden();
     return this.db.all(
-      'SELECT display_name, login, points FROM viewers WHERE points > 0 ORDER BY points DESC, created ASC LIMIT ?', n,
-    );
+      'SELECT user_id, display_name, login, points FROM viewers WHERE points > 0 ORDER BY points DESC, created ASC LIMIT ?', n + skip.length,
+    ).filter((r) => !skip.includes(r.user_id)).slice(0, n).map(({ display_name, login, points }) => ({ display_name, login, points }));
   }
 
   cooldownLeft(reward) {

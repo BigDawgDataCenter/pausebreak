@@ -313,17 +313,49 @@ test('known bots that sat in the room, and how long everything about ads and bot
   const lurk = { user_id: '777', login: 'commanderroot', display_name: 'CommanderRoot' };
   send({ bots: ['commanderroot'], people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 5 }] });
   clock.tick(5 * 60000);
-  send({ bots: ['commanderroot'], people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 5 }], pitches: [{ ...ad, at: clock.now(), kind: 'scam', text: 'cheap viewers', did: 'timeout' }], facts: [{ ...lurk, since: '2014-01-01T00:00:00Z' }] });
+  send({ bots: ['commanderroot'], people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 5 }], pitches: [{ ...ad, at: clock.now(), kind: 'scam', text: 'cheap viewers', did: 'timeout' }, { ...ad, at: clock.now() - 1000, kind: 'plug', text: 'follow me', did: 'delete' }], facts: [{ ...lurk, since: '2014-01-01T00:00:00Z' }] });
   clock.tick(DAY - HOUR);
   send({ people: [{ ...bob, minutes: 5 }], sat: [{ ...lurk, minutes: 2 }] });
   const b = C.read().bots[0];
   assert.deepEqual([b.name, b.nights, b.minutes, b.facts.since], ['CommanderRoot', 2, 12, Date.parse('2014-01-01T00:00:00Z')]);
   assert.ok(!C.read().people.some((p) => p.login === 'commanderroot'));
-  clock.tick(89 * DAY + HOUR); // the ad is 90 days old, the bot was here a day later
-  assert.deepEqual([C.read().pitches.length, C.read().bots.length], [0, 1]);
+  clock.tick(89 * DAY + HOUR); // the ads are 90 days old, the bot was here a day later
+  assert.deepEqual([C.read().pitches.map((p) => p.kind), C.read().bots.length], [['scam'], 1]); // the plug is gone, the seller stays
   clock.tick(DAY);
   assert.deepEqual([C.read().bots.length, C.read().people.length], [0, 0]);
-  assert.equal(C.due(), null);
+  assert.equal(C.due(), null); // nothing left that has an end date
+  clock.tick(2000 * DAY);
+  assert.deepEqual(C.read().pitches.map((p) => [p.login, p.text]), [['growthking', 'cheap viewers']]);
+  C.forget('666'); // unless they ask
+  assert.equal(C.read().pitches.length, 0);
+});
+
+test('an ad goober missed, put in by hand: the ID comes from the points list, and he was never a viewer', () => {
+  const seller = { login: 'growthking', display_name: 'growthking', kind: 'scam', text: 'u need more vlewers go to 𝘣𝘢𝘥𝘴𝘪𝘵𝘦 . 𝘤𝘰𝘮', did: 'missed' };
+  const { L, C, clock, send } = fresh((points) => {
+    // premiere night, before anything was counted: a viewer who stayed, and the seller's one line
+    points.activity([{ ...ann, kind: 'chat' }, { ...ann, kind: 'present' }, { ...ad, kind: 'chat' }], true);
+  });
+  assert.deepEqual([C.read().people.length, L.leaderboard().length, L.rank('111')], [2, 2, 1]);
+  clock.tick(HOUR);
+  send({ pitches: [{ ...seller, user_id: '', at: SHOW }, { ...seller, user_id: '', login: 'nobodyknows', at: SHOW }] });
+  const r = C.read();
+  assert.deepEqual(r.pitches.map((p) => [p.user_id, p.login, p.text, p.did]), [['666', 'growthking', seller.text, 'missed']]);
+  assert.deepEqual([r.people.map((p) => p.login), r.nights[0].people, r.nights[0].fresh, r.nights[0].talkers], [['ann'], 1, 1, 1]);
+  assert.deepEqual([L.leaderboard().map((x) => x.login), L.rank('111'), L.viewer('666').points], [['ann'], 1, 105]);
+  assert.deepEqual(send({ ask: true }).want.sort(), ['111', '666']); // goober looks up what became of the account
+  send({ facts: [{ user_id: '666', gone: true }] });
+  assert.equal(C.read().pitches[0].age, 'gone');
+  send({ people: [{ ...ad, msgs: 1 }] }); // had he turned out to be a person, he would be one again
+  assert.deepEqual(L.leaderboard().map((x) => x.login), ['ann', 'growthking']);
+});
+
+test('somebody who watched several shows stays a viewer, whatever they post', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...bob, minutes: 5 }] });
+  clock.tick(DAY);
+  send({ people: [{ ...bob, minutes: 5 }], pitches: [{ ...bob, at: clock.now(), kind: 'scam', text: 'cheap viewers', did: 'timeout' }] });
+  assert.deepEqual(C.read().people.map((p) => p.login), ['bob']);
 });
 
 test('how old an account was, as a word', () => {

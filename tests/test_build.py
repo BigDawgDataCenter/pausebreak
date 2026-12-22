@@ -128,10 +128,12 @@ class BuildTest(unittest.TestCase):
         """/privacy/ is a promise. Change how long something is kept, and the page changes with it."""
         crowd = (ROOT / "control" / "src" / "crowd.js").read_text(encoding="utf-8")
         self.assertIn("KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY }", crowd)
+        self.assertIn("""EXPIRES = "kind != 'scam'";""", crowd)     # viewers and followers for sale: no end date
         out = self.built()
         privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
         for promise in ("one day at most", "gone once you haven't been here for a month",
-                        "until 90 days after your last visit", "Messages held or taken down: 90 days",
+                        "until 90 days after your last visit", "Messages held or taken down: 90 days", "Chat lines: 14 days.",
+                        "Ads for fake viewers or followers, and the account that posted them: no end date.",
                         "Type <b>!optout</b> in our chat", "Nobody gets to erase the proof", 'href="/redeem/#your-data"'):
             self.assertIn(promise, privacy)
         desk = (out / "redeem" / "index.html").read_text(encoding="utf-8")
