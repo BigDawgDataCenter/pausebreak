@@ -239,18 +239,21 @@
   });
 
   // ---- open or shut ----
-  function state(text, shut) {
+  function state(text, note) {
     $('[data-docket-state]').textContent = `THE DOCKET: ${text}`;
-    $('[data-shut]').hidden = !shut;
+    $('[data-shut]').textContent = note ? `${note} Nothing you type leaves this page, and you can keep the slip.` : '';
+    $('[data-shut]').hidden = !note;
   }
   (async () => {
-    if (trying || !API) { state(trying ? 'PRACTICE' : 'OPENS SOON', true); return; }
+    const soon = () => state('OPENS SOON', 'The docket isn\'t open yet. Try it out anyway.');
+    if (trying) { state('PRACTICE', 'This is a practice run.'); return; }
+    if (!API) { soon(); return; }
     try {
       open = (await call('/api/docket')).open === true;
-      state(open ? 'OPEN' : 'OPENS SOON', !open);
+      if (open) state('OPEN'); else soon();
     } catch (e) {
       open = true; // can't tell, so let them write; filing says so if it still isn't answering
-      state('NOT ANSWERING', false);
+      state('NOT ANSWERING');
     }
   })();
 })();

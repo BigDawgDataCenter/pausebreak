@@ -17,6 +17,14 @@ PAGES = ["index.html", "mug-network/index.html", "live/index.html", "privacy/ind
 ASKS_THE_POINTS_SERVER = ("redeem/index.html", "argue/index.html")
 
 
+def jpeg_size(path: Path) -> tuple[int, int]:
+    """Width and height from a JPEG's start-of-frame marker."""
+    data, at = path.read_bytes(), 2
+    while data[at + 1] not in (0xC0, 0xC1, 0xC2):
+        at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
+
+
 class BuildTest(unittest.TestCase):
     def built(self, base=""):
         tmp = tempfile.TemporaryDirectory()
@@ -124,6 +132,14 @@ class BuildTest(unittest.TestCase):
         for page in PAGES:
             if page not in ASKS_THE_POINTS_SERVER:
                 self.assertNotIn("workers.dev", policy(out, page), page)
+
+    def test_every_page_has_a_share_picture(self):
+        out = self.built()
+        for page in PAGES:
+            text = (out / page).read_text(encoding="utf-8")
+            picture = re.search(r'<meta property="og:image" content="https://pausebreak\.live/([^"]+)">', text)
+            self.assertIsNotNone(picture, page)
+            self.assertEqual(jpeg_size(out / picture.group(1)), (1200, 630), page)
 
     def test_the_argument_form_keeps_its_promises(self):
         """/privacy/#docket says what happens to what people type. The code has to agree with it."""

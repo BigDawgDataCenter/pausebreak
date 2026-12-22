@@ -4,6 +4,8 @@ desc: Got an argument your house can't settle? Hand it to the Steelman panel. On
 path: /argue/
 mode: night
 csp: control
+share: share-argue
+share_alt: Barb Gavel looking over a paper case slip, next to the words Hand us your dumb argument
 -->
 <!doctype html>
 <html lang="en"{{HTML_MODE}}>
@@ -46,7 +48,7 @@ csp: control
         <h1 id="ar-title" tabindex="-1">Hand us your dumb argument</h1>
         <p class="lede">Steelman is our 3 AM debate show, and it has one rule: say the other side's best case first. Bring the argument your house can't settle. The best ones go in front of the panel.</p>
         <ul class="ar-tips">
-          <li><b>Small wins.</b> Straws, shopping carts, the last slice. The dumber the better.</li>
+          <li><b>Keep it small.</b> Straws, shopping carts, the last slice. The dumber the better.</li>
           <li><b>Two real sides.</b> If nobody could argue back, there's no case.</li>
           <li><b>Nobody gets hurt.</b> No politics, no religion, no real names, nobody's private business.</li>
         </ul>
@@ -59,7 +61,7 @@ csp: control
           <p class="no-js slip__note">The form needs JavaScript. You can also bring your argument to our Twitch chat while we're live.</p>
 
           <form class="slip__form needs-js" data-form novalidate>
-            <p class="slip__note slip__note--shut" data-shut hidden>The docket isn't open yet. Try it out anyway: nothing you type leaves this page, and you can keep the slip.</p>
+            <p class="slip__note slip__note--shut" data-shut hidden></p>
             <div class="field">
               <label for="ar-argument">The argument</label>
               <textarea id="ar-argument" name="argument" rows="2" minlength="8" maxlength="140" required placeholder="Does toilet paper go over or under?"></textarea>
@@ -82,13 +84,15 @@ csp: control
           </form>
 
           <div class="slip__done" data-done hidden>
-            <p class="stamp" data-stamp aria-hidden="true">FILED</p>
             <p class="slip__case" data-case></p>
             <dl class="slip__sides">
               <dt>My side</dt><dd data-mine></dd>
               <dt>Their best case</dt><dd data-theirs></dd>
             </dl>
-            <p class="slip__by" data-by></p>
+            <div class="slip__foot">
+              <p class="slip__by" data-by></p>
+              <p class="stamp" data-stamp aria-hidden="true">FILED</p>
+            </div>
             <p class="slip__note" data-after></p>
             <div class="btn-row">
               <button class="btn btn--go" type="button" data-save>Save the slip</button>

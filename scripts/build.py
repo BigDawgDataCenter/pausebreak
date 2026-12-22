@@ -41,6 +41,7 @@ LINEUP_PATH = ROOT / "data" / "lineup.json"  # THE line-up: site schedule, Twitc
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
+SHARE_ALT = "The Pause Break logo in clay letters next to a TV on a school cart in a dark server aisle"
 
 FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
 INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
@@ -554,6 +555,13 @@ class Site:
         )
 
     # ---- pages ----
+    def share(self, meta: dict) -> tuple[str, str]:
+        """The 1200x630 picture that shows when somebody shares the page, and its alt text."""
+        name = meta.get("share", "share-pausebreak")
+        if not (SRC / "assets" / "img" / f"{name}.jpg").is_file():
+            raise BuildError(f"{meta.get('path')}: there is no src/assets/img/{name}.jpg (scripts/share-cards.html draws them)")
+        return f"/assets/img/{name}.jpg", meta.get("share_alt", SHARE_ALT)
+
     def values(self, meta: dict) -> dict[str, str]:
         url = self.cfg["network"]["url"].rstrip("/") + meta.get("path", "/")
         mode = meta.get("mode", "clock")
@@ -572,7 +580,8 @@ class Site:
             "TITLE": esc(meta.get("title", "Pause Break")),
             "DESC": esc(meta.get("desc", "")),
             "URL": esc(url),
-            "OG_IMAGE": esc(net["url"].rstrip("/") + "/assets/img/share-1200x630.jpg"),
+            "OG_IMAGE": esc(net["url"].rstrip("/") + self.share(meta)[0]),
+            "OG_ALT": esc(self.share(meta)[1]),
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
             "CSP": self.csp(script, live=meta.get("csp") == "live",

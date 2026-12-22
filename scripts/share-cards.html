@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- The pictures that show when somebody shares a page (1200x630). Nothing on them may go out of date: no days, no times.
+     Draw them again with:
+       npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/share-cards.html#site"  src/assets/img/share-pausebreak.jpg
+       npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/share-cards.html#argue" src/assets/img/share-argue.jpg
+     X and Discord keep a picture for days, so a changed card needs a new file name (and the page's "share:" line, or build.py).
+     share-1200x630.jpg is the same picture as share-pausebreak.jpg under its old name, for links people shared before. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Share cards</title>
+<style>
+  @font-face { font-family: "Archivo Black"; src: url(../src/assets/fonts/archivo-black-latin.woff2); }
+  @font-face { font-family: Archivo; font-weight: 100 900; src: url(../src/assets/fonts/archivo-latin.woff2); }
+  @font-face { font-family: Plex; font-weight: 600; src: url(../src/assets/fonts/ibm-plex-mono-600-latin.woff2); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #060814; }
+  .card { display: none; position: relative; width: 1200px; height: 630px; overflow: hidden; background: #060814; color: #ece6d6; font-family: Archivo, sans-serif; }
+  .card:target { display: block; }
+  .card::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px); pointer-events: none; }
+  .kicker { font: 600 23px/1.2 Plex, monospace; letter-spacing: 0.04em; color: #6ff0a0; }
+  .big { font-family: "Archivo Black", sans-serif; font-weight: 400; }
+  .url { font: 600 28px/1 Plex, monospace; color: #ffd166; }
+
+  #site .aisle { position: absolute; right: -84px; top: -44px; width: 640px; }
+  #site .fade { position: absolute; inset: 0; background: linear-gradient(90deg, #060814 0 54.5%, rgba(6, 8, 20, 0.7) 61%, transparent 70%); }
+  #site .logo { position: absolute; left: 42px; top: 76px; width: 668px; }
+  #site .kicker { position: absolute; left: 62px; top: 226px; }
+  #site .big { position: absolute; left: 60px; top: 268px; font-size: 48px; line-height: 1.24; }
+  #site .box { position: absolute; left: 60px; top: 420px; padding: 18px 26px; border: 2px solid #26304f; border-radius: 14px; background: rgba(10, 14, 30, 0.9); font: 600 23px/1.6 Plex, monospace; }
+  #site .box b { color: #6ff0a0; font-weight: 600; }
+  #site .url { position: absolute; left: 62px; top: 552px; }
+
+  #argue { background: radial-gradient(900px 620px at 78% 40%, #18224a, transparent 70%), #060814; }
+  #argue .left { position: absolute; left: 60px; top: 104px; width: 560px; }
+  #argue .big { margin: 20px 0 26px; font-size: 76px; line-height: 1.02; letter-spacing: -0.01em; }
+  #argue p.say { font-size: 29px; line-height: 1.38; color: #c9cbe0; max-width: 520px; }
+  #argue .url { position: absolute; left: 60px; bottom: 58px; font-size: 32px; }
+  #argue .stand { position: absolute; z-index: 1; right: 62px; top: 24px; width: 478px; }
+  #argue .stand img { display: block; width: 232px; margin: 0 auto -44px; }
+  #argue .slip { position: relative; height: 480px; padding: 26px 32px; border-radius: 10px; background: #f3ead6; color: #1c1a16; box-shadow: 0 26px 70px rgba(0, 0, 0, 0.6); transform: rotate(1.2deg); }
+  #argue .slip .head { display: flex; justify-content: space-between; padding-bottom: 14px; border-bottom: 3px solid #1c1a16; font: 600 20px/1 Plex, monospace; letter-spacing: 0.06em; }
+  #argue .slip .q { margin: 22px 0 18px; font: 400 37px/1.1 "Archivo Black", sans-serif; }
+  #argue .slip dt { font: 600 16px/1.5 Plex, monospace; letter-spacing: 0.06em; color: #5b5344; }
+  #argue .slip dd { margin: 0 0 14px; font-size: 23px; line-height: 1.3; font-weight: 500; }
+</style>
+<body>
+<section class="card" id="site">
+  <img class="aisle" src="../src/assets/img/cart-1000.webp" alt="">
+  <div class="fade"></div>
+  <img class="logo" src="../src/assets/img/logo-night-1400.webp" alt="">
+  <p class="kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
+  <p class="big">The servers are on break.<br>The cartoons are on.</p>
+  <p class="box"><b>STEELMAN · MUG NETWORK · HAPPY ACCIDENTS</b><br>LIVE ON TWITCH: PAUSEBREAKTV</p>
+  <p class="url">pausebreak.live</p>
+</section>
+<section class="card" id="argue">
+  <div class="left">
+    <p class="kicker">STEELMAN · THE DOCKET</p>
+    <p class="big">Hand us your dumb argument</p>
+    <p class="say">Your side, then their best case. The best ones go in front of the panel.</p>
+  </div>
+  <p class="url">pausebreak.live/argue</p>
+  <div class="stand">
+    <img src="../src/assets/img/cast-barb-440.webp" alt="">
+    <div class="slip">
+      <p class="head"><span>CASE SLIP</span><span>NO. ----</span></p>
+      <p class="q">Does toilet paper go over or under?</p>
+      <dl>
+        <dt>MY SIDE</dt><dd>Over. It's not a cave.</dd>
+        <dt>THEIR BEST CASE</dt><dd>Under keeps the cat from unrolling the whole thing.</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+</body>
+</html>
