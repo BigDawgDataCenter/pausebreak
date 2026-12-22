@@ -140,6 +140,16 @@ csp: control
         <button class="btn btn--line" type="submit">Give points</button>
       </form>
       <p class="pass__msg" data-admin-msg role="status"></p>
+      <div class="section__head">
+        <h2 id="docket-title">The docket</h2>
+        <p class="label" data-docket-label>ARGUMENTS PEOPLE HANDED IN</p>
+      </div>
+      <div class="desk-row">
+        <button class="btn btn--amber" type="button" data-docket="open" hidden>Open the docket</button>
+        <button class="btn btn--line" type="button" data-docket="close" hidden>Close the docket</button>
+        <a class="btn btn--line" href="{{BASE}}/argue/">See the form</a>
+      </div>
+      <ul class="cases" data-cases aria-labelledby="docket-title"></ul>
     </div>
   </section>
 

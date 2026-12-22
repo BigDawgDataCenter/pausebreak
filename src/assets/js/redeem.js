@@ -226,6 +226,30 @@
     }
   }
 
+  // ---- the docket: what people handed in on /argue/ (owner only) ----
+  async function loadDocket() {
+    if (!me || !me.admin) return;
+    const r = await api('/api/admin/docket');
+    if (!r.ok) return;
+    $('[data-docket="open"]').hidden = r.open;
+    $('[data-docket="close"]').hidden = !r.open;
+    const n = r.cases.length;
+    $('[data-docket-label]').textContent = `${r.open ? 'OPEN' : 'SHUT: NOBODY CAN SEND ANYTHING'} · ${n ? many(n, 'case') : 'nothing in it yet'}`.toUpperCase();
+    const line = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+    const side = (head, text) => { const p = line('p', 'case__side', ''); p.append(line('b', '', head), text); return p; };
+    $('[data-cases]').replaceChildren(...r.cases.map((c) => {
+      const li = line('li', `case${c.kept ? ' case--kept' : ''}`, '');
+      const row = line('div', 'desk-row', '');
+      for (const [what, label] of [[c.kept ? 'unkeep' : 'keep', c.kept ? 'Put it back' : 'Keep for the show'], ['toss', 'Toss']]) {
+        const b = line('button', 'btn btn--line', label);
+        b.type = 'button'; b.dataset.docket = what; b.dataset.no = c.no;
+        row.append(b);
+      }
+      li.append(line('p', 'case__no', `CASE ${c.no} · ${ago(c.at)}${c.name ? ` · ${c.name}` : ''}`), line('h3', 'case__what', c.argument), side('THEIR SIDE', c.mine), side('THE OTHER SIDE', c.theirs), row);
+      return li;
+    }));
+  }
+
   // ---- loading ----
   async function loadStatus() {
     const r = await api('/api/rewards');
@@ -253,6 +277,7 @@
       say(msgEl, 'The points desk is not answering right now. Try again in a minute.', 'bad');
     }
     drawAir(); drawPass(); drawMenu(); drawTests();
+    if (all) loadDocket().catch(() => {});
   }
 
   // ---- actions ----
@@ -318,6 +343,15 @@
       } catch (e) { say(msgEl, 'The points desk is not answering right now.', 'bad'); }
       busy = false;
       await refresh(true);
+      return;
+    }
+    const doc = ev.target.closest('[data-docket]');
+    if (doc) {
+      const what = doc.dataset.docket;
+      if (what === 'toss' && !sure(doc, 'Press again to toss it')) return;
+      const r = await api('/api/admin', { method: 'POST', body: { action: 'docket', do: what, no: Number(doc.dataset.no) || undefined } });
+      if (!r.ok) say($('[data-admin-msg]'), errText(r), 'bad');
+      await loadDocket();
       return;
     }
     const act = ev.target.closest('[data-admin-act],[data-admin-live],[data-test]');

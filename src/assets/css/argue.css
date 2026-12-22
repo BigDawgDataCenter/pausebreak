@@ -1,0 +1,77 @@
+/* Pause Break: hand us your dumb argument (/argue/). Uses the site's tokens from site.css. */
+.ar-hero { padding: 48px 0 72px; }
+.ar-hero__in { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 56px; align-items: start; }
+.ar-copy { display: flex; flex-direction: column; gap: 18px; padding-top: 56px; }
+.ar-copy h1 { font-size: clamp(40px, 5.6vw, 72px); line-height: 1; text-wrap: balance; }
+.ar-tips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
+.ar-tips li { padding-left: 18px; border-left: 4px solid var(--red); color: var(--ink-2); line-height: 1.5; }
+.ar-tips b { color: var(--ink); }
+
+/* Barb looks over the top of the slip */
+.ar-stand { position: relative; padding-top: 132px; }
+.ar-barb { position: absolute; top: 0; left: 50%; width: 190px; height: auto; transform: translateX(-50%); }
+
+/* the case slip: a paper form on a dark desk */
+.slip {
+  --paper: #f3ead6; --paper-2: #fffaf0; --print: #1c1a16; --print-2: #5b5344; --rule: #cdbf9f; --stamp: #b8321d;
+  position: relative; background: var(--paper); color: var(--print); border-radius: 6px; padding: 26px 28px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 0 #cbbd9c; color-scheme: only light;
+}
+.slip::before, .slip::after { content: ""; position: absolute; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6); }
+.slip::before { left: 12px; }
+.slip::after { right: 12px; }
+.slip__head { display: flex; justify-content: space-between; gap: 12px; padding: 0 8px 14px; border-bottom: 2px solid var(--print); font-family: var(--font-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.1em; }
+.slip__no { font-variant-numeric: tabular-nums; }
+.slip__form { display: flex; flex-direction: column; gap: 18px; padding-top: 20px; }
+.slip .field { gap: 6px; }
+.slip .field > label { color: var(--print); font-size: 17px; }
+.slip .field .opt { color: var(--print-2); }
+.slip .field input[type="text"], .slip .field textarea {
+  min-height: 48px; border: 0; border-bottom: 2px solid var(--print-2); border-radius: 4px 4px 0 0;
+  background: var(--paper-2); color: var(--print); resize: none;
+}
+.slip .field input::placeholder, .slip .field textarea::placeholder { color: #7a705c; }
+.slip .field input:focus-visible, .slip .field textarea:focus-visible { outline: 3px solid #1c1a16; outline-offset: 2px; }
+.slip .field [aria-invalid="true"] { border-bottom-color: var(--stamp); background: #fff1ea; }
+.ar-says { font-size: 15px; line-height: 1.4; color: var(--print-2); }
+.ar-says b { color: #8b1d54; }
+.slip__go { align-self: stretch; justify-content: center; font-size: 19px; }
+.slip__go:disabled { opacity: 0.6; cursor: wait; }
+.slip__fine { font-size: 13.5px; line-height: 1.5; color: var(--print-2); }
+.slip__fine a { color: var(--print); }
+.slip__note { font-size: 16px; line-height: 1.5; color: var(--print); }
+.slip__note--shut { padding: 12px 14px; border: 2px dashed var(--print-2); border-radius: 6px; }
+.slip__msg { font-size: 16px; line-height: 1.45; font-weight: 600; color: var(--print); }
+.slip__msg:not(:empty) { margin-top: 16px; }
+.slip__msg[data-tone="bad"] { color: #96230f; }
+
+/* filed */
+.slip__done { position: relative; display: flex; flex-direction: column; gap: 14px; padding-top: 22px; }
+.slip__case { font-family: var(--font-display); font-size: clamp(24px, 3vw, 34px); line-height: 1.12; padding-right: 96px; overflow-wrap: anywhere; }
+.slip__sides { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.slip__sides dt { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--print-2); }
+.slip__sides dd { margin: 0 0 10px; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.slip__by { font-family: var(--font-mono); font-size: 14px; color: var(--print-2); }
+.slip .btn--line { color: var(--print); border-color: var(--print-2); }
+.stamp {
+  position: absolute; top: 10px; right: -6px; padding: 6px 14px; border: 4px solid var(--stamp); border-radius: 8px;
+  font-family: var(--font-display); font-size: 26px; line-height: 1; letter-spacing: 0.06em; color: var(--stamp);
+  transform: rotate(9deg); mix-blend-mode: multiply;
+}
+.stamp--in { animation: ar-stamp 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes ar-stamp { 0% { opacity: 0; transform: rotate(16deg) scale(2.6); } 60% { opacity: 1; transform: rotate(9deg) scale(0.94); } 100% { transform: rotate(9deg) scale(1); } }
+
+@media (max-width: 900px) {
+  .ar-hero { padding: 32px 0 48px; }
+  .ar-hero__in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .ar-copy { padding-top: 0; }
+}
+@media (max-width: 480px) {
+  .ar-stand { padding-top: 112px; }
+  .ar-barb { width: 162px; }
+  .slip { padding: 22px 18px 20px; }
+  .slip__done .btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp--in { animation: none; }
+}

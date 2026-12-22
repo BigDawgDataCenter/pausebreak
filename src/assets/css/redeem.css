@@ -62,6 +62,15 @@ body[data-air="on"] .rd-air { color: var(--ink); }
 .grant { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .grant label { display: flex; flex-direction: column; gap: 6px; }
 .grant input { min-height: 44px; border-radius: 10px; border: 2px solid var(--line-3); background: var(--panel-3); color: var(--ink); font: 15px var(--font-mono); padding: 0 10px; width: 220px; max-width: 100%; }
+.cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; }
+.case { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--panel-2); overflow-wrap: anywhere; }
+.case--kept { border-color: var(--amber); }
+.case__no, .case__side b { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--muted); }
+.case__what { font-size: 20px; line-height: 1.25; }
+.case__side { font-size: 16px; line-height: 1.45; color: var(--ink-2); flex: 0 0 auto; }
+.case__side b { display: block; }
+.case .desk-row { margin-top: auto; }
+.case .btn { min-height: 44px; font-size: 15px; }
 .rd-small { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 680px; }
 
 @media (max-width: 900px) {

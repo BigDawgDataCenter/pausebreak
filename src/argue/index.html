@@ -1,0 +1,124 @@
+<!--
+title: Hand us your dumb argument · Steelman · Pause Break
+desc: Got an argument your house can't settle? Hand it to the Steelman panel. One rule: say the other side's best case first.
+path: /argue/
+mode: night
+csp: control
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+<link rel="stylesheet" href="{{BASE}}/assets/css/argue.css?v={{V}}">
+<script src="{{BASE}}/assets/js/argue.js?v={{V}}" defer></script>
+</head>
+<body data-page="argue" data-fixed-mode data-control="{{CONTROL}}">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="strip">
+  <div class="wrap strip__in">
+    <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">STEELMAN / THE DOCKET</span></p>
+    <p class="strip__now">
+      <span class="strip__state"><i class="dot" aria-hidden="true"></i><span data-docket-state>THE DOCKET: CHECKING</span></span>
+      <span class="strip__clock needs-js" data-clock></span>
+    </p>
+  </div>
+</div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    {{> menu}}
+    <nav class="nav" id="nav" aria-label="Main">
+      <ul>
+        <li><a href="{{BASE}}/">Home</a></li>
+        <li><a href="{{BASE}}/#schedule">Schedule</a></li>
+        <li><a href="{{BASE}}/live/">Live</a></li>
+        <li><a class="nav__feed" href="{{TWITCH}}">Watch on Twitch</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="ar-hero" aria-labelledby="ar-title">
+    <div class="wrap ar-hero__in">
+      <div class="ar-copy">
+        <p class="kicker">STEELMAN · THE DOCKET</p>
+        <h1 id="ar-title" tabindex="-1">Hand us your dumb argument</h1>
+        <p class="lede">Steelman is our 3 AM debate show, and it has one rule: say the other side's best case first. Bring the argument your house can't settle. The best ones go in front of the panel.</p>
+        <ul class="ar-tips">
+          <li><b>Small wins.</b> Straws, shopping carts, the last slice. The dumber the better.</li>
+          <li><b>Two real sides.</b> If nobody could argue back, there's no case.</li>
+          <li><b>Nobody gets hurt.</b> No politics, no religion, no real names, nobody's private business.</li>
+        </ul>
+      </div>
+
+      <div class="ar-stand">
+        <img class="ar-barb" src="{{BASE}}/assets/img/cast-barb-440.webp?v={{V}}" width="440" height="409" alt="Barb Gavel, who runs the panel, looking over the top of the form" decoding="async">
+        <div class="slip" data-slip>
+          <p class="slip__head"><span>CASE SLIP</span><span class="slip__no" data-no>NO. ----</span></p>
+          <p class="no-js slip__note">The form needs JavaScript. You can also bring your argument to our Twitch chat while we're live.</p>
+
+          <form class="slip__form needs-js" data-form novalidate>
+            <p class="slip__note slip__note--shut" data-shut hidden>The docket isn't open yet. Try it out anyway: nothing you type leaves this page, and you can keep the slip.</p>
+            <div class="field">
+              <label for="ar-argument">The argument</label>
+              <textarea id="ar-argument" name="argument" rows="2" minlength="8" maxlength="140" required placeholder="Does toilet paper go over or under?"></textarea>
+            </div>
+            <div class="field">
+              <label for="ar-mine">Your side</label>
+              <textarea id="ar-mine" name="mine" rows="2" minlength="2" maxlength="200" required placeholder="Over. It's not a cave."></textarea>
+            </div>
+            <div class="field">
+              <label for="ar-theirs">Their side, as good as you can make it</label>
+              <textarea id="ar-theirs" name="theirs" rows="3" minlength="10" maxlength="240" required aria-describedby="ar-barb-says" placeholder="Under keeps the cat from unrolling the whole thing."></textarea>
+              <p class="ar-says" id="ar-barb-says"><b>Barb:</b> <span data-barb>That's the rule. You file when you've been fair.</span></p>
+            </div>
+            <div class="field">
+              <label for="ar-name">What should Barb call you? <span class="opt">(optional)</span></label>
+              <input id="ar-name" name="name" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Make one up. No real names.">
+            </div>
+            <button class="btn btn--go slip__go" type="submit" data-go>File it</button>
+            <p class="slip__fine">What you type is all we get: no account, no email. We keep it for 90 days at most, and you can take it back. File it and you're okay with us reading it on the show, maybe a little shorter. <a href="{{BASE}}/privacy/#docket">Privacy</a></p>
+          </form>
+
+          <div class="slip__done" data-done hidden>
+            <p class="stamp" data-stamp aria-hidden="true">FILED</p>
+            <p class="slip__case" data-case></p>
+            <dl class="slip__sides">
+              <dt>My side</dt><dd data-mine></dd>
+              <dt>Their best case</dt><dd data-theirs></dd>
+            </dl>
+            <p class="slip__by" data-by></p>
+            <p class="slip__note" data-after></p>
+            <div class="btn-row">
+              <button class="btn btn--go" type="button" data-save>Save the slip</button>
+              <button class="btn btn--line" type="button" data-again>File another</button>
+              <button class="btn btn--line" type="button" data-back hidden>Take it back</button>
+            </div>
+          </div>
+          <p class="slip__msg" data-msg role="status"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="ar-how">
+    <div class="wrap section">
+      <div class="section__head">
+        <h2 id="ar-how">How a case goes</h2>
+        <p class="label">HOUSE RULE: LEAD WITH LOVE</p>
+      </div>
+      <div class="notices">
+        <p class="notice"><b>YOU FILE IT</b>Your side, then theirs. Being fair is the price of getting in.</p>
+        <p class="notice"><b>WE READ IT</b>All of them. The best ones go on the docket for a coming episode.</p>
+        <p class="notice"><b>THE PANEL ARGUES IT</b>Clyde, Kernel, Zib and Strawman. Somebody will say something wrong.</p>
+        <p class="notice"><b>BARB RULES</b>Gavel down. You can go back to your house and be right, or not.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{> foot}}
+{{> overlays}}
+</body>
+</html>
