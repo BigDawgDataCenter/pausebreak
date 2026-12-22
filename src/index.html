@@ -46,7 +46,7 @@ hero: home
   <section class="only-night" id="tonight" aria-labelledby="night-title">
     <div class="wrap hero">
       <div class="hero__copy">
-        {{IMG_LOGO_NIGHT}}
+        <div class="logo hero__logo">{{IMG_LOGO_NIGHT}}{{HAT_NIGHT}}</div>
         <p class="kicker" id="night-kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
         <h1 id="night-title" tabindex="-1">The servers are on break. The cartoons are on.</h1>
         <p class="lede">Every night at 6 PM ET somebody hits Pause/Break on the data center, and the backup feed takes over. New cartoons land at 6. Twitch nights start at 8.</p>
@@ -72,7 +72,7 @@ hero: home
   <section class="only-day" id="status" aria-labelledby="day-title">
     <div class="wrap day-hero">
       <div class="day-hero__copy">
-        {{IMG_LOGO_DAY}}
+        <div class="logo day-hero__logo">{{IMG_LOGO_DAY}}{{HAT_DAY}}</div>
         <p class="kicker" id="day-kicker">STATUS: OPERATIONAL · NOTHING TO SEE HERE</p>
         <h1 id="day-title" tabindex="-1">Everything is working. Suspiciously well.</h1>
         <p class="lede">This is the BigDaddy Data Center status page. Every night at 6 PM ET somebody presses the key over there, the servers pause, and the cartoons take over.</p>
@@ -180,6 +180,7 @@ hero: home
             <span>Press Pause/Break to continue. Nobody knows what that key does either.</span>
             <button class="mini-key needs-js" type="button" data-action="toggle">PAUSE/BREAK</button>
           </div>
+          <p class="notice only-christmas"><b>NOTICE 005</b>We had one Santa hat. The P got it.</p>
         </div>
       </div>
     </div>

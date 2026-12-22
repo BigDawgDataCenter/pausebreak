@@ -150,6 +150,12 @@ class Site:
                 f'srcset="{self.srcset(stem, widths)}" sizes="{sizes}" width="{w}" height="{h}" '
                 f'alt="{esc(alt)}" loading="lazy" decoding="async"{extra}>')
 
+    def hat(self, mode: str) -> str:
+        """The P's Santa hat, drawn on the logo's own grid so it sits right at any size. site.css hides it
+        outside the season, and a hidden lazy picture is never downloaded."""
+        return (f'<img class="logo__hat" src="{self.asset(f"img/logo-hat-{mode}.webp")}" width="330" height="270" '
+                'alt="The P is wearing a small Santa hat." loading="lazy" decoding="async">')
+
     def preload(self, *names: str) -> list[list[str]]:
         return [[self.srcset(IMAGES[n][0], IMAGES[n][1]), IMAGES[n][3]] for n in names]
 
@@ -174,9 +180,26 @@ class Site:
         return f"CH {show['ch']:02d}"
 
     # ---- the inline head script and the policy that allows it ----
+    def season_script(self) -> str:
+        """Marks the page while it is Christmas at the station (the days are in data/shows.json), so the hat and
+        the lights go up and come down by themselves, every year. ?season=christmas shows them any day."""
+        days = self.cfg["christmas"]
+        if not all(re.fullmatch(r"\d\d-\d\d", days.get(k, "")) for k in ("from", "to")):
+            raise BuildError('data/shows.json: christmas needs "from" and "to", each a month and a day like 12-15')
+        first, last = (int(days[k].replace("-", "")) for k in ("from", "to"))
+        return (
+            'try{var s=new URLSearchParams(location.search).get("season"),'
+            f'n=new Intl.DateTimeFormat("en-US",{{timeZone:{json.dumps(self.cfg["air"]["tz"])},month:"numeric",day:"numeric"}})'
+            '.format(new Date()).split("/"),k=n[0]*100+ +n[1];'
+            f'if(s?s==="christmas":k>={first}||k<={last})d.setAttribute("data-season","christmas")}}catch(e){{}}'
+        )
+
     def mode_script(self, mode: str, preload: list) -> str:
+        season = self.season_script()
         if mode == "night":
-            return '(function(){var d=document.documentElement;d.setAttribute("data-js","");var c=document.querySelector(\'meta[name="color-scheme"]\');if(c)c.setAttribute("content","dark")})();'
+            return ('(function(){var d=document.documentElement;d.setAttribute("data-js","");'
+                    + season +
+                    'var c=document.querySelector(\'meta[name="color-scheme"]\');if(c)c.setAttribute("content","dark")})();')
         air = self.cfg["air"]
         js = (
             '(function(){var d=document.documentElement,m=null;'
@@ -185,6 +208,7 @@ class Site:
             '{timeZone:TZ,hourCycle:"h23",hour:"numeric"}).format(new Date()),10)%24;'
             'if(h>=ENDS&&h<HOUR)m="day"}catch(e){}}'
             'd.setAttribute("data-mode",m);d.setAttribute("data-js","");'
+            'SEASON'
             'var t=document.querySelector(\'meta[name="theme-color"]\');'
             'if(t)t.setAttribute("content",m==="day"?"#e8dfcb":"#060814");'
             'var c=document.querySelector(\'meta[name="color-scheme"]\');'
@@ -194,7 +218,8 @@ class Site:
             'l.setAttribute("imagesizes",x[1]);l.setAttribute("fetchpriority","high");'
             'document.head.appendChild(l)})})();'
         )
-        return (js.replace("TZ", json.dumps(air["tz"]))
+        return (js.replace("SEASON", season)
+                  .replace("TZ", json.dumps(air["tz"]))
                   .replace("ENDS", str(int(air["nightEnds"])))
                   .replace("HOUR", str(int(air["hour"])))
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
@@ -607,8 +632,10 @@ class Site:
             "MUG_FRAME": self.mug_frame(),
             "SHOW_COUNT": str(len(self.shows)),
             "CAST_COUNT": str(len(self.cfg.get("cast", []))),
-            "IMG_LOGO_NIGHT": self.img("logo-night", "hero__logo", "Pause Break"),
-            "IMG_LOGO_DAY": self.img("logo-day", "day-hero__logo", "Pause Break"),
+            "IMG_LOGO_NIGHT": self.img("logo-night", "logo__img", "Pause Break"),
+            "IMG_LOGO_DAY": self.img("logo-day", "logo__img", "Pause Break"),
+            "HAT_NIGHT": self.hat("night"),
+            "HAT_DAY": self.hat("day"),
             "IMG_CART": self.img("cart", "cart__img", "A clay TV and VCR on a school AV cart, parked in a dark server aisle"),
             "IMG_KEY_UP": self.img("key-up", "key__up", ""),
             "IMG_KEY_DOWN": self.img("key-down", "key__down", ""),

@@ -77,6 +77,7 @@ html[data-mode="day"] {
 /* what shows when: no script means the backup feed */
 html[data-mode="day"] .only-night,
 html:not([data-mode="day"]) .only-day,
+html:not([data-season="christmas"]) .only-christmas,
 html:not([data-js]) .needs-js { display: none !important; }
 
 /* ---------- base ---------- */
@@ -147,6 +148,19 @@ html:not([data-mode="day"]) .dot { animation: dot-pulse 2.4s ease-in-out infinit
 html[data-mode="day"] .dot { background: var(--green); box-shadow: none; }
 html[data-mode="day"] .is-pausing .dot { background: var(--red-ink); }
 @keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* ---------- Christmas: a string of lights under the strip and one hat on the logo. The head script says when. ---------- */
+html[data-season="christmas"] .strip { position: relative; }
+html[data-season="christmas"] .strip::before,
+html[data-season="christmas"]:not([data-mode="day"]) .strip::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 30px; background: url("../img/lights-on.svg") 50% 0 repeat-x; pointer-events: none; }
+html[data-season="christmas"][data-mode="day"] .strip::before { background-image: url("../img/lights-off.svg"); }
+html[data-season="christmas"]:not([data-mode="day"]) .strip::after { background-image: url("../img/lights-glow.svg"); animation: lights-breathe 5s ease-in-out infinite alternate; }
+@keyframes lights-breathe { from { opacity: 0.4; } }
+html[data-season="christmas"] .top__in { padding-top: 30px; }
+.logo { position: relative; }
+.logo__img { width: 100%; }
+.logo__hat { position: absolute; left: 0; top: -16.4%; width: 15.72%; } /* 330 by 270 at one and a half times the logo's 1400 by 244 grid, from 40 above it */
+html:not([data-season="christmas"]) .logo__hat { display: none; }
 
 /* ---------- header ---------- */
 .top__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding-top: 22px; padding-bottom: 4px; }
@@ -324,6 +338,7 @@ html[data-mode="day"] .lineup { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.
 .notice { border: 1px solid var(--line-2); border-radius: 12px; padding: 16px; background: var(--panel-2); font-family: var(--font-mono); font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
 .notice b { color: #ffd166; font-weight: 500; }
 .notice--dashed { background: transparent; border-style: dashed; border-color: var(--line-3); }
+html[data-season="christmas"] .notices { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } /* one more fits the row */
 .mini-key {
   align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
   padding: 6px 12px 7px; border-radius: 8px; border: 0; background: #d83a26; color: #fff; box-shadow: 0 4px 0 #6d140b;

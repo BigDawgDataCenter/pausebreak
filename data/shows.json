@@ -11,6 +11,10 @@
     "nightEnds": 6,
     "perNight": 2
   },
+  "christmas": {
+    "from": "12-15",
+    "to": "01-01"
+  },
   "block": {
     "key": "mug_network",
     "name": "The Mug Network",
