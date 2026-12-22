@@ -23,7 +23,6 @@
     }
   ],
   "slots": [
-    {"show": "steelman", "day": "mon", "time": "20:00", "minutes": 60},
     {"show": "encore", "day": "tue", "time": "20:00", "minutes": 30},
     {"show": "encore", "day": "wed", "time": "20:00", "minutes": 30},
     {"show": "encore", "day": "thu", "time": "20:00", "minutes": 30},
