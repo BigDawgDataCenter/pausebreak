@@ -1,7 +1,10 @@
 """Tests for scripts/build.py. Run: python3 -m unittest discover -s tests"""
 import base64
 import hashlib
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,6 +55,47 @@ class BuildTest(unittest.TestCase):
             digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode()
             self.assertIn(f"'sha256-{digest}'", text, page)
             self.assertNotIn("unsafe-inline", text, page)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node to run the page's own script")
+    def test_christmas_goes_up_and_comes_down_by_itself(self):
+        out = self.built()
+        moments = [  # (now, the address, is it Christmas?) The days are Eastern: 5 AM UTC is midnight there.
+            ("2026-12-15T04:59:00Z", "", False), ("2026-12-15T05:00:00Z", "", True), ("2026-12-25T17:00:00Z", "", True),
+            ("2027-01-02T04:59:00Z", "", True), ("2027-01-02T05:00:00Z", "", False), ("2027-07-04T16:00:00Z", "", False),
+            ("2027-12-20T16:00:00Z", "", True), ("2027-07-04T16:00:00Z", "?season=christmas", True),
+            ("2026-12-25T17:00:00Z", "?season=off", False),
+        ]
+        run = """
+            const [script, moments] = JSON.parse(require('fs').readFileSync(0, 'utf8')), Real = Date;
+            const thing = () => ({ setAttribute() {} });
+            console.log(JSON.stringify(moments.map(([now, search]) => {
+              const got = {};
+              globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now])); } };
+              globalThis.location = { search };
+              globalThis.document = { documentElement: { setAttribute: (k, v) => { got[k] = v; } }, querySelector: thing,
+                createElement: thing, head: { appendChild() {} } };
+              (0, eval)(script);
+              return got['data-season'] === 'christmas' && 'data-js' in got;
+            })));
+        """
+        for page in ("index.html", "live/index.html"):  # the page that goes by the clock, and one that is always night
+            text = (out / page).read_text(encoding="utf-8")
+            script = re.search(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>(.*?)</script>", text, re.S).group(1)
+            seen = subprocess.run(["node", "-e", run], input=json.dumps([script, moments]), capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(seen.stdout), [m[2] for m in moments], page)
+
+    def test_the_christmas_touches_cost_nothing_the_rest_of_the_year(self):
+        out = self.built()
+        text = (out / "index.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        hats = re.findall(r'<img class="logo__hat"[^>]*>', text)
+        self.assertEqual(len(hats), 2)  # one for the night logo, one for the day logo
+        for hat in hats:
+            self.assertIn('loading="lazy"', hat)  # and hidden, so it isn't even downloaded
+        self.assertIn('html:not([data-season="christmas"]) .logo__hat { display: none; }', css)
+        for name in re.findall(r'url\("\.\./img/([^"]+)"\)', css):
+            self.assertTrue((out / "assets" / "img" / name).is_file(), name)
+        self.assertNotIn("data-season", (out / "assets" / "css" / "overlay.css").read_text(encoding="utf-8"))
 
     def test_base_path_prefixes_every_local_link(self):
         out = self.built("/pausebreak")
