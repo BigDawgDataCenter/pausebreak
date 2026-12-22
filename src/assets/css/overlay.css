@@ -14,6 +14,12 @@ body { font-family: "Archivo Black", system-ui, sans-serif; color: #ece6d6; }
 .third__tag { background: #d83a26; color: #fff; font-size: 26px; letter-spacing: .06em; padding: 16px 20px; border-radius: 14px 0 0 14px; }
 .third__text { background: #0b0f20; border: 3px solid #d83a26; border-left: 0; font-size: 34px; padding: 10px 26px; border-radius: 0 14px 14px 0; display: flex; align-items: center; max-width: 1300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .third__text b { color: #ffd166; font-weight: 400; margin-right: 12px; }
+/* The Christmas ones: a short card of two lines in the corner instead of the long bar. A present stands on it for ten
+   seconds, and the show's captions start where the long bar would end. */
+.third.is-note .third__tag { display: none; }
+.third.is-note .third__text { flex-direction: column; align-items: flex-start; justify-content: center; border-left: 3px solid #d83a26; border-radius: 14px; font-size: 29px; line-height: 1.2; padding: 10px 24px 12px; min-width: 330px; max-width: 420px; }
+.third.is-note .third__text b { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.third.is-note.is-long .third__text b { font-size: 21px; line-height: 1.65; }
 
 /* the clay key */
 .fx-key { position: absolute; left: 50%; top: 50%; width: 560px; transform: translate(-50%, -160%) rotate(-8deg); animation: key-drop 2.8s cubic-bezier(.3,1.4,.5,1) forwards; }

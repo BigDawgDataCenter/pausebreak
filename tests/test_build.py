@@ -253,11 +253,22 @@ class BuildTest(unittest.TestCase):
         overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
         self.assertIn('<meta name="robots" content="noindex">', overlay)
         self.assertIn('src="/assets/js/overlay.js?v=t3st"', overlay)
+        # overlay.js opens the box overlay-xmas.js leaves for it, so that one has to run first
+        self.assertLess(overlay.index("/assets/js/overlay-xmas.js?v=t3st"), overlay.index("/assets/js/overlay.js?v=t3st"))
         sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
         self.assertIn("/redeem/</loc>", sitemap)
         self.assertNotIn("/overlay/", sitemap)
         for page in PAGES:
             self.assertIn('href="/redeem/"', (out / page).read_text(encoding="utf-8"), page)
+
+    def test_the_christmas_rewards_are_light_and_say_what_they_keep(self):
+        out = self.built()
+        files = list((out / "assets" / "xmas").iterdir())
+        self.assertEqual({f.suffix for f in files}, {".webp", ".ogg"})
+        self.assertLess(sum(f.stat().st_size for f in files), 4_000_000)  # the stream PC loads all of it in one go
+        self.assertIn("stocking:${user_id}", (ROOT / "control" / "src" / "ledger.js").read_text(encoding="utf-8"))
+        self.assertIn("a mark that you had your Christmas stocking, so nobody gets two",
+                      (out / "privacy" / "index.html").read_text(encoding="utf-8"))
 
     def test_live_data_cannot_close_its_script(self):
         site = build.Site("t3st")

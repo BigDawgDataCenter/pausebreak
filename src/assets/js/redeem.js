@@ -129,12 +129,18 @@
 
   function drawMenu() {
     const ul = $('[data-menu]');
-    if (!ul.children.length && rewards.length) {
+    // the menu can change while the page is open: the Christmas ones come and go by the station's clock
+    const ids = rewards.map((r) => r.id).join(' ');
+    if (rewards.length && ul.dataset.ids !== ids) {
+      ul.dataset.ids = ids;
+      ul.textContent = '';
       for (const r of rewards) {
         const li = document.createElement('li');
         li.className = 'reward';
         li.dataset.reward = r.id;
+        if (r.season) li.dataset.season = r.season;
         li.innerHTML = `
+          <p class="reward__season" hidden></p>
           <p class="reward__cost"><span class="reward__pts"></span><small>PTS</small></p>
           <h3 class="reward__title"></h3>
           <p class="reward__blurb"></p>
@@ -143,6 +149,11 @@
         $('.reward__pts', li).textContent = fmt(r.cost);
         $('.reward__title', li).textContent = r.title;
         $('.reward__blurb', li).textContent = r.blurb;
+        if (r.season) {
+          const lastDay = new Date(r.until - 1).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+          $('.reward__season', li).textContent = `${r.season} · until ${lastDay}`;
+          $('.reward__season', li).hidden = false;
+        }
         $('.reward__meta', li).textContent = `!redeem ${r.id}${r.choices ? ' <1-' + r.choices.length + '>' : ''} · ${r.cooldown}s cooldown`;
         const go = $('.reward__go', li);
         if (r.choices) {
@@ -218,8 +229,9 @@
 
   function drawTests() {
     const box = $('[data-admin-tests]');
-    if (box.children.length || !rewards.length) return;
-    for (const r of rewards) {
+    const all = (me && me.tests) || rewards;
+    if (box.children.length || !me || !all.length) return;
+    for (const r of all) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn btn--line'; b.dataset.test = r.id; b.textContent = r.title;
       box.appendChild(b);
@@ -262,6 +274,7 @@
     if (!token) { me = null; return; }
     const r = await api('/api/me');
     me = r.user ? r : null;
+    if (me && me.stocking) say(msgEl, `Merry Christmas! There were ${fmt(me.stocking)} points in your stocking.`, 'ok');
   }
   async function loadLists() {
     const [b, f] = await Promise.all([api('/api/leaderboard'), api('/api/feed')]);
