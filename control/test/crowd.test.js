@@ -266,6 +266,13 @@ test('an ad goober took down: who, when, the words, and how old the account was'
   assert.equal(C.read().people.length, 1); // an ad doesn't make anybody a viewer
 });
 
+test('an ad from somebody we already looked up gets the age of the account at once', () => {
+  const { C, send } = fresh();
+  send({ people: [{ ...bob, msgs: 1 }], facts: [{ ...bob, since: '2026-12-01T12:00:00-05:00' }] });
+  send({ pitches: [{ ...bob, at: SHOW, kind: 'plug', text: 'check out my channel', did: 'delete' }] });
+  assert.equal(C.read().pitches[0].age, 'month');
+});
+
 test('goober sends his whole log again after a restart: nothing doubles, and what was erased stays erased', () => {
   const { C, send } = fresh();
   const log = [{ ...ad, at: SHOW - 5000, kind: 'scam', text: 'cheap viewers', did: 'timeout' }, { ...ann, at: SHOW - 4000, kind: 'plug', text: 'follow me', did: 'delete' }];

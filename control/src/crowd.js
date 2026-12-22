@@ -271,9 +271,11 @@ export class Crowd {
       if (!u || at <= last || at <= t - KEEP.away || at > t + 60000) continue;
       newest = Math.max(newest, at);
       if (this.ledger.isOut(u.user_id) || !PITCH.includes(p.kind)) continue;
+      const { since } = JSON.parse(this.db.one('SELECT v FROM facts WHERE user_id = ?', u.user_id)?.v || '{}');
       this.db.run(
-        'INSERT OR IGNORE INTO pitches (at, user_id, login, name, kind, text, did, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT OR IGNORE INTO pitches (at, user_id, login, name, kind, text, did, said, age) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         at, u.user_id, u.login, u.display_name, p.kind, str(p.text, 300), str(p.did, 20), this.row(u.user_id)?.msgs || 0,
+        since ? ageWord(at - since) : '',       // not looked up yet: fact() fills it in
       );
     }
     if (newest > last) this.ledger.set('crowd_pitch', newest);
