@@ -28,7 +28,7 @@ mode: clock
     <p>While the <a href="{{BASE}}/live/">live page</a> is open, your browser asks decapi.me, a small public Twitch helper, whether PauseBreakTV is on air: about once a minute, only while the tab is visible, with no cookies. Like any website, decapi.me sees your IP address when it answers. When we are live, it also asks for the stream's title and category.</p>
     <p>Nothing from Twitch loads until you press Tune in. Then the Twitch player loads from player.twitch.tv, and Twitch's own privacy notice covers it. Power off the player and it is gone. The chat and follow buttons are plain links to Twitch.</p>
     <h2 id="chat">What we count and keep in our Twitch chat</h2>
-    <p>While PauseBreakTV is live on Twitch, goober, our chat bot, counts who comes by. That is what points run on, and it is how we learn which parts of a show work. The counts say how many messages you sent, never what they said.</p>
+    <p>While PauseBreakTV is live on Twitch, goober, our chat bot, counts who comes by. That is what points run on, and it is how we learn which parts of a show work. Between shows he counts who chats, and nobody who only looks in. The counts say how many messages you sent, never what they said.</p>
     <p><b>About you, we keep:</b></p>
     <ul>
       <li>Your Twitch user ID and your name there.</li>
@@ -44,7 +44,7 @@ mode: clock
     <p><b>How long:</b></p>
     <ul>
       <li>What Twitch shows about your account: one day at most. Then it is looked up again, or gone once you haven't been here for a month.</li>
-      <li>Your visits and counts: until 90 days after your last visit.</li>
+      <li>Your visits and counts: until 90 days after you were last here.</li>
       <li>Chat lines: 14 days. If you opt out, yours go right then (<a href="#optout">what stays</a>).</li>
       <li>Messages held or taken down: 90 days. If you opt out, most of them go right then too.</li>
       <li>Ads for fake viewers or followers, and the account that posted them: no end date. The same sellers keep coming back under new names, and that list is how goober knows them. If one was yours, opting out or writing to us erases it.</li>
@@ -59,7 +59,7 @@ mode: clock
     <h2 id="points">Points and the points desk</h2>
     <p>PauseBreakTV's chat points are kept by our own small server (a Cloudflare Worker run by Pause Break), next to the counts above. It keeps your points balance, the last few thousand redemptions and, around Christmas, a mark that you had your Christmas stocking, so nobody gets two.</p>
     <p>On the <a href="{{BASE}}/redeem/">points desk</a> you can log in with Twitch. We ask Twitch for no permissions at all: only who you are. We use Twitch's answer once to learn your name and ID, then hand Twitch's token straight back. Your browser keeps a random login token in its local storage (not a cookie) until you log out. Your name, points and redemptions show on the leaderboard, on the page and on stream.</p>
-    <p>Press "Delete my points and history" on the points desk to erase your points, redemptions, visits and counts at once. If you come back to a live show after that, you are counted again from scratch, unless you opt out. Cloudflare, like any host, sees your IP address when your browser talks to the server.</p>
+    <p>Press "Delete my points and history" on the points desk to erase your points, redemptions, visits and counts at once. If you come back after that, you are counted again from scratch, unless you opt out. Cloudflare, like any host, sees your IP address when your browser talks to the server.</p>
     <h2 id="docket">Arguments for Steelman</h2>
     <p>On the <a href="{{BASE}}/argue/">argument form</a> you can hand us something for the panel to argue about. We keep exactly what you type there and when you sent it: the argument, both sides, and the name you made up. There is no account and no email, and we don't write down where it came from. To stop floods, our server remembers a scrambled form of your IP address in memory for up to a day; it is never saved. If the form is shut, or you're only trying it out, nothing leaves the page.</p>
     <p>The people who run PauseBreakTV read it. We delete it after 90 days, or sooner if we don't use it. "Take it back" on the page deletes it right away. Later than that, write to our support inbox (above) with your case number. If the panel argues your case, the argument and the name you gave are in that episode, and the episode stays up.</p>

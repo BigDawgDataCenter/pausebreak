@@ -89,7 +89,8 @@
     const h = Math.floor(v.minutes / 60);
     const since = new Date(v.first_seen).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     const parts = [v.minutes ? `${h ? `${h} h ` : ''}${v.minutes % 60} min in chat` : '', many(v.msgs, 'message'), v.laughs ? many(v.laughs, 'laugh') : ''];
-    return `What we have on you: ${many(v.nights, 'show')} since ${since}, ${parts.filter(Boolean).join(', ')}.`;
+    const shows = v.nights ? `${many(v.nights, 'show')} since` : 'no show yet, here since'; // chatted between shows
+    return `What we have on you: ${shows} ${since}, ${parts.filter(Boolean).join(', ')}.`;
   }
 
   function drawPass() {
