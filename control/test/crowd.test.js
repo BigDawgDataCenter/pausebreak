@@ -192,6 +192,32 @@ test('a first message, and whether somebody answered it', () => {
   assert.deepEqual([n.firsts, n.answered], [2, 1]);
 });
 
+test('chatting between shows counts for the person: no visit, and no show moves', () => {
+  const { L, C, clock, send } = fresh();
+  const who = (login) => C.read().people.find((p) => p.login === login);
+  const show = () => { const n = C.read().nights[0]; return [n.people, n.fresh, n.back, n.talkers, n.firsts]; };
+  clock.tick(-29 * HOUR); // Monday, 3 PM: nothing is on
+  assert.deepEqual(send({ ask: true, between: [{ ...ann, msgs: 2, laughs: 1 }, { ...bob, commands: 1 }] }).want.sort(), ['111', '222']); // goober looks both up
+  let a = who('ann');
+  assert.deepEqual([a.nights, a.seen, a.talk_nights, a.first_talk, a.msgs, a.laughs, a.first_seen], [0, [], 0, null, 2, 1, clock.now()]);
+  assert.deepEqual(C.read().nights, []);
+  assert.deepEqual(C.mine('111').nights, 0);
+  clock.tick(29 * HOUR); // her first show, and she stays a minute longer than it does
+  send({ people: [{ ...ann, minutes: 5, msgs: 1, first: { at: SHOW, words: 3 } }], between: [{ ...ann, msgs: 4 }] });
+  a = who('ann');
+  assert.deepEqual([a.nights, a.seen, a.first_talk, a.msgs, a.minutes, a.last_seen], [1, ['2026-12-22'], SHOW, 7, 5, SHOW]);
+  assert.deepEqual(show(), [1, 1, 0, 1, 1]); // new, though we knew her name
+  clock.tick(DAY);
+  send({ people: [{ ...ann, minutes: 5 }] });
+  assert.deepEqual(show(), [1, 0, 1, 0, 0]);
+  send({ skip: ['ann'] }); // one of ours after all: both shows get their headcount right
+  assert.deepEqual(C.read().nights.map((n) => [n.people, n.fresh, n.back, n.talkers]), [[0, 0, 0, 0], [0, 0, 0, 0]]);
+  C.forget('222'); L.optOut('222');
+  send({ between: [{ ...bob, msgs: 1 }, { ...ad, msgs: 1 }] });
+  assert.deepEqual(C.read().people.map((p) => p.login), [ad.login]); // whoever opted out stays out
+  assert.equal(C.due(), clock.now() + 90 * DAY);
+});
+
 test('a report that arrives late counts for the night it was written, not the one it landed on', () => {
   const { C, clock, send } = fresh();
   clock.tick(9 * HOUR); // 5 AM: the desk was unreachable since the show

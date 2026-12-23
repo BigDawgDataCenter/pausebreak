@@ -25,7 +25,7 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 | `POST /api/bot/redeem` | `{"user_id","login","display_name","reward","input"}` | `{"ok": true, "points"}` or `{"ok": false, "error"}` |
 | `GET /api/rewards` (public) | | `{"rewards": [...], "live", "paused", "cooldowns"}` |
 | `GET /ws/bot?key=<BOT_KEY>` | websocket | `{"type": "say", "text"}` when someone redeems on the website |
-| `POST /api/bot/crowd` | counts since his last report (never the words), what Twitch shows about people he was asked to look up, ads he took down. `id` makes a repeat harmless; the shapes are in `test/crowd.test.js` | `{"ok", "out": [ids to leave out], "want": [ids to look up], "owners": [emote channels to name]}` |
+| `POST /api/bot/crowd` | counts since his last report (never the words; `between` = who chatted while we were off air, which is no visit), what Twitch shows about people he was asked to look up, ads he took down. `id` makes a repeat harmless; the shapes are in `test/crowd.test.js` | `{"ok", "out": [ids to leave out], "want": [ids to look up], "owners": [emote channels to name]}` |
 | `POST /api/bot/out` | `{"user_id", "out": true\|false}` for `!optout` and `!optin` | `{"ok", "out"}` |
 
 Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points`, `cost`),

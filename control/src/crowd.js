@@ -1,8 +1,8 @@
 // Who watches. Plain logic over the same tiny SQL interface as ledger.js.
 //
 // What it keeps and for how long. src/privacy/index.html tells viewers the same thing: change both.
-//   crowd            one row per person: visits and counts, never a word they said.
-//                    Gone 90 days after their last visit.
+//   crowd            one row per person: visits and counts, never a word they said. Whoever only chats between
+//                    shows has one too, with no visits in it. Gone 90 days after they were last here.
 //   facts            what anyone can see on their Twitch profile (bio, followers...). Gone after 24
 //                    hours unless goober looked it up again; he does, daily, for people seen lately.
 //   owners           names of the channels whose emotes people use here. Same 24 hours.
@@ -185,6 +185,7 @@ export class Crowd {
         night, started, minutes.length ? (Math.max(...minutes.map((m) => m.at)) + 1) * 60000 : at, JSON.stringify(v),
       );
     }
+    for (const p of list(b.between, 2000)) this.person(p, at); // chatted while we were off air
     this.pitches(list(b.pitches, 300), t);
     for (const f of list(b.facts, 200)) this.fact(f, t);
     for (const o of list(b.owners, 200)) this.owner(o, t);
@@ -209,14 +210,14 @@ export class Crowd {
     return a;
   }
 
-  person(p, at, night, v) {
+  // Without a night it was between shows: their own counts go up, but that is no visit, and no show's numbers move.
+  person(p, at, night = '', v = null) {
     const u = cleanUser(p);
     if (!u || this.ledger.isOut(u.user_id)) return;
     const c = COUNTS.map((k) => num(p[k], 100000));
-    const talked = c[COUNTS.indexOf('msgs')] > 0;
+    const talked = !!night && c[COUNTS.indexOf('msgs')] > 0;
     let r = this.row(u.user_id);
-    const fresh = !r;
-    if (fresh) {
+    if (!r) {
       this.db.run(
         'INSERT INTO crowd (user_id, login, display_name, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)',
         u.user_id, u.login, u.display_name, at, at,
@@ -224,11 +225,11 @@ export class Crowd {
       r = this.row(u.user_id);
     }
     const seen = JSON.parse(r.seen);
-    const arrived = !seen.includes(night);
+    const arrived = !!night && !seen.includes(night);
     if (arrived) {
       seen.push(night);
       v.people += 1;
-      v[fresh ? 'fresh' : 'back'] += 1;
+      v[r.nights ? 'back' : 'fresh'] += 1;
     }
     const talkNight = talked && r.talk_night !== night;
     if (talkNight) v.talkers += 1;
@@ -383,12 +384,14 @@ export class Crowd {
   drop(login, bot = false) {
     const name = str(login, 25).toLowerCase();
     const row = this.db.one('SELECT * FROM crowd WHERE login = ?', name);
-    for (const night of row ? JSON.parse(row.seen) : []) {
+    const seen = row ? JSON.parse(row.seen) : [];
+    const first = row && row.nights <= seen.length ? seen[0] : ''; // only the last 60 are kept
+    for (const night of seen) {
       const n = this.db.one('SELECT v FROM nights WHERE night = ?', night);
       if (!n) continue;
       const v = JSON.parse(n.v);
       v.people -= 1;
-      v[night === nightOf(row.first_seen) ? 'fresh' : 'back'] -= 1;
+      v[night === first ? 'fresh' : 'back'] -= 1;
       if (night === row.talk_night) v.talkers -= 1;
       this.db.run('UPDATE nights SET v = ? WHERE night = ?', JSON.stringify(v), night);
     }
