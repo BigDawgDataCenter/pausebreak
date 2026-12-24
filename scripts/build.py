@@ -322,7 +322,7 @@ class Site:
         kind = str(item.get("href") or "")
         if kind == "twitch":
             return self.stream["url"]
-        if kind == "mug":  # The Mug Network lives on CoffeeZoomer Clips, not on the network's own channel
+        if kind == "mug":  # Link to the published Mug Network playlist.
             return self.playlist(self.cfg["block"]["playlist"])
         if kind.startswith("show:") and kind[5:] in self.show:
             return self.playlist(self.show[kind[5:]]["playlist"])
