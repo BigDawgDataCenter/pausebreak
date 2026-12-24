@@ -1,6 +1,8 @@
 {
- "updated": "2026-12-22T23:05:08Z",
+ "updated": "2026-12-24T10:54:30Z",
  "episodes": [
+  {"id": "lufVtzQk6Hs", "show": "dead_air", "ep": 6, "title": "Ricky did my show", "published": "2026-12-23T23:00:07Z"},
+  {"id": "AF_lm-SIKvc", "show": "small_correction", "ep": 6, "title": "Six draws, six Walts", "published": "2026-12-23T23:00:01Z"},
   {"id": "durkBXYngjc", "show": "top10", "ep": 6, "title": "And that's okay", "published": "2026-12-22T23:00:18Z"},
   {"id": "VwtPbJhNu0g", "show": "morning_brew", "ep": 6, "title": "The ten death policy", "published": "2026-12-22T23:00:12Z"},
   {"id": "cehm8zqDBrM", "show": "gfd", "ep": 5, "title": "Was it the weather?", "published": "2026-12-21T23:00:34Z"},
