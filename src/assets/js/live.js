@@ -110,6 +110,7 @@
     if (rundownLink) rundownLink.hidden = !filed;
   }
 
+  const GRACE = 10 * 60000; // a show can start a little late, and the signal check runs a little behind
   let state = 'checking';
   let fails = 0;
   let timer = 0;
@@ -209,7 +210,7 @@
       if (up) {
         if (now < up.at) text = countdown(up.at - now);
         else if (state === 'on') text = 'ON AIR NOW';
-        else if (state === 'off') text = 'OFF AIR';
+        else if (state === 'off') text = now - up.at < GRACE ? 'ANY MINUTE NOW' : 'OFF AIR';
         else if (state === 'unknown') text = 'SIGNAL UNKNOWN';
         else text = 'CHECKING';
       }

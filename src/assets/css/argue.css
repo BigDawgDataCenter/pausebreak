@@ -24,6 +24,9 @@
 .slip__no { font-variant-numeric: tabular-nums; }
 .slip__form { display: flex; flex-direction: column; gap: 18px; padding-top: 20px; }
 .slip__form[hidden], .slip__note[hidden] { display: none !important; }
+/* until argue.js is ready the form keeps its place, unseen, so the page doesn't jump; if it never comes, site.js sets data-form-dead and the note shows */
+html[data-js]:not([data-form-dead]) .slip__form[data-wait] { display: flex !important; visibility: hidden; }
+html[data-js]:not([data-form-dead]) [data-form-wait] { display: none; }
 .slip .field { gap: 6px; }
 .slip .field > label { color: var(--print); font-size: 17px; }
 .slip .field .opt { color: var(--print-2); }

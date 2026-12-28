@@ -213,8 +213,10 @@
     });
   }
 
+  // One missed answer doesn't wipe a list that is already up: the next one comes in 30 seconds.
   function boardFail() {
     const ol = $('[data-board]');
+    if ($('.board__row', ol)) return;
     ol.textContent = '';
     const empty = document.createElement('li');
     empty.className = 'board__empty';
@@ -253,6 +255,7 @@
 
   function tapeFail() {
     const ul = $('[data-tape]');
+    if ($('.tape__row', ul)) return;
     ul.textContent = '';
     const empty = document.createElement('li');
     empty.className = 'tape__empty';
@@ -379,7 +382,7 @@
     const login = ev.target.closest('[data-login]');
     if (login) {
       ev.preventDefault();
-      if (deskDown) { refresh(true); return; }
+      if (deskDown) { login.textContent = 'Checking…'; refresh(true); return; }
       location.href = `${API}/auth/login?return=${encodeURIComponent(location.origin + location.pathname)}`;
       return;
     }
@@ -396,7 +399,7 @@
       const note = $('[data-forget-msg]');
       try {
         const r = await api('/api/me', { method: 'DELETE' });
-        if (r.ok) { dropToken(); drawPass(); drawMenu(); say(note, 'Deleted. Your points and history are gone.', 'ok'); }
+        if (r.ok) { resetSure(forget); dropToken(); drawPass(); drawMenu(); say(note, 'Deleted. Your points and history are gone.', 'ok'); }
         else { resetSure(forget); say(note, 'No confirmation from the desk. Please try again.', 'bad'); }
       } catch (e) {
         resetSure(forget);
@@ -411,7 +414,7 @@
       const note = $('[data-forget-msg]');
       try {
         const r = await api('/api/out', { method: 'POST', body: { out: true } });
-        if (r.ok) { dropToken(); drawPass(); drawMenu(); say(note, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
+        if (r.ok) { resetSure(leave); dropToken(); drawPass(); drawMenu(); say(note, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
         else { resetSure(leave); say(note, 'No confirmation from the desk. Please try again.', 'bad'); }
       } catch (e) {
         resetSure(leave);
@@ -488,6 +491,8 @@
     body.dataset.air = 'off';
     $('[data-air-text]').textContent = 'PAUSEBREAKTV: OFF AIR';
     $('[data-air-line]').textContent = 'The points desk opens on launch night.';
+    drawBoard([]);
+    drawTape([]);
     return;
   }
   refresh(true);

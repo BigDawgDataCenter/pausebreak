@@ -502,7 +502,7 @@
   }
 
   const BOARD_TAG = { tonight: 'TONIGHT', on: 'ON NOW', out: 'OUT NOW', again: 'BACK TOMORROW' };
-  const boardTag = (item, state) => (PAGE === 'live' && state === 'on' && onTwitch(item) ? 'SCHEDULED' : (BOARD_TAG[state] || ''));
+  const boardTag = (item, state) => (PAGE === 'live' && state === 'on' && onTwitch(item) && document.body.dataset.live !== 'on' ? 'SCHEDULED' : (BOARD_TAG[state] || ''));
   function episodeForRow(key, item) {
     if (!item.from) return null;
     const last = item.to || item.from;
@@ -1013,4 +1013,6 @@
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   root.dataset.ready = ''; // without this the head's script takes data-js away again (build.py, FALLBACK)
+  // a form whose own script never came gives its place to the note that says so (argue.css)
+  window.addEventListener('load', () => { if ($('[data-form][data-wait]')) root.dataset.formDead = ''; });
 })();

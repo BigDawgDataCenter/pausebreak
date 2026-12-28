@@ -278,6 +278,7 @@
   const wait = $('[data-form-wait]');
   if (wait) wait.hidden = true;
   form.hidden = false;
+  form.removeAttribute('data-wait');
   paintGo();
   (async () => {
     const soon = () => state('OPENS SOON', 'The docket isn\'t open yet. Try it out anyway.');

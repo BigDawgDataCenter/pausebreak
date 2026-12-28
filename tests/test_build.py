@@ -444,7 +444,9 @@ class BuildTest(unittest.TestCase):
         for row in youtube_rows:
             self.assertIn('<span class="sched__show">', row)
             self.assertNotIn("playlist?list=", row)
-        self.assertIn('data-form hidden', argue)
+        self.assertIn('data-form data-wait hidden', argue)
+        self.assertIn("removeAttribute('data-wait')", argue_js)
+        self.assertIn("formDead", site_js)
         self.assertIn("data-form-wait", argue)
         self.assertNotIn('class="no-js slip__note"', argue)
         self.assertIn("Make a practice slip", argue_js)
