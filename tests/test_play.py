@@ -190,10 +190,12 @@ class PlayTest(unittest.TestCase):
         self.assertNotIn("fetch(", js)
 
     def test_round_two_in_the_browser(self):
+        if os.environ.get("PLAY_IN_BROWSER") != "1":
+            self.skipTest("slow: .github/workflows/play-test.yml runs it on pull requests, PLAY_IN_BROWSER=1 by hand")
         chrome = shutil.which("google-chrome") or shutil.which("google-chrome-stable")
         node = shutil.which("node")
         if not chrome or not node:
-            self.skipTest("Chrome and Node are needed to play the page")
+            self.fail("Chrome and Node are needed to play the page")
         out = self.built()
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))

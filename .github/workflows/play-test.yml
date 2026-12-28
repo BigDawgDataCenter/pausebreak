@@ -1,0 +1,26 @@
+name: Play Fair Game
+
+# Plays /play/ in a real browser. It takes a while, so it runs on pull requests that touch the game
+# and by hand, never before a deploy (pages.yml runs every other test).
+
+on:
+  pull_request:
+    paths: ["src/play/**", "src/assets/play/**", "src/assets/js/play.js", "src/assets/css/play.css", "src/assets/css/site.css",
+            "data/fair-game.json", "scripts/build.py", "tests/test_play.py", "tests/play_round_two.mjs", ".github/workflows/play-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: python3 -m unittest -v tests.test_play
+        env:
+          PLAY_IN_BROWSER: "1"
