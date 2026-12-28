@@ -9,9 +9,9 @@ name: Deploy the points server
 on:
   push:
     branches: [main]
-    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json"]
+    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json", "data/shows.json"]
   pull_request:
-    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json"]
+    paths: ["control/**", ".github/workflows/control.yml", "data/stream.json", "data/shows.json"]
   workflow_dispatch:
 
 permissions:

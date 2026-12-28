@@ -34,9 +34,12 @@ or show's names, logos, characters or art.
   they are listed by video id in `data/shows.json`. Shorts and trailers stay out.
 - `src/assets/js/site.js` does only what depends on the clock: day or night, the
   countdown, tonight's guide, "new" badges, the uptime bars, and the TV player.
-- No cookies, no storage, no trackers, nothing from another site until a visitor presses
-  play (then the episode loads from youtube-nocookie.com). The live page is the one
-  exception, see below. Each page's
+  After it draws the episode list that came with the page, it asks the points server
+  (`GET /api/episodes`) for anything newer. If that server or YouTube is down, the
+  page keeps the list it already drew.
+- No cookies, no storage, no trackers. YouTube loads only when a visitor presses
+  play (then the episode loads from youtube-nocookie.com). The live page also asks
+  decapi.me whether we are on air, see below. Each page's
   Content-Security-Policy allows exactly its one inline script.
 
 ```
@@ -102,7 +105,9 @@ What shows when somebody shares a page is `src/assets/img/share-<name>.jpg`, 120
 
 `.github/workflows/pages.yml` builds and deploys to GitHub Pages on every push to `main`,
 and checks YouTube right after each 6 PM drop (Monday to Thursday) plus a few times a day.
-A scheduled run only deploys when the episode list changed. Asset links carry `?v=<commit>`
+A scheduled run only deploys when the episode list changed. GitHub's timers can lag, so
+the points server also reads the same YouTube feeds, keeps the last good copy, and asks
+YouTube at most once every two minutes. Asset links carry `?v=<commit>`
 because GitHub Pages lets browsers keep files for ten minutes.
 
 ## Adding a block

@@ -1,7 +1,8 @@
 /* Pause Break: the page script.
    By day the site is the BigDaddy Data Center status page. At 6 PM Eastern somebody presses
    Pause/Break, the data center pauses and the backup feed (the cartoons) runs until 6 AM.
-   No cookies, no storage, no network requests of its own. YouTube loads only when you press play. */
+   No cookies, no storage. After the page draws the episode list it already has, it may ask
+   our points server for anything newer. YouTube loads only when you press play. */
 (() => {
   'use strict';
 
@@ -103,6 +104,10 @@
     const wd = WD[dowOf(n)];
     return `${wd.charAt(0)}${wd.slice(1).toLowerCase()} ${MON[p.mo - 1]} ${p.d}`;
   }
+  function airedText(ms) {
+    const e = et(ms);
+    return `${MON[e.mo - 1]} ${e.d}, ${e.y}`;
+  }
   function ymdOf(n) {
     const p = dayParts(n);
     return `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
@@ -111,17 +116,143 @@
   /* ---------- shows and episodes ---------- */
   const SHOWS = DATA.shows.slice().sort((a, b) => a.ch - b.ch);
   const SHOW = Object.fromEntries(SHOWS.map((s) => [s.key, s]));
-  const EPS = DATA.episodes
+  let EPS = DATA.episodes
     .filter((ep) => SHOW[ep.show])
     .map((ep) => Object.assign({}, ep, { t: Date.parse(ep.published) }))
     .filter((ep) => !Number.isNaN(ep.t))
     .sort((a, b) => b.t - a.t);
   const BY_ID = {};
   const LATEST = {};
-  for (const ep of EPS) {
-    ep.night = nightOf(ep.t);
-    BY_ID[ep.id] = ep;
-    if (!LATEST[ep.show]) LATEST[ep.show] = ep;
+  function indexEpisodes() {
+    for (const key of Object.keys(BY_ID)) delete BY_ID[key];
+    for (const key of Object.keys(LATEST)) delete LATEST[key];
+    EPS.sort((a, b) => b.t - a.t);
+    for (const ep of EPS) {
+      ep.night = nightOf(ep.t);
+      BY_ID[ep.id] = ep;
+      if (!LATEST[ep.show]) LATEST[ep.show] = ep;
+    }
+  }
+  indexEpisodes();
+  const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+  function mergeNewer(list) {
+    const incoming = [];
+    for (const raw of list) {
+      if (!raw || typeof raw !== 'object') continue;
+      const id = String(raw.id || '');
+      const show = String(raw.show || '');
+      if (!ID_RE.test(id) || !SHOW[show] || BY_ID[id]) continue;
+      const published = String(raw.published || '');
+      const t = Date.parse(published);
+      const title = String(raw.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!title || Number.isNaN(t)) continue;
+      incoming.push({ id, show, title, published, t, ep: Number(raw.ep) });
+    }
+    if (!incoming.length) return false;
+    incoming.sort((a, b) => a.t - b.t);
+    for (const ep of incoming) {
+      // The server counts only what YouTube's feed still shows, so its number can be one we already have.
+      const used = EPS.filter((e) => e.show === ep.show).map((e) => e.ep || 0);
+      if (!Number.isInteger(ep.ep) || ep.ep < 1 || used.includes(ep.ep)) ep.ep = Math.max(0, ...used) + 1;
+      EPS.push(ep);
+      BY_ID[ep.id] = ep;
+    }
+    indexEpisodes();
+    return true;
+  }
+  function refreshDrawn() {
+    for (const card of $$('.inc[data-show]')) {
+      const ep = LATEST[card.dataset.show];
+      if (!ep) continue;
+      const play = $('.inc__play', card);
+      if (play) {
+        play.href = watchUrl(ep);
+        play.dataset.play = ep.id;
+        play.setAttribute('aria-label', `${SHOW[ep.show].name}. Play episode ${ep.ep}: ${ep.title}`);
+      }
+      const latest = $('.inc__latest', card);
+      if (latest) latest.replaceChildren(`EP ${ep.ep}: `, h('b', { text: ep.title }));
+      const code = $('.inc__code', card);
+      if (code) setText(code, `${incCode(ep)} · RECURRING`);
+    }
+    for (const row of $$('.showrow')) {
+      const key = (row.id || '').replace(/^show-/, '');
+      const ep = LATEST[key];
+      if (!ep) continue;
+      const latest = $('.showrow__meta b', row);
+      if (latest) setText(latest, ep.title);
+      const play = $('.play-btn', row);
+      if (play) {
+        play.href = watchUrl(ep);
+        play.dataset.play = ep.id;
+        play.setAttribute('aria-label', `Play the latest ${SHOW[key].name}: ${ep.title}`);
+      }
+    }
+    const framePlay = $('.frame__play');
+    if (framePlay && EPS[0]) {
+      const ep = EPS[0];
+      framePlay.href = watchUrl(ep);
+      framePlay.dataset.play = ep.id;
+      const now = $('.tvline__now');
+      if (now) now.replaceChildren('NEWEST: ', h('em', { text: SHOW[ep.show].name }), ` · EP ${ep.ep}`);
+    }
+    const archive = $('#archive tbody');
+    if (archive) {
+      const have = new Set($$('.archive__link', archive).map((a) => (a.getAttribute('href') || '').split('/').filter(Boolean).pop()));
+      const extra = [];
+      for (const ep of EPS) {
+        if (!SHOW[ep.show] || have.has(ep.id) || !$$('.showrow').some((row) => row.id === `show-${ep.show}`)) continue;
+        extra.push(ep);
+      }
+      for (const ep of extra.reverse()) {
+        archive.prepend(h('tr', {},
+          h('td', { class: 'archive__code', text: incCode(ep) }),
+          h('td', { class: 'archive__title' }, h('a', { class: 'archive__link', href: watchUrl(ep), 'data-play': ep.id, text: ep.title })),
+          h('td', { class: 'archive__show', text: SHOW[ep.show].name }),
+          h('td', { class: 'archive__date' }, h('time', { datetime: ep.published, text: airedText(ep.t) })),
+          h('td', {}, h('a', { class: 'play-btn', href: watchUrl(ep), 'data-play': ep.id, 'aria-label': `Play ${ep.title}, ${SHOW[ep.show].name} episode ${ep.ep}`, text: 'Play' }))));
+      }
+      $$('#archive tbody tr').forEach((tr, i) => tr.classList.toggle('is-extra', i >= 12));
+      const more = $('#archive-more');
+      if (more) {
+        const n = $$('#archive tbody tr').length;
+        more.dataset.more = `Show all ${n} episodes`;
+        if (more.getAttribute('aria-expanded') !== 'true') more.textContent = more.dataset.more;
+        more.hidden = n <= 12;
+      }
+    }
+    const vtr = $('.mon__vtr');
+    if (vtr && EPS[0]) {
+      const ep = EPS[0];
+      vtr.href = watchUrl(ep);
+      vtr.dataset.play = 'latest';
+      vtr.setAttribute('aria-label', `Play the newest Pause Break episode: ${ep.title}, ${SHOW[ep.show].name}`);
+      setText($('.mon__ep', vtr), `${SHOW[ep.show].name} · EP ${ep.ep}`);
+      setText($('.mon__title', vtr), ep.title);
+    }
+    for (const el of $$('[data-play="latest"]')) {
+      if (el.tagName === 'A' && EPS[0]) el.href = watchUrl(EPS[0]);
+    }
+  }
+  let askedAt = 0;
+  const ASK_EVERY = 10 * 60000; // an open tab asks again, so it gets the 6 PM drop too
+  async function loadNewer() {
+    askedAt = Date.now();
+    const api = String(DATA.control || '').replace(/\/$/, '');
+    if (!api) return;
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch(`${api}/api/episodes`, { signal: ctl.signal, credentials: 'omit' });
+      clearTimeout(timer);
+      if (!r.ok) return;
+      const body = await r.json();
+      if (!body || !Array.isArray(body.episodes)) return;
+      if (mergeNewer(body.episodes)) {
+        refreshDrawn();
+        render(Date.now());
+      }
+    } catch (err) { /* the list already on the page stays */ }
   }
   const byChannel = (a, b) => SHOW[a.show].ch - SHOW[b.show].ch;
   const chText = (s) => `CH ${pad(s.ch)}`;
@@ -795,6 +926,7 @@
       return;
     }
     const minute = Math.floor(now / 60000);
+    if (now - askedAt >= ASK_EVERY && !document.hidden && !(tv && tv.open)) loadNewer();
     if (minute !== lastMinute) {
       lastMinute = minute;
       render(now);
@@ -805,6 +937,7 @@
 
   render(Date.now());
   lastMinute = Math.floor(Date.now() / 60000);
+  loadNewer();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 })();
