@@ -171,17 +171,18 @@
       "from": "2027-01-08",
       "to": "2027-01-08",
       "time": "20:00",
-      "minutes": 8,
+      "minutes": 11,
       "where": "Twitch",
       "href": "twitch",
       "title": "Made by Tyler: Word Kettle",
       "note": "The Steelman cast plays a new word game. First time anywhere.",
       "line": "No debate that night. The Steelman cast plays Word Kettle, a word game Tyler made: guess the word before the kettle runs dry. It is pre-recorded, so Twitch labels it [Rerun].",
       "rundown": [
-        {"at": 0, "seg": "Made by Tyler", "src": "VTR", "note": "Three in the morning. A kettle sits where the gavel usually is."},
-        {"at": 1, "seg": "Word Kettle", "src": "VTR", "note": "Seven pours to find the word. You get time to guess first."},
-        {"at": 5, "seg": "Three words from far away", "src": "VTR", "note": "Spanish, Korean and Chinese, with the studio cat."},
-        {"at": 6, "seg": "The last word", "src": "VTR", "note": "Barb against Clyde."}
+        {"at": 0, "seg": "The kettle warms up", "src": "GFX", "note": "Three minutes, six scrambled words. Say them in chat."},
+        {"at": 3, "seg": "Made by Tyler", "src": "VTR", "note": "Three in the morning. A kettle sits where the gavel usually is."},
+        {"at": 4, "seg": "Word Kettle", "src": "VTR", "note": "Seven pours to find the word. You get time to guess first."},
+        {"at": 8, "seg": "Three words from far away", "src": "VTR", "note": "Spanish, Korean and Chinese, with the studio cat."},
+        {"at": 9, "seg": "The last word", "src": "VTR", "note": "Barb against Clyde."}
       ]
     },
     {
