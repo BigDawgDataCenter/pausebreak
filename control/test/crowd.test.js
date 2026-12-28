@@ -418,6 +418,8 @@ test('who threatened to send the police: the words and the report wait for a per
   assert.deepEqual(C.read().people.map((p) => p.login), ['bob']); // it makes nobody a viewer
   send({ reports: [{ ...swat, report: 'better words', did: 'nonsense' }] }); // after a restart he sends them again
   assert.deepEqual(C.read().reports.map((r) => [r.report, r.did]), [['better words', 'ban_failed']]);
+  send({ reports: [{ ...swat, did: 'timeout' }] }); // it may have been a joke: ten minutes, and Tyler decides
+  assert.equal(C.read().reports[0].did, 'timeout');
   send({ reports: [{ ...swat, at: SHOW, text: 'x'.repeat(900), report: `a\r\nb\u0007${'y'.repeat(3000)}` }] });
   assert.deepEqual([C.read().reports[0].text.length, C.read().reports[0].report.length, C.read().reports[0].report.slice(0, 4)], [500, 2000, 'a\nb ']);
   assert.ok(C.due() <= SHOW - 60000 + 90 * DAY);
