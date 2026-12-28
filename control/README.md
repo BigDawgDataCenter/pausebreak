@@ -2,6 +2,8 @@
 
 The points server for PauseBreakTV: chat points, redemptions, the leaderboard, Twitch login for
 the points desk (`/redeem/` on the site) and the live feed for the OBS overlay (`/overlay/`).
+It also keeps a public list of the newest episodes (`GET /api/episodes`) from the same YouTube
+feeds the site uses, asks YouTube at most once every two minutes, and keeps the last good copy.
 A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
 
 - `src/rewards.js`: the menu (costs, cooldowns) and how points are earned. Change it here.
@@ -10,6 +12,7 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
   What is kept and for how long is at the top of that file and, for viewers, on `src/privacy/index.html`: change both.
 - `src/docket.js`: arguments people hand in on `/argue/` for Steelman: the limits, what is refused, and when each one is deleted.
   It takes nothing until the owner opens it on the points desk. Same rule: what is kept is written there and on the privacy page.
+- `src/episodes.js`: the public episode list. Same title rules as `scripts/refresh_episodes.py`. Shorts and trailers stay out.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
 - Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
   `TWITCH_ID_URL`, `TWITCH_API_URL` and `DECAPI_URL` point it at a fake Twitch for tests.

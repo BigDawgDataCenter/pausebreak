@@ -1,7 +1,8 @@
 /* Pause Break: the page script.
    By day the site is the BigDaddy Data Center status page. At 6 PM Eastern somebody presses
    Pause/Break, the data center pauses and the backup feed (the cartoons) runs until 6 AM.
-   No cookies, no storage, no network requests of its own. YouTube loads only when you press play. */
+   No cookies, no storage. After the page draws the episode list it already has, it may ask
+   our points server for anything newer. YouTube loads only when you press play. */
 (() => {
   'use strict';
 
@@ -103,6 +104,10 @@
     const wd = WD[dowOf(n)];
     return `${wd.charAt(0)}${wd.slice(1).toLowerCase()} ${MON[p.mo - 1]} ${p.d}`;
   }
+  function airedText(ms) {
+    const e = et(ms);
+    return `${MON[e.mo - 1]} ${e.d}, ${e.y}`;
+  }
   function ymdOf(n) {
     const p = dayParts(n);
     return `${p.y}-${pad(p.mo)}-${pad(p.d)}`;
@@ -111,17 +116,158 @@
   /* ---------- shows and episodes ---------- */
   const SHOWS = DATA.shows.slice().sort((a, b) => a.ch - b.ch);
   const SHOW = Object.fromEntries(SHOWS.map((s) => [s.key, s]));
-  const EPS = DATA.episodes
+  let EPS = DATA.episodes
     .filter((ep) => SHOW[ep.show])
     .map((ep) => Object.assign({}, ep, { t: Date.parse(ep.published) }))
     .filter((ep) => !Number.isNaN(ep.t))
     .sort((a, b) => b.t - a.t);
   const BY_ID = {};
   const LATEST = {};
-  for (const ep of EPS) {
-    ep.night = nightOf(ep.t);
-    BY_ID[ep.id] = ep;
-    if (!LATEST[ep.show]) LATEST[ep.show] = ep;
+  function indexEpisodes() {
+    for (const key of Object.keys(BY_ID)) delete BY_ID[key];
+    for (const key of Object.keys(LATEST)) delete LATEST[key];
+    EPS.sort((a, b) => b.t - a.t);
+    for (const ep of EPS) {
+      ep.night = nightOf(ep.t);
+      BY_ID[ep.id] = ep;
+      if (!LATEST[ep.show]) LATEST[ep.show] = ep;
+    }
+  }
+  indexEpisodes();
+  const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+  function mergeNewer(list) {
+    const incoming = [];
+    for (const raw of list) {
+      if (!raw || typeof raw !== 'object') continue;
+      const id = String(raw.id || '');
+      const show = String(raw.show || '');
+      if (!ID_RE.test(id) || !SHOW[show] || BY_ID[id]) continue;
+      const published = String(raw.published || '');
+      const t = Date.parse(published);
+      const title = String(raw.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!title || Number.isNaN(t)) continue;
+      incoming.push({ id, show, title, published, t, ep: Number(raw.ep) });
+    }
+    if (!incoming.length) return false;
+    incoming.sort((a, b) => a.t - b.t);
+    for (const ep of incoming) {
+      // The server counts only what YouTube's feed still shows, so its number can be one we already have.
+      const used = EPS.filter((e) => e.show === ep.show).map((e) => e.ep || 0);
+      if (!Number.isInteger(ep.ep) || ep.ep < 1 || used.includes(ep.ep)) ep.ep = Math.max(0, ...used) + 1;
+      EPS.push(ep);
+      BY_ID[ep.id] = ep;
+    }
+    indexEpisodes();
+    return true;
+  }
+  function refreshDrawn() {
+    for (const card of $$('.inc[data-show]')) {
+      const ep = LATEST[card.dataset.show];
+      if (!ep) continue;
+      const play = $('.inc__play', card);
+      if (play) {
+        play.href = watchUrl(ep);
+        play.dataset.play = ep.id;
+        play.setAttribute('aria-label', `${SHOW[ep.show].name}. Play episode ${ep.ep}: ${ep.title}`);
+      }
+      const latest = $('.inc__latest', card);
+      if (latest) latest.replaceChildren(`▶ Play Ep ${ep.ep} · `, h('b', { text: ep.title }));
+      const code = $('.inc__code', card);
+      if (code) setText(code, `${incCode(ep)} · RECURRING`);
+    }
+    for (const row of $$('.showrow')) {
+      const key = (row.id || '').replace(/^show-/, '');
+      const ep = LATEST[key];
+      if (!ep) continue;
+      const [, latest, code, count] = $$('.showrow__meta > span', row); // HOST, LATEST, code and day, count
+      if (count) { // a show without an episode has fewer lines
+        latest.replaceChildren('LATEST: ', h('b', { text: ep.title }));
+        setText(code, `${incCode(ep)} · ${airedText(ep.t).split(',')[0]}`);
+        const n = EPS.filter((e) => e.show === key).length;
+        setText(count, `${n} episode${n === 1 ? '' : 's'} on file · RECURRING`);
+      }
+      const play = $('.play-btn', row);
+      if (play) {
+        play.href = watchUrl(ep);
+        play.dataset.play = ep.id;
+        play.setAttribute('aria-label', `Play the latest ${SHOW[key].name}: ${ep.title}`);
+      }
+    }
+    const framePlay = $('.frame__play');
+    if (framePlay && EPS[0]) {
+      const ep = EPS[0];
+      framePlay.href = watchUrl(ep);
+      framePlay.dataset.play = ep.id;
+      framePlay.setAttribute('aria-label', `Play the newest episode: ${ep.title}, ${SHOW[ep.show].name} episode ${ep.ep}`);
+      const pic = $('.frame img');
+      const same = $(`#show-${ep.show} .showrow__pic img`);
+      if (pic && same && !pic.getAttribute('src').includes(`show-${ep.show}-`)) {
+        const file = /show-[a-z0-9_]+-(\d+)\.webp/g;
+        for (const name of ['srcset', 'src']) pic.setAttribute(name, pic.getAttribute(name).replace(file, `show-${ep.show}-$1.webp`));
+        pic.alt = same.alt;
+        setText($('.frame__osd'), chText(SHOW[ep.show]));
+      }
+      setText($('.tvline__ch'), `${chText(SHOW[ep.show])} · ${airedText(ep.t).split(',')[0].toUpperCase()}`);
+      const now = $('.tvline__now');
+      if (now) now.replaceChildren('NEWEST: ', h('em', { text: SHOW[ep.show].name }), ` · EP ${ep.ep}`);
+    }
+    const archive = $('#archive tbody');
+    if (archive) {
+      const have = new Set($$('.play-btn', archive).map((a) => a.dataset.play));
+      const extra = [];
+      for (const ep of EPS) {
+        if (!SHOW[ep.show] || have.has(ep.id) || !$$('.showrow').some((row) => row.id === `show-${ep.show}`)) continue;
+        extra.push(ep);
+      }
+      for (const ep of extra.reverse()) {
+        archive.prepend(h('tr', {},
+          h('td', { class: 'archive__code', text: incCode(ep) }),
+          h('td', { class: 'archive__title' }, h('a', { class: 'archive__link', href: watchUrl(ep), 'data-play': ep.id, text: ep.title })),
+          h('td', { class: 'archive__show', text: SHOW[ep.show].name }),
+          h('td', { class: 'archive__date' }, h('time', { datetime: ep.published, text: airedText(ep.t) })),
+          h('td', {}, h('a', { class: 'play-btn', href: watchUrl(ep), 'data-play': ep.id, 'aria-label': `Play ${ep.title}, ${SHOW[ep.show].name} episode ${ep.ep}`, text: 'Play' }))));
+      }
+      $$('#archive tbody tr').forEach((tr, i) => tr.classList.toggle('is-extra', i >= 12));
+      const more = $('#archive-more');
+      if (more) {
+        const n = $$('#archive tbody tr').length;
+        more.dataset.more = `Show all ${n} episodes`;
+        if (more.getAttribute('aria-expanded') !== 'true') more.textContent = more.dataset.more;
+        more.hidden = n <= 12;
+      }
+    }
+    const vtr = $('.mon__vtr');
+    if (vtr && EPS[0]) {
+      const ep = EPS[0];
+      vtr.href = watchUrl(ep);
+      vtr.dataset.play = 'latest';
+      vtr.setAttribute('aria-label', `Play the newest Pause Break episode: ${ep.title}, ${SHOW[ep.show].name}`);
+      setText($('.mon__ep', vtr), `${SHOW[ep.show].name} · EP ${ep.ep}`);
+      setText($('.mon__title', vtr), `▶ Play ${ep.title}`);
+    }
+    for (const el of $$('[data-play="latest"]')) {
+      if (el.tagName === 'A' && EPS[0]) el.href = watchUrl(EPS[0]);
+    }
+  }
+  let askedAt = 0;
+  const ASK_EVERY = 10 * 60000; // an open tab asks again, so it gets the 6 PM drop too
+  async function loadNewer() {
+    askedAt = Date.now();
+    const api = String(DATA.control || '').replace(/\/$/, '');
+    if (!api) return;
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch(`${api}/api/episodes`, { signal: ctl.signal, credentials: 'omit' });
+      clearTimeout(timer);
+      if (!r.ok) return;
+      const body = await r.json();
+      if (!body || !Array.isArray(body.episodes)) return;
+      if (mergeNewer(body.episodes)) {
+        refreshDrawn();
+        render(Date.now());
+      }
+    } catch (err) { /* the list already on the page stays */ }
   }
   const byChannel = (a, b) => SHOW[a.show].ch - SHOW[b.show].ch;
   const chText = (s) => `CH ${pad(s.ch)}`;
@@ -133,7 +279,6 @@
   /* ---------- this week's board (data/stream.json), all Eastern ---------- */
   const BOARD = DATA.board || [];
   const DATED = BOARD.filter((item) => item.from);
-  const SOMEDAY = BOARD.find((item) => !item.from) || null; // "more soon": it never names a day
   const onTwitch = (item) => item.where === 'Twitch';
 
   /* what the board has for night n, earliest first */
@@ -240,7 +385,7 @@
     return h('a', { class: 'guide__row', href: item.url },
       h('span', { class: 'guide__label', text: on ? 'NOW' : boardHour(item) }),
       h('span', { class: 'guide__show', text: item.title }),
-      h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW' : `ON ${item.where.toUpperCase()}` }),
+      h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW ↗' : `ON ${item.where.toUpperCase()} ↗` }),
       item.note ? h('span', { class: 'guide__ep', text: item.note }) : null);
   }
   /* what is on Twitch right now, if anything */
@@ -255,11 +400,12 @@
     setText('#watch-label', live ? 'Watch on Twitch' : "Watch tonight's block");
   }
   function nextRow(next, now) {
-    if (!next && !SOMEDAY) return null;
-    return h('div', { class: 'guide__row guide__row--next' },
-      h('span', { class: 'guide__label', text: next ? WD[dowOf(next.n)] : 'SOON' }),
-      h('span', { class: 'guide__show', text: next ? next.items.map((item) => item.title).join(' + ') : SOMEDAY.title }),
-      h('span', { class: 'guide__tag', text: next ? whenText(next.n, now, next.items[0]) : 'NO DATE YET' }));
+    if (!next) return null;
+    const item = next.items[0];
+    return h('a', { class: 'guide__row guide__row--next', href: '#schedule' },
+      h('span', { class: 'guide__label', text: WD[dowOf(next.n)] }),
+      h('span', { class: 'guide__show', text: item.title }),
+      h('span', { class: 'guide__tag', text: `${whenText(next.n, now, item)} · See schedule` }));
   }
 
   function renderNight(now) {
@@ -286,7 +432,7 @@
         : [`The servers come back at ${ENDS_AT}. Or `, btn, '.']));
     }
     setText('#strip-night-state', forced ? 'ALL SERVERS PAUSED BY HAND' : `ALL SERVERS PAUSED SINCE ${AIR_AT_LONG}`);
-    setText('#strip-night-feed', forced ? 'BACKUP FEED: EARLY' : g.fresh ? 'BACKUP FEED: ON AIR' : 'BACKUP FEED: RERUNS');
+    setText('#strip-night-feed', forced ? 'CARTOONS: EARLY' : g.fresh ? 'CARTOONS: ON AIR' : 'CARTOONS: RERUNS');
   }
 
   function renderDay(now) {
@@ -356,6 +502,45 @@
   }
 
   const BOARD_TAG = { tonight: 'TONIGHT', on: 'ON NOW', out: 'OUT NOW', again: 'BACK TOMORROW' };
+  const boardTag = (item, state) => (PAGE === 'live' && state === 'on' && onTwitch(item) && document.body.dataset.live !== 'on' ? 'SCHEDULED' : (BOARD_TAG[state] || ''));
+  function episodeForRow(key, item) {
+    if (!item.from) return null;
+    const last = item.to || item.from;
+    return EPS.find((ep) => ep.show === key && ymdOf(ep.night) >= item.from && ymdOf(ep.night) <= last) || null;
+  }
+  function fillLineupShows(row, item) {
+    const box = $('.lineup__shows', row);
+    if (!box || item.where !== 'YouTube' || !(item.shows || []).length || !item.from) return;
+    // only when an episode came out: a rebuild every minute would drop the keyboard's place
+    const out = item.shows.map((key) => (episodeForRow(key, item) || {}).id || '').join();
+    if (box.dataset.out === out) return;
+    box.dataset.out = out;
+    const bits = [];
+    item.shows.forEach((key, i) => {
+      const show = SHOW[key];
+      if (!show) return;
+      if (i) bits.push(i === item.shows.length - 1 ? ' and ' : ', ');
+      const ep = episodeForRow(key, item);
+      bits.push(ep ? h('a', { class: 'episode', href: watchUrl(ep), 'data-play': ep.id, text: show.name }) : show.name);
+    });
+    box.replaceChildren(...bits);
+  }
+  function fillSchedShows(row, item) {
+    const box = $('.sched__show', row);
+    if (!box || item.where !== 'YouTube' || !(item.shows || []).length || !item.from) return;
+    const out = item.shows.map((key) => (episodeForRow(key, item) || {}).id || '').join();
+    if (box.dataset.out === out) return;
+    box.dataset.out = out;
+    const bits = [];
+    item.shows.forEach((key, i) => {
+      const show = SHOW[key];
+      if (!show) return;
+      if (i) bits.push(i === item.shows.length - 1 ? ' and ' : ', ');
+      const ep = episodeForRow(key, item);
+      bits.push(ep ? h('a', { class: 'episode', href: watchUrl(ep), 'data-play': ep.id, text: show.name }) : show.name);
+    });
+    box.replaceChildren(...bits);
+  }
   function renderBoard(now) {
     for (const row of $$('[data-board]')) {
       const item = BOARD[Number(row.dataset.board)];
@@ -363,7 +548,9 @@
       const state = boardState(item, now);
       row.classList.toggle('is-today', state in BOARD_TAG);
       row.classList.toggle('is-done', state === 'done');
-      setText($('[data-board-tag]', row), BOARD_TAG[state] || '');
+      setText($('[data-board-tag]', row), boardTag(item, state));
+      fillLineupShows(row, item);
+      fillSchedShows(row, item);
     }
     if (DATED.every((item) => boardState(item, now) === 'done')) {
       setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
@@ -594,7 +781,8 @@
   const tvEls = tv && {
     screen: $('.tv__screen', tv), poster: $('.tv__poster', tv), stat: $('.tv__static', tv), osd: $('.tv__osd', tv),
     code: $('.tv__code', tv), title: $('.tv__title', tv), show: $('.tv__show', tv),
-    watch: $('[data-tv-link="watch"]', tv), list: $('[data-tv-link="list"]', tv)
+    watch: $('[data-tv-link="watch"]', tv), list: $('[data-tv-link="list"]', tv),
+    nosignal: $('.tv__nosignal', tv)
   };
   let channels = [];
   let chIndex = 0;
@@ -603,6 +791,10 @@
   let osdTimer = 0;
   let stopTvNoise = null;
   let frame = null;
+  let savedEpisode = null;
+  function showNoSignal(on) {
+    if (tvEls && tvEls.nosignal) tvEls.nosignal.hidden = !on;
+  }
 
   function staticOn() {
     tvEls.stat.classList.add('is-on');
@@ -628,6 +820,7 @@
     chIndex = ((i % channels.length) + channels.length) % channels.length;
     const s = SHOW[channels[chIndex]];
     const pick = ep || LATEST[s.key];
+    savedEpisode = pick;
     setText(tvEls.code, `${incCode(pick)} · ${chText(s)}`);
     setText(tvEls.title, pick.title);
     setText(tvEls.show, `${s.name}, episode ${pick.ep}. ${s.line}`);
@@ -638,6 +831,12 @@
     showOSD(chText(s));
     staticOn();
     clearTimeout(tuneTimer);
+    showNoSignal(false);
+    if (navigator.onLine === false) {
+      staticOff();
+      showNoSignal(true);
+      return;
+    }
     tuneTimer = setTimeout(() => {
       frame = h('iframe', {
         src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pick.id)}?autoplay=1&rel=0&playsinline=1`,
@@ -669,6 +868,7 @@
       clearTimeout(osdTimer);
       dropFrame();
       staticOff();
+      showNoSignal(false);
       tvEls.osd.classList.remove('is-on');
       if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
       opener = null;
@@ -736,6 +936,9 @@
       tune(chIndex - 1);
     } else if (el.dataset.tv === 'close') {
       closeTV();
+    } else if (el.dataset.tv === 'retry') {
+      tune(chIndex, savedEpisode);
+      if (tvEls.nosignal.hidden) $('[data-tv="up"]', tv).focus({ preventScroll: true }); // the button they pressed is gone
     }
   });
 
@@ -795,6 +998,7 @@
       return;
     }
     const minute = Math.floor(now / 60000);
+    if (now - askedAt >= ASK_EVERY && !document.hidden && !(tv && tv.open)) loadNewer();
     if (minute !== lastMinute) {
       lastMinute = minute;
       render(now);
@@ -805,6 +1009,10 @@
 
   render(Date.now());
   lastMinute = Math.floor(Date.now() / 60000);
+  loadNewer();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  root.dataset.ready = ''; // without this the head's script takes data-js away again (build.py, FALLBACK)
+  // a form whose own script never came gives its place to the note that says so (argue.css)
+  window.addEventListener('load', () => { if ($('[data-form][data-wait]')) root.dataset.formDead = ''; });
 })();

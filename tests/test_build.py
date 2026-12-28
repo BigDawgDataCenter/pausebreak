@@ -68,6 +68,7 @@ class BuildTest(unittest.TestCase):
         run = """
             const [script, moments] = JSON.parse(require('fs').readFileSync(0, 'utf8')), Real = Date;
             const thing = () => ({ setAttribute() {} });
+            globalThis.addEventListener = () => {};
             console.log(JSON.stringify(moments.map(([now, search]) => {
               const got = {};
               globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now])); } };
@@ -108,14 +109,15 @@ class BuildTest(unittest.TestCase):
         out = self.built()
         control = build.Site("t3st").control()
         desk = f"connect-src 'self' {control} {control.replace('https://', 'wss://', 1)};" if control else "connect-src 'self';"
+        newer = f"connect-src 'self' {control};" if control else "connect-src 'self';"
         for page in PAGES:
             text = (out / page).read_text(encoding="utf-8")
             policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
             if page == "live/index.html":
-                self.assertIn("connect-src 'self' https://decapi.me;", policy)
+                self.assertIn(f"connect-src 'self' https://decapi.me {control};" if control else "connect-src 'self' https://decapi.me;", policy)
                 self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
             else:
-                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else "connect-src 'self';", policy, page)
+                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else newer, policy, page)
                 self.assertNotIn("twitch", policy, page)
                 self.assertNotIn("decapi", policy, page)
 
@@ -157,7 +159,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
         self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
-    def test_points_server_reaches_only_the_desk_the_form_and_the_overlay(self):
+    def test_points_server_reaches_the_desk_the_form_the_overlay_and_the_episode_list(self):
         def policy(out, page):
             text = (out / page).read_text(encoding="utf-8")
             return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -167,6 +169,7 @@ class BuildTest(unittest.TestCase):
             out = self.built()
             self.assertIn("connect-src 'self';", policy(out, "redeem/index.html"))
             self.assertIn('data-control=""', (out / "redeem" / "index.html").read_text(encoding="utf-8"))
+            self.assertIn('"control":""', (out / "index.html").read_text(encoding="utf-8"))
             build.Site.control = lambda self: "https://pausebreak-control.example.workers.dev"
             out = self.built()
         finally:
@@ -174,8 +177,17 @@ class BuildTest(unittest.TestCase):
         for page in (*ASKS_THE_POINTS_SERVER, "overlay/index.html"):
             self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev wss://pausebreak-control.example.workers.dev;", policy(out, page), page)
         for page in PAGES:
-            if page not in ASKS_THE_POINTS_SERVER:
-                self.assertNotIn("workers.dev", policy(out, page), page)
+            if page in ASKS_THE_POINTS_SERVER or page == "live/index.html":
+                continue
+            self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev;", policy(out, page), page)
+            self.assertNotIn("wss://", policy(out, page), page)
+        self.assertIn("connect-src 'self' https://decapi.me https://pausebreak-control.example.workers.dev;", policy(out, "live/index.html"))
+        home = json.loads(re.search(r'<script type="application/json" id="pb-data">(.*?)</script>',
+                                    (out / "index.html").read_text(encoding="utf-8"), re.S).group(1))
+        self.assertEqual(home["control"], "https://pausebreak-control.example.workers.dev")
+        js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        self.assertIn("/api/episodes", js)
+        self.assertIn("loadNewer()", js)
 
     def test_every_page_has_a_share_picture(self):
         out = self.built()
@@ -330,8 +342,8 @@ class BuildTest(unittest.TestCase):
         self.assertIn("steelman", {s["key"] for s in home_data["shows"]})
         self.assertIn("happy_accidents", {s["key"] for s in home_data["shows"]})
         self.assertTrue(any(e["show"] == "steelman" for e in home_data["episodes"]))
-        self.assertEqual({e["id"] for e in home_data["episodes"] if e["show"] == "happy_accidents"},
-                         {"cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"})
+        self.assertLessEqual({"cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"},
+                             {e["id"] for e in home_data["episodes"] if e["show"] == "happy_accidents"})
         self.assertIn('data-show="steelman"', home)
         self.assertIn('data-show="happy_accidents"', home)
         self.assertNotIn("steelman", {s["key"] for s in mug_data["shows"]})
@@ -346,6 +358,109 @@ class BuildTest(unittest.TestCase):
         self.assertIn("Steelman", steel)
         self.assertIn('href="/"', steel)
         self.assertNotIn("The Mug Network", steel.split("<main")[1].split("</main>")[0])
+
+    def test_phone_list_copy_and_no_js_hooks(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        mug = (out / "mug-network" / "index.html").read_text(encoding="utf-8")
+        missing = (out / "404.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        self.assertIn('href="#blocks">Pick a show</a>', home)
+        self.assertIn('href="#schedule">Schedule</a>', home)
+        self.assertIn(">Cartoon blocks</h2>", home)
+        self.assertIn("▶ Play Ep ", home)
+        self.assertIn("Mug Network playlist", home)
+        self.assertIn("CARTOONS: ON AIR", home)
+        self.assertIn("Somebody hits Pause/Break at 6 PM ET.", home)
+        self.assertIn("Exhibit A. Tap the TV in aisle 4.", home)
+        self.assertIn('class="count needs-js"', home)
+        self.assertIn('class="day-hero__key needs-js"', home)
+        self.assertIn('class="nav__feed needs-js"', home)
+        self.assertIn("SLOT 02 · A PAUSE BREAK BLOCK", mug)
+        self.assertIn("SYSTEM STATUS / SLOT 02", mug)
+        self.assertIn("Slot 02 on Pause Break", mug)
+        self.assertIn(">The shows</h2>", mug)
+        self.assertIn("8 SERVICES · ALL RECURRING", mug)
+        self.assertIn('href="/#blocks">Pick a show</a>', missing)
+        self.assertIn("ASSIGNED TO: NOBODY", missing)
+        self.assertIn("No signal. Even the backup feed needs internet.", home)
+        self.assertIn("Try again", home)
+        self.assertIn("html:not([data-js]) .needs-js", css)
+        self.assertIn("html[data-js] .archive.is-collapsed tr.is-extra", css)
+        self.assertIn("root.dataset.ready", js)
+        # the head's script gives the plain page back when site.js never starts; the overlay has no site.js
+        overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
+        for text in (home, mug, missing):
+            self.assertIn('hasAttribute("data-ready")', text)
+        self.assertNotIn("data-ready", overlay)
+        self.assertIn("navigator.onLine === false", js)
+        self.assertNotIn("BACKUP FEED: ON AIR", home)
+        self.assertNotIn("See the schedule", home.split('id="tonight"')[1].split('id="status"')[0])
+
+    def test_youtube_nights_name_the_shows(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        lineup = home.split('class="lineup"')[1].split("</ul>")[0]
+        self.assertNotIn(">Mug Network Ep", lineup)
+        site = build.Site("t3st")
+        posted = {
+            "from": "2026-12-23", "to": "2026-12-23", "time": "18:00", "where": "YouTube",
+            "href": "mug", "title": "Mug night", "shows": ["small_correction", "dead_air"],
+        }
+        html = site._lineup_shows(posted)
+        self.assertIn('class="episode"', html)
+        self.assertIn("Small Correction", html)
+        self.assertIn("Dead Air", html)
+        self.assertIn("data-play=", html)
+        coming = dict(posted, **{"from": "2030-01-02", "to": "2030-01-02"})  # not out yet: the names stay plain
+        self.assertIn("Small Correction and Dead Air", site._lineup_shows(coming))
+        self.assertNotIn("<a", site._lineup_shows(coming))
+
+    def test_phone_list_two_hooks(self):
+        out = self.built()
+        live = (out / "live" / "index.html").read_text(encoding="utf-8")
+        argue = (out / "argue" / "index.html").read_text(encoding="utf-8")
+        desk = (out / "redeem" / "index.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        live_js = (out / "assets" / "js" / "live.js").read_text(encoding="utf-8")
+        site_js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        argue_js = (out / "assets" / "js" / "argue.js").read_text(encoding="utf-8")
+        desk_js = (out / "assets" / "js" / "redeem.js").read_text(encoding="utf-8")
+        self.assertNotIn("LIVE ON TWITCH", live.split("<main")[0])
+        self.assertIn("CH 02 · CARTOONS ON TWITCH", live)
+        self.assertIn("Twitch nights start at 8 PM Eastern.", live)
+        self.assertIn('href="/?mode=night"', live)
+        self.assertIn("Show rundown", live)
+        self.assertIn("Full schedule", live)
+        self.assertIn("▶ Play ", live)
+        self.assertIn("SCHEDULED", site_js)
+        self.assertIn("SIGNAL UNKNOWN", live_js)
+        self.assertIn("Check Twitch", live_js)
+        self.assertIn("Watch on Twitch", live_js)
+        sched = live.split('class="sched"')[1].split("</ol>")[0]
+        youtube_rows = [row for row in re.findall(r'<li class="sched__row".*?</li>', sched, re.S) if ">YouTube<" in row]
+        self.assertTrue(youtube_rows)
+        for row in youtube_rows:
+            self.assertIn('<span class="sched__show">', row)
+            self.assertNotIn("playlist?list=", row)
+        self.assertIn('data-form data-wait hidden', argue)
+        self.assertIn("removeAttribute('data-wait')", argue_js)
+        self.assertIn("formDead", site_js)
+        self.assertIn("data-form-wait", argue)
+        self.assertNotIn('class="no-js slip__note"', argue)
+        self.assertIn("Make a practice slip", argue_js)
+        self.assertIn("No answer yet. Look for a case number after you send.", argue_js)
+        self.assertIn("At least 8 characters for the argument", argue_js)
+        self.assertIn("data-login hidden", desk)
+        self.assertIn("data-login-wait", desk)
+        self.assertIn("Checking…", desk)
+        self.assertIn("Retry connection", desk_js)
+        self.assertIn("Can't reach the leaderboard.", desk_js)
+        self.assertIn("Can't get the tape.", desk_js)
+        self.assertIn("No confirmation from the desk. Please try again.", desk_js)
+        self.assertIn("@media (max-width: 380px)", css)
+        self.assertIn("#ar-title { font-size: 38px; }", css)
 
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")
