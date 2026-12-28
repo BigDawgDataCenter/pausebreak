@@ -1,8 +1,13 @@
 """Tests for Fair Game (/play/). Run: python3 -m unittest discover -s tests"""
 import html
 import json
+import os
 import re
+import shutil
+import socket
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -136,6 +141,82 @@ class PlayTest(unittest.TestCase):
         self.assertIn('href="/pausebreak/assets/css/play.css?v=t3st"', page)
         self.assertIn('src="/pausebreak/assets/js/play.js?v=t3st"', page)
         self.assertIn('href="/pausebreak/argue/"', page)
+
+    def test_sideways_css_keeps_the_third_slip_reachable(self):
+        css = (ROOT / "src" / "assets" / "css" / "play.css").read_text(encoding="utf-8")
+        land = css.split("@media (orientation: landscape) and (max-height: 500px)")[1].split("@media")[0]
+        self.assertIn("overflow-y: auto", land)
+        self.assertIn("max-width: 26%", land)
+        self.assertNotRegex(css, r"\.fg-host\s*\{[^}]*width:\s*100%")
+
+    def test_scarecrow_keeps_its_own_shape(self):
+        css = (ROOT / "src" / "assets" / "css" / "play.css").read_text(encoding="utf-8")
+        host = re.search(r"\.fg-host\s*\{([^}]+)\}", css).group(1)
+        self.assertIn("aspect-ratio: 376 / 433", host)
+        self.assertNotIn("width: 100%", host)
+        self.assertRegex(host, r"width:\s*auto")
+        js = (ROOT / "src" / "assets" / "js" / "play.js").read_text(encoding="utf-8")
+        self.assertIn("translate(-50%", js)
+
+    def test_out_loud_asks_sides_and_plays_on_a_tie(self):
+        js = (ROOT / "src" / "assets" / "js" / "play.js").read_text(encoding="utf-8")
+        self.assertIn("Left says:", js)
+        self.assertIn("loud.leftSide", js)
+        self.assertIn("stuckBest", js)
+        self.assertIn("loud.left === loud.right", js)
+        self.assertIn("One more case", js)
+        self.assertNotIn("loud.turn === 0 ? 'b' : 'a'", js)
+        self.assertNotIn('loud.left > loud.right ? \'Left gets the gavel.\' : \'Right gets the gavel.\'', js)
+
+    def test_ruling_button_waits_and_air_time_comes_from_the_board(self):
+        out = self.built()
+        page = (out / "play" / "index.html").read_text(encoding="utf-8")
+        js = (out / "assets" / "js" / "play.js").read_text(encoding="utf-8")
+        self.assertIn('data-to-ruling disabled', page)
+        self.assertIn("data-air-line hidden", page)
+        self.assertNotIn("The next Steelman night goes up on the board first.", page)
+        data = json.loads(re.search(r'<script type="application/json" id="fg-data">(.*?)</script>', page, re.S).group(1))
+        self.assertIn("board", data)
+        self.assertNotIn("next", data)
+        for row in data["board"]:
+            self.assertEqual(row["where"], "Twitch")
+            self.assertIn("Steelman", row["title"])
+            self.assertTrue(row["from"] and row["time"])
+        self.assertIn("nextSteelman", js)
+        self.assertIn("paintAir", js)
+        self.assertIn("line.hidden = true", js)
+        self.assertIn("600 - (performance.now() - tappedAt)", js)
+        self.assertIn("showScarecrow(2000)", js)
+        self.assertNotIn("fetch(", js)
+
+    def test_round_two_in_the_browser(self):
+        chrome = shutil.which("google-chrome") or shutil.which("google-chrome-stable")
+        node = shutil.which("node")
+        if not chrome or not node:
+            self.skipTest("Chrome and Node are needed to play the page")
+        out = self.built()
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        server = subprocess.Popen(
+            ["python3", "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+            cwd=out, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        def stop_server():
+            server.terminate()
+            server.wait(timeout=5)
+        self.addCleanup(stop_server)
+        for _ in range(40):
+            try:
+                socket.create_connection(("127.0.0.1", port), 0.2).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        env = os.environ.copy()
+        env["FG_URL"] = f"http://127.0.0.1:{port}/play/"
+        env["FG_CHROME"] = chrome
+        subprocess.check_call([node, str(ROOT / "tests" / "play_round_two.mjs")], env=env)
 
 
 if __name__ == "__main__":

@@ -418,7 +418,14 @@ class Site:
         payload = {
             "v": self.v,
             "base": self.base,
-            "next": self.next_steelman_when(),
+            "tz": str(self.tz),
+            "board": [
+                {"from": item.get("from"), "to": item.get("to"), "time": item.get("time"),
+                 "minutes": item.get("minutes") or 0, "title": item.get("title") or "",
+                 "where": item.get("where") or ""}
+                for item in self.board
+                if item.get("from") and item.get("where") == "Twitch" and "Steelman" in str(item.get("title") or "")
+            ],
             "arguments": self.fair_game["arguments"],
             "limp_says": self.fair_game["limp_says"],
             "straw_says": self.fair_game["straw_says"],

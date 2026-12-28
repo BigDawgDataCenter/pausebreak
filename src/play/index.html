@@ -34,6 +34,7 @@ share_alt: Barb Gavel at her podium at three in the morning, next to the words H
 <link rel="apple-touch-icon" href="{{BASE}}/assets/img/icons/icon-180.png?v={{V}}">
 <link rel="preload" href="{{BASE}}/assets/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{BASE}}/assets/play/pictures/start-tall.webp?v={{V}}" as="image" type="image/webp" media="(max-width: 799px)">
+<link rel="preload" href="{{BASE}}/assets/play/pictures/start-wide.webp?v={{V}}" as="image" type="image/webp" media="(min-width: 800px)">
 <link rel="stylesheet" href="{{BASE}}/assets/css/site.css?v={{V}}">
 <link rel="stylesheet" href="{{BASE}}/assets/css/play.css?v={{V}}">
 <script id="pb-mode">{{MODE_SCRIPT}}</script>
@@ -100,7 +101,7 @@ share_alt: Barb Gavel at her podium at three in the morning, next to the words H
       <p class="fg-result__line" data-result-line></p>
       <p class="fg-result__why" data-result-why hidden></p>
       <p class="fg-result__best" data-result-best></p>
-      <button class="btn btn--go" type="button" data-to-ruling>Barb's ruling</button>
+      <button class="btn btn--go" type="button" data-to-ruling disabled>Barb's ruling</button>
     </div>
   </section>
 
@@ -124,7 +125,7 @@ share_alt: Barb Gavel at her podium at three in the morning, next to the words H
       <button class="btn btn--line" type="button" data-save>Save the card</button>
       <button class="btn btn--line" type="button" data-more>Seven more</button>
     </div>
-    <p class="fg-verdict__air">The panel does this for real: <span data-air>{{NEXT_STEELMAN}}</span></p>
+    <p class="fg-verdict__air" data-air-line hidden>The panel does this for real: <span data-air></span></p>
     <p class="fg-verdict__argue"><a href="{{BASE}}/argue/">Got a better argument? Hand it to them.</a></p>
   </section>
 

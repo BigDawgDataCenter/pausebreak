@@ -1,6 +1,4 @@
-/* Pause Break: Fair Game (/play/).
-   Seven small arguments. Pick a side, then find the other side's best case.
-   Nothing is stored. Nothing is sent. Seven more only remembers while the page is open. */
+/* Pause Break: Fair Game (/play/). */
 (() => {
   'use strict';
 
@@ -43,6 +41,10 @@
   let strawUntil = 0;
   let loud = null;
   let tick = 0;
+  let wait = 0;
+  let hostSide = false;
+  let hostGone = 0;
+  let tappedAt = 0;
 
   function say(text) {
     if (!announcer) return;
@@ -54,6 +56,15 @@
     for (const screen of $$('[data-screen]')) screen.hidden = screen.dataset.screen !== name;
     $('[data-score]').hidden = name === 'start' || name === 'loud';
     $('[data-send-round]').hidden = name === 'start' || name === 'verdict';
+    const fair = $('[data-screen="fair"]');
+    if (name !== 'fair') {
+      fair.classList.remove('is-answered', 'has-host', 'has-result');
+    }
+  }
+
+  function later(fn, ms) {
+    clearTimeout(wait);
+    wait = setTimeout(fn, ms);
   }
 
   function shuffle(list) {
@@ -214,12 +225,18 @@
     host.getContext('2d').clearRect(0, 0, host.width, host.height);
     still.hidden = true;
     bubble.hidden = true;
+    hostSide = false;
+    host.style.transform = '';
     cancelAnimationFrame(hostTimer);
+    clearTimeout(hostGone);
+    const fair = $('[data-screen="fair"]');
+    if (fair) fair.classList.remove('has-host');
   }
 
   function riseHost(canvas, ms) {
     const k = reduceMotion.matches ? 1 : spring(ms / 1000);
-    canvas.style.transform = `translateY(${((1 - k) * 105).toFixed(2)}%)`;
+    const y = ((1 - k) * 105).toFixed(2);
+    canvas.style.transform = hostSide ? `translateY(${y}%)` : `translate(-50%, ${y}%)`;
   }
 
   function burstFrom(slip) {
@@ -277,13 +294,19 @@
   }
 
   /* ---------- one player ---------- */
-  function paintScore() {
-    $('[data-score]').textContent = `${score} of 7 fair`;
+  function paintScore(ticked) {
+    const el = $('[data-score]');
+    el.textContent = `${score} of 7 fair`;
+    if (!ticked) return;
+    el.classList.remove('is-tick');
+    void el.offsetWidth;
+    el.classList.add('is-tick');
   }
 
   function startRound(loudMode) {
     hideHost();
     strawBits = [];
+    clearTimeout(wait);
     deal(hashId());
     paintScore();
     if (loudMode) startLoud();
@@ -361,70 +384,104 @@
       box.append(btn);
     });
     $('[data-result]').hidden = true;
+    $('[data-to-ruling]').disabled = true;
     $('[data-fair-ask]').hidden = false;
+    $('[data-screen="fair"]').classList.remove('is-answered', 'has-host', 'has-result');
     hideHost();
     playSfx('deal');
     ask.focus({ preventScroll: true });
     say(`Now be fair. What's the best thing the ${arg[theirs].side} side could say?`);
   }
 
+  function hop(el) {
+    if (reduceMotion.matches || !el) return;
+    el.classList.remove('is-hit');
+    void el.offsetWidth;
+    el.classList.add('is-hit');
+  }
+
+  function stampFair(btn) {
+    const mark = document.createElement('span');
+    mark.className = 'fg-fair-stamp';
+    mark.dataset.fairStamp = '';
+    mark.textContent = 'FAIR';
+    btn.append(mark);
+    btn.classList.add('is-fair');
+    hop(btn);
+    $('.fg').classList.remove('is-hop');
+    void $('.fg').offsetWidth;
+    $('.fg').classList.add('is-hop');
+  }
+
+  function showResult(kind, side, line, whyText) {
+    const result = $('[data-result]');
+    result.hidden = false;
+    $('[data-fair-ask]').hidden = true;
+    $('[data-screen="fair"]').classList.add('is-answered', 'has-result');
+    $('[data-result-who]').textContent = kind === 'best' ? 'FAIR' : kind === 'limp' ? 'TRUE, AND DULL' : 'THE STRAWMAN';
+    $('[data-result-line]').textContent = line;
+    const why = $('[data-result-why]');
+    why.hidden = !whyText;
+    why.textContent = whyText || '';
+    $('[data-result-best]').textContent = `Their best case: ${side.best}`;
+    const ruling = $('[data-to-ruling]');
+    const ready = () => {
+      ruling.disabled = false;
+      ruling.focus({ preventScroll: true });
+      ruling.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    const left = Math.max(0, 600 - (performance.now() - tappedAt));
+    if (left) setTimeout(ready, left);
+    else ready();
+  }
+
   function tapSlip(kind, btn) {
     if (picked) return;
     picked = kind;
+    tappedAt = performance.now();
     const arg = current();
     const side = arg[theirs];
     playSfx('pick');
     const buttons = $$('[data-picks] button');
-    for (const b of buttons) {
-      b.disabled = true;
-      if (b.dataset.kind === 'best') b.classList.add('is-best');
-      else b.classList.add('is-fade');
-    }
-    $('[data-picks]').hidden = true;
-    $('[data-fair-ask]').hidden = true;
-    const result = $('[data-result]');
-    result.hidden = false;
-    const who = $('[data-result-who]');
-    const line = $('[data-result-line]');
-    const why = $('[data-result-why]');
-    why.hidden = true;
+    for (const b of buttons) b.disabled = true;
+    $('[data-screen="fair"]').classList.add('is-answered');
     if (kind === 'best') {
       score += 1;
-      paintScore();
-      who.textContent = 'FAIR';
-      line.textContent = 'That was their best case.';
+      paintScore(true);
+      stampFair(btn);
       playSfx('stamp');
       playSfx('point');
-      if (!reduceMotion.matches) {
-        $('[data-mini-slip]').classList.remove('is-hit');
-        void $('[data-mini-slip]').offsetWidth;
-        $('[data-mini-slip]').classList.add('is-hit');
-      }
       say(`That was their best case. Their best case: ${side.best}`);
-    } else if (kind === 'limp') {
-      who.textContent = 'TRUE, AND DULL';
-      const n = 1 + Math.floor(Math.random() * DATA.limp_says.length);
-      line.textContent = DATA.limp_says[n - 1];
-      playSfx('asleep');
-      showBarb();
-      playVoice('limp-' + n);
-      say(`That was true, and dull. ${line.textContent} Their best case: ${side.best}`);
+      later(() => showResult(kind, side, 'That was their best case.', ''), 640);
     } else {
-      who.textContent = 'THE STRAWMAN';
-      const n = 1 + Math.floor(Math.random() * DATA.straw_says.length);
-      line.textContent = DATA.straw_says[n - 1];
-      why.hidden = false;
-      why.textContent = side.why;
-      playSfx('straw');
-      burstFrom($('[data-mini-slip]'));
-      loopStraw();
-      playSfx('here');
-      showScarecrow();
-      setTimeout(() => playVoice('here-' + n), 130);
-      say(`That was the strawman. ${line.textContent} ${side.why} Their best case: ${side.best}`);
+      for (const b of buttons) {
+        if (b.dataset.kind === 'best') b.classList.add('is-best');
+        else b.classList.add('is-fade');
+      }
+      if (kind === 'limp') {
+        const n = 1 + Math.floor(Math.random() * DATA.limp_says.length);
+        const line = DATA.limp_says[n - 1];
+        playSfx('asleep');
+        showBarb();
+        playVoice('limp-' + n);
+        $('[data-screen="fair"]').classList.add('has-host');
+        say(`That was true, and dull. ${line} Their best case: ${side.best}`);
+        later(() => showResult(kind, side, line, ''), 900);
+      } else {
+        const n = 1 + Math.floor(Math.random() * DATA.straw_says.length);
+        const line = DATA.straw_says[n - 1];
+        playSfx('straw');
+        burstFrom(btn);
+        btn.classList.add('is-burst');
+        loopStraw();
+        playSfx('here');
+        showScarecrow();
+        $('[data-screen="fair"]').classList.add('has-host');
+        setTimeout(() => playVoice('here-' + n), 130);
+        say(`That was the strawman. ${line} ${side.why} Their best case: ${side.best}`);
+        later(() => showResult(kind, side, line, side.why), 900);
+      }
     }
-    $('[data-result-best]').textContent = `Their best case: ${side.best}`;
-    $('[data-to-ruling]').focus({ preventScroll: true });
   }
 
   function showBarb() {
@@ -438,9 +495,10 @@
     }, reduceMotion.matches ? 0 : 1200);
   }
 
-  function showScarecrow() {
+  function showScarecrow(holdMs) {
     loadPic('here');
     const canvas = $('[data-host]');
+    hostSide = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
     const t0 = performance.now();
     const draw = (now) => {
       const ms = now - t0;
@@ -449,6 +507,8 @@
       hostTimer = requestAnimationFrame(draw);
     };
     hostTimer = requestAnimationFrame(draw);
+    clearTimeout(hostGone);
+    if (holdMs) hostGone = setTimeout(hideHost, holdMs);
   }
 
   function showRuling() {
@@ -489,6 +549,7 @@
   function nextCase() {
     hideHost();
     strawBits = [];
+    clearTimeout(wait);
     if (at + 1 < deck.length) {
       at += 1;
       showCase();
@@ -507,6 +568,7 @@
     const host = hostFor(score);
     const card = DATA.verdicts[host];
     show('verdict');
+    paintAir();
     const img = $('[data-verdict-card]');
     img.hidden = true;
     playSfx('verdict');
@@ -601,11 +663,30 @@
 
   /* ---------- out loud ---------- */
   function startLoud() {
-    loud = { step: 'count', left: 0, right: 0, turn: 0, leftMs: 30, timer: 0 };
+    loud = { step: 'count', left: 0, right: 0, turn: 0, leftMs: 30, timer: 0, leftSide: '' };
     show('loud');
     paintLoud();
     playSfx('three-two-one');
     say('On three, thumbs up or down.');
+  }
+
+  function otherSide(key) { return key === 'a' ? 'b' : 'a'; }
+
+  function loudWinner() {
+    if (!loud || loud.left === loud.right) return '';
+    if (loud.left >= 3 && loud.left > loud.right) return 'left';
+    if (loud.right >= 3 && loud.right > loud.left) return 'right';
+    return '';
+  }
+
+  function loudTied() {
+    return loud && loud.left >= 3 && loud.right >= 3 && loud.left === loud.right;
+  }
+
+  function stuckBest() {
+    const arg = current();
+    const speaking = loud.turn === 0 ? loud.leftSide : otherSide(loud.leftSide);
+    return arg[otherSide(speaking)].best;
   }
 
   function paintLoud() {
@@ -630,9 +711,30 @@
       acts.append(b);
     };
     if (loud.step === 'count') {
-      sayEl.textContent = 'On three, thumbs up or down.';
-      add('Two who don\'t agree: you\'re up', () => { loud.step = 'steel'; loud.turn = 0; paintLoud(); startTimer(30); });
-      add('Whoever pointed last argues the other side', () => { loud.step = 'steel'; loud.turn = 0; paintLoud(); startTimer(30); });
+      sayEl.textContent = loudTied()
+        ? `${loud.left} to ${loud.right}. One more case.`
+        : 'On three, thumbs up or down.';
+      add('Two who don\'t agree: you\'re up', () => { loud.step = 'sides'; loud.turn = 0; loud.leftSide = ''; paintLoud(); });
+      add('Whoever pointed last argues the other side', () => { loud.step = 'sides'; loud.turn = 0; loud.leftSide = ''; paintLoud(); });
+    } else if (loud.step === 'sides') {
+      sayEl.textContent = 'Left says:';
+      const row = document.createElement('div');
+      row.className = 'fg-loud__sides';
+      for (const key of ['a', 'b']) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn--go';
+        b.textContent = arg[key].side;
+        b.addEventListener('click', () => {
+          loud.leftSide = key;
+          loud.step = 'steel';
+          loud.turn = 0;
+          paintLoud();
+          startTimer(30);
+        });
+        row.append(b);
+      }
+      acts.append(row);
     } else if (loud.step === 'steel') {
       sayEl.textContent = loud.turn === 0
         ? 'Left speaks first. Say the other side\'s best case. Right holds the phone.'
@@ -640,18 +742,18 @@
       halves.hidden = false;
       ring.hidden = false;
       add('Stuck?', () => {
-        const side = loud.turn === 0 ? 'b' : 'a';
         $('[data-loud-best]').hidden = false;
-        $('[data-loud-best]').textContent = arg[side].best;
+        $('[data-loud-best]').textContent = stuckBest();
       });
     } else if (loud.step === 'argue') {
       sayEl.textContent = 'Now argue for real. Thirty seconds.';
       ring.hidden = false;
     } else if (loud.step === 'ruling') {
+      hideHost();
       sayEl.textContent = `Barb's ruling. ${arg.ruling}`;
-      add(loud.left >= 3 || loud.right >= 3 ? 'The gavel' : 'Next case', nextLoud);
+      add(loudWinner() ? 'The gavel' : loudTied() ? 'One more case' : 'Next case', nextLoud);
     } else if (loud.step === 'done') {
-      sayEl.textContent = loud.left > loud.right ? 'Left gets the gavel.' : 'Right gets the gavel.';
+      sayEl.textContent = loudWinner() === 'left' ? 'Left gets the gavel.' : 'Right gets the gavel.';
       add('Seven more', () => { deal(); startLoud(); });
     }
     $('[data-loud-q]').focus({ preventScroll: true });
@@ -692,7 +794,7 @@
     if (!loud || loud.step !== 'steel') return;
     playSfx('straw');
     playSfx('here');
-    showScarecrow();
+    showScarecrow(2000);
     loud.leftMs += 15;
     $('[data-ring-num]').textContent = String(loud.leftMs);
     say('That was the strawman. Fifteen more seconds.');
@@ -700,10 +802,11 @@
 
   function nextLoud() {
     hideHost();
-    if (loud.left >= 3 || loud.right >= 3) { loud.step = 'done'; paintLoud(); return; }
+    if (loudWinner()) { loud.step = 'done'; paintLoud(); return; }
     if (at + 1 < deck.length) at += 1;
     else deal();
     loud.step = 'count';
+    loud.leftSide = '';
     setHash(current().id);
     paintLoud();
     playSfx('three-two-one');
@@ -721,7 +824,7 @@
   $('[data-send]').addEventListener('click', shareNow);
   $('[data-send-round]').addEventListener('click', shareNow);
   $('[data-save]').addEventListener('click', saveCard);
-  $('[data-more]').addEventListener('click', () => { hideHost(); strawBits = []; deal(); paintScore(); showCase(); });
+  $('[data-more]').addEventListener('click', () => { hideHost(); strawBits = []; clearTimeout(wait); deal(); paintScore(); showCase(); });
   $('[data-fair-hit]').addEventListener('click', loudFair);
   $('[data-straw-hit]').addEventListener('click', loudStraw);
 
@@ -735,9 +838,71 @@
     }
   });
 
+  function addDays(date, n) {
+    const [y, mo, d] = date.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, mo - 1, d + n));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function zoned(ms) {
+    const p = {};
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: DATA.tz || 'America/New_York', hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+    });
+    for (const part of fmt.formatToParts(new Date(ms))) p[part.type] = part.value;
+    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute };
+  }
+
+  function utcFor(y, mo, d, h, mi) {
+    let t = Date.UTC(y, mo - 1, d, h, mi);
+    for (let i = 0; i < 2; i++) {
+      const z = zoned(t);
+      t -= Date.UTC(z.y, z.mo - 1, z.d, z.h, z.mi) - Date.UTC(y, mo - 1, d, h, mi);
+    }
+    return t;
+  }
+
+  function nextSteelman(now) {
+    let best = null;
+    for (const item of DATA.board || []) {
+      if (!item.from || !item.time) continue;
+      const [h, mi] = item.time.split(':').map(Number);
+      for (let date = item.from; date <= item.to; date = addDays(date, 1)) {
+        const [y, mo, d] = date.split('-').map(Number);
+        const at = utcFor(y, mo, d, h, mi);
+        const end = at + (item.minutes || 0) * 60000;
+        if (end > now && (!best || at < best.at)) best = { at, date, item };
+      }
+    }
+    return best;
+  }
+
+  function whenText(night) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const [h, mi] = night.item.time.split(':').map(Number);
+    const [y, mo, d] = night.date.split('-').map(Number);
+    const wd = days[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+    const clock = `${h % 12 || 12}${mi ? `:${String(mi).padStart(2, '0')}` : ''} ${h >= 12 ? 'PM' : 'AM'} ET`;
+    return `${wd}, ${months[mo - 1]} ${d} · ${clock}`;
+  }
+
+  function paintAir() {
+    const line = $('[data-air-line]');
+    const night = nextSteelman(Date.now());
+    if (!night) {
+      line.hidden = true;
+      $('[data-air]').textContent = '';
+      return;
+    }
+    line.hidden = false;
+    $('[data-air]').textContent = whenText(night);
+  }
+
   show('start');
   syncSound();
-  if (DATA.next) $('[data-air]').textContent = DATA.next;
+  paintAir();
   const startId = hashId();
   if (startId) $('[data-first]').focus({ preventScroll: true });
 })();
