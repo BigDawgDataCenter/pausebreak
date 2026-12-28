@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { Ledger } from '../src/ledger.js';
 import { Crowd, ageWord, cleanFacts, nightOf } from '../src/crowd.js';
 
-const HOUR = 3600000;
+const MIN = 60000;
+const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const SHOW = Date.parse('2026-12-22T20:00:00-05:00'); // a Tuesday, 8 PM Eastern
 const ann = { user_id: '111', login: 'ann', display_name: 'Ann' };
@@ -28,7 +29,7 @@ function fresh(before) {
   return { L, C, db, clock, send, everything };
 }
 
-test('a show night is an Eastern date and runs until 4 AM', () => {
+test('a show belongs to the Eastern date it begins on, and before 4 AM that is still last night', () => {
   assert.equal(nightOf(SHOW), '2026-12-22');
   assert.equal(nightOf(Date.parse('2026-12-23T01:30:00-05:00')), '2026-12-22');
   assert.equal(nightOf(Date.parse('2026-12-23T04:30:00-05:00')), '2026-12-23');
@@ -224,6 +225,80 @@ test('a report that arrives late counts for the night it was written, not the on
   send({ at: SHOW + 60000, people: [{ ...ann, msgs: 1, first: { at: SHOW + 30000, words: 2 } }] });
   const p = C.read().people[0];
   assert.deepEqual([p.seen, p.last_seen, p.first_talk], [['2026-12-22'], SHOW + 60000, SHOW + 30000]);
+});
+
+test('a report that waited out a whole day without internet still counts for its own show', () => {
+  const { C, clock, send } = fresh();
+  const stream = { started: new Date(SHOW).toISOString() };
+  clock.tick(26 * HOUR); // he has been trying since the show: first the report that got stuck, then what piled up behind it
+  send({ at: SHOW + 2 * MIN, stream, minutes: [{ at: SHOW / MIN, viewers: 3 }] });
+  send({ stream, people: [{ ...ann, minutes: 1 }], minutes: [{ at: SHOW / MIN + 1, viewers: 4 }] });
+  const { nights, people } = C.read();
+  assert.deepEqual(nights.map((n) => [n.night, n.started, n.ended, n.people, n.minutes.length]), [['2026-12-22', SHOW, SHOW + 2 * MIN, 1, 2]]);
+  assert.deepEqual(people[0].seen, ['2026-12-22']);
+});
+
+// One stream, minute by minute as goober tells it: Twitch only names the start of a stream after ten minutes or so
+const air = (send, clock, from, minutes, extra = () => ({}), began = from) => {
+  for (let i = 0; i < minutes; i++) {
+    clock.tick(from + (i + 1) * MIN + 5000 - clock.now());
+    send({ minutes: [{ at: from / MIN + i, here: 1 }], stream: i < 10 && began === from ? {} : { started: new Date(began).toISOString(), title: 'By the fire' }, ...extra(i) });
+  }
+};
+const everyFive = (who) => (i) => (i % 5 === 4 ? { people: [{ ...who, minutes: 5 }] } : {});
+const nightsOf = (C) => C.read().nights.map((n) => [n.night, n.started, n.ended, n.minutes.length, n.people, n.fresh, n.back]);
+
+test('the fireplace burns until almost 7 AM: that is one show and one visit', () => {
+  const { C, clock, send } = fresh();
+  air(send, clock, SHOW, 646, everyFive(ann));
+  assert.deepEqual(nightsOf(C), [['2026-12-22', SHOW, SHOW + 646 * MIN, 646, 1, 1, 0]]);
+  air(send, clock, SHOW + DAY, 17, everyFive(ann)); // the next evening is a show of its own
+  assert.deepEqual(nightsOf(C), [['2026-12-23', SHOW + DAY, SHOW + DAY + 17 * MIN, 17, 1, 0, 1], ['2026-12-22', SHOW, SHOW + 646 * MIN, 646, 1, 1, 0]]);
+  assert.deepEqual([C.read().people[0].nights, C.read().people[0].seen], [2, ['2026-12-22', '2026-12-23']]);
+});
+
+test('a stream that drops in the night and is back within the hour is the same show, a morning stream is not', () => {
+  const { C, clock, send } = fresh();
+  air(send, clock, SHOW, 460, everyFive(ann)); // until 3:40 AM
+  air(send, clock, SHOW + 505 * MIN, 60, everyFive(ann)); // back at 4:25 as a new stream
+  assert.deepEqual(nightsOf(C), [['2026-12-22', SHOW, SHOW + 565 * MIN, 520, 1, 1, 0]]);
+  air(send, clock, SHOW + 13 * HOUR, 30, everyFive(ann)); // cartoons at 9 AM
+  assert.deepEqual(nightsOf(C).map((n) => n[0]), ['2026-12-23', '2026-12-22']);
+});
+
+test('he was deaf for two hours in the middle of the night: Twitch still knows when the show began', () => {
+  const { C, clock, send } = fresh();
+  air(send, clock, SHOW, 420);
+  air(send, clock, SHOW + 540 * MIN, 60, () => ({}), SHOW);
+  assert.deepEqual(nightsOf(C).map((n) => n.slice(0, 4)), [['2026-12-22', SHOW, SHOW + 600 * MIN, 480]]);
+});
+
+test('the two Christmas nights that were cut at 4 AM are put back together, once', () => {
+  const { L, C, db, clock } = fresh();
+  const evening = (day) => SHOW + day * DAY;
+  const v = (title) => JSON.stringify({ people: 0, fresh: 0, back: 0, talkers: 0, firsts: 0, first_questions: 0, first_words: 0, answered: 0, title });
+  // what the desk had on Dec 27: a short show, two nights by the fire, a short show
+  for (const [day, minutes] of [[0, 14], [2, 646], [3, 646], [4, 17]]) {
+    for (let i = 0; i < minutes; i++) db.run('INSERT INTO minutes (at, night, v) VALUES (?, ?, ?)', evening(day) / MIN + i, nightOf(evening(day) + i * MIN), '{"viewers":1}');
+  }
+  const cut = 8 * HOUR; // 4 AM
+  for (const [night, started, ended] of [
+    ['2026-12-21', SHOW - DAY, SHOW - DAY + 5 * MIN], // from the points list, before any minute was counted
+    ['2026-12-22', evening(0), evening(0) + 14 * MIN], ['2026-12-24', evening(2), evening(2) + cut],
+    ['2026-12-25', evening(2) + cut - MIN, evening(3) + cut], ['2026-12-26', evening(3) + cut - MIN, evening(4) + 17 * MIN],
+  ]) db.run('INSERT INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)', night, started, ended, v(night));
+  const length = (x) => x.read().nights.map((n) => [n.night, n.minutes.length ? n.minutes.at(-1).at - n.minutes[0].at + 1 : 0]);
+  assert.deepEqual(length(C)[0], ['2026-12-26', 977]); // what the log said (978 there, with the minute before 4 AM)
+  L.set('crowd_mended', null);
+  const again = new Crowd(db, L, clock.now, []);
+  const right = [['2026-12-26', 17], ['2026-12-25', 646], ['2026-12-24', 646], ['2026-12-22', 14], ['2026-12-21', 0]];
+  assert.deepEqual(length(again), right);
+  assert.deepEqual(again.read().nights.map((n) => [n.started, n.ended, n.title]), [
+    [evening(4), evening(4) + 17 * MIN, '2026-12-26'], [evening(3), evening(3) + 646 * MIN, '2026-12-25'], [evening(2), evening(2) + 646 * MIN, '2026-12-24'],
+    [evening(0), evening(0) + 14 * MIN, '2026-12-22'], [SHOW - DAY, SHOW - DAY + 5 * MIN, '2026-12-21'],
+  ]);
+  db.run("UPDATE minutes SET night = '2026-12-22' WHERE night = '2026-12-26'");
+  assert.equal(length(new Crowd(db, L, clock.now, []))[0][1], 0); // it never runs a second time
 });
 
 test('minutes are what goober says they are; nonsense times are dropped', () => {
