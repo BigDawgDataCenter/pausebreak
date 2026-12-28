@@ -18,7 +18,6 @@ csp: live
     <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">MASTER CONTROL / CH 02</span></p>
     <p class="strip__now">
       <span class="strip__state mc-state"><i class="dot" aria-hidden="true"></i><span data-live-text>PAUSEBREAKTV: ON TWITCH</span></span>
-      <span class="strip__feed">LIVE ON TWITCH</span>
       <span class="strip__clock needs-js" data-clock></span>
     </p>
   </div>
@@ -44,9 +43,9 @@ csp: live
   <section class="mc" aria-labelledby="mc-title">
     <div class="wrap mc__in">
       <div class="mc__copy">
-        <p class="kicker">CH 02 · PAUSE BREAK, LIVE ON TWITCH</p>
+        <p class="kicker">CH 02 · CARTOONS ON TWITCH</p>
         <h1 id="mc-title" tabindex="-1">Master control</h1>
-        <p class="lede">When the network goes live, it happens here on {{TWITCH_HANDLE}}. Twitch nights start at 8 PM Eastern, and the next one is already on the monitor below.</p>
+        <p class="lede">Twitch nights start at 8 PM Eastern.</p>
       </div>
       <div class="onair" aria-hidden="true"><span class="onair__text">ON AIR</span></div>
 
@@ -64,7 +63,7 @@ csp: live
               <p class="oncard__live"><i aria-hidden="true"></i>LIVE</p>
               <p class="oncard__title" data-live-title>PauseBreakTV is on air</p>
               <p class="oncard__game" data-live-game></p>
-              <a class="btn btn--go" href="{{TWITCH}}" data-tune>{{> icon-play}}Tune in</a>
+              <a class="btn btn--go" href="{{TWITCH}}" data-tune>{{> icon-play}}<span data-tune-label>Tune in</span></a>
             </div>
           </div>
           <div class="pgm__info">
@@ -89,7 +88,10 @@ csp: live
               <p class="mon__when" data-next-when>{{NEXT_WHEN}}</p>
               <p class="mon__count needs-js" data-next-count hidden></p>
               <p data-next-line>{{NEXT_LINE}}</p>
-              <a class="small-link" href="#schedule">See the schedule</a>
+              <p class="mon__links">
+                <a class="small-link" href="#rundown" data-rundown-link>Show rundown</a>
+                <a class="small-link" href="#schedule">Full schedule</a>
+              </p>
             </div>
           </div>
           <div class="mon">
@@ -145,10 +147,10 @@ csp: live
         <li><a class="patch__jack patch__jack--live" href="{{TWITCH}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">Twitch</span><span class="patch__note">@{{TWITCH_HANDLE}} · live broadcasts</span></a></li>
         <li><a class="patch__jack" href="{{YOUTUBE}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">YouTube</span><span class="patch__note">@PauseBreakTV · the network</span></a></li>
         <li><a class="patch__jack" href="{{X}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">X</span><span class="patch__note">@PauseBreakTV · notices</span></a></li>
-        <li><a class="patch__jack" href="{{BLOCK_PLAYLIST}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The Mug Network</span><span class="patch__note">Slot 01 · on YouTube</span></a></li>
+        <li><a class="patch__jack" href="{{BLOCK_PLAYLIST}}"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The Mug Network</span><span class="patch__note">Slot 02 · on YouTube</span></a></li>
         <li><a class="patch__jack" href="{{BASE}}/argue/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The docket</span><span class="patch__note">Hand Steelman your dumb argument</span></a></li>
         <li><a class="patch__jack" href="{{BASE}}/redeem/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The points desk</span><span class="patch__note">Spend chat points on stream</span></a></li>
-        <li><a class="patch__jack" href="{{BASE}}/"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The backup feed</span><span class="patch__note">New cartoons, 6 PM ET</span></a></li>
+        <li><a class="patch__jack" href="{{BASE}}/?mode=night"><span class="patch__port" aria-hidden="true"></span><span class="patch__name">The backup feed</span><span class="patch__note">New cartoons, 6 PM ET</span></a></li>
       </ul>
       <p class="notice notice--dashed"><b>HOW TO CATCH IT LIVE</b>Follow {{TWITCH_HANDLE}} on Twitch and turn on notifications. Twitch pings you the second we go on air.</p>
     </div>

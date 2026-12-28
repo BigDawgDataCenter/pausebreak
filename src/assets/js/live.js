@@ -106,8 +106,11 @@
     }
     const none = $('[data-rundown-none]');
     if (none) none.hidden = filed;
+    const rundownLink = $('[data-rundown-link]');
+    if (rundownLink) rundownLink.hidden = !filed;
   }
 
+  const GRACE = 10 * 60000; // a show can start a little late, and the signal check runs a little behind
   let state = 'checking';
   let fails = 0;
   let timer = 0;
@@ -193,11 +196,23 @@
     else if (state === 'unknown') setText(statusEl, 'The signal check is down. Twitch always knows.');
     else setText(statusEl, 'Checking the signal…');
 
+    const follow = $('[data-follow]');
+    const tuneLabel = $('[data-tune-label]');
+    const narrow = screen.clientWidth < MIN_PLAYER;
+    if (follow) {
+      follow.hidden = state === 'on' && narrow;
+      setText(follow, state === 'unknown' ? 'Check Twitch' : 'Open Twitch');
+    }
+    if (tuneLabel) setText(tuneLabel, state === 'on' && narrow ? 'Watch on Twitch' : 'Tune in');
+
     if (countEl) {
       let text = '';
       if (up) {
         if (now < up.at) text = countdown(up.at - now);
-        else text = state === 'on' ? 'ON AIR NOW' : 'ANY MINUTE NOW';
+        else if (state === 'on') text = 'ON AIR NOW';
+        else if (state === 'off') text = now - up.at < GRACE ? 'ANY MINUTE NOW' : 'OFF AIR';
+        else if (state === 'unknown') text = 'SIGNAL UNKNOWN';
+        else text = 'CHECKING';
       }
       countEl.hidden = !text;
       setText(countEl, text);
@@ -292,6 +307,7 @@
     else if (Date.now() - lastCheck > 15000) check();
     else timer = setTimeout(check, EVERY);
   });
+  window.addEventListener('resize', render);
 
   body.dataset.live = 'checking';
   useBoard();

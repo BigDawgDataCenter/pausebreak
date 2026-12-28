@@ -243,7 +243,7 @@
       vtr.dataset.play = 'latest';
       vtr.setAttribute('aria-label', `Play the newest Pause Break episode: ${ep.title}, ${SHOW[ep.show].name}`);
       setText($('.mon__ep', vtr), `${SHOW[ep.show].name} · EP ${ep.ep}`);
-      setText($('.mon__title', vtr), ep.title);
+      setText($('.mon__title', vtr), `▶ Play ${ep.title}`);
     }
     for (const el of $$('[data-play="latest"]')) {
       if (el.tagName === 'A' && EPS[0]) el.href = watchUrl(EPS[0]);
@@ -502,6 +502,7 @@
   }
 
   const BOARD_TAG = { tonight: 'TONIGHT', on: 'ON NOW', out: 'OUT NOW', again: 'BACK TOMORROW' };
+  const boardTag = (item, state) => (PAGE === 'live' && state === 'on' && onTwitch(item) && document.body.dataset.live !== 'on' ? 'SCHEDULED' : (BOARD_TAG[state] || ''));
   function episodeForRow(key, item) {
     if (!item.from) return null;
     const last = item.to || item.from;
@@ -524,6 +525,22 @@
     });
     box.replaceChildren(...bits);
   }
+  function fillSchedShows(row, item) {
+    const box = $('.sched__show', row);
+    if (!box || item.where !== 'YouTube' || !(item.shows || []).length || !item.from) return;
+    const out = item.shows.map((key) => (episodeForRow(key, item) || {}).id || '').join();
+    if (box.dataset.out === out) return;
+    box.dataset.out = out;
+    const bits = [];
+    item.shows.forEach((key, i) => {
+      const show = SHOW[key];
+      if (!show) return;
+      if (i) bits.push(i === item.shows.length - 1 ? ' and ' : ', ');
+      const ep = episodeForRow(key, item);
+      bits.push(ep ? h('a', { class: 'episode', href: watchUrl(ep), 'data-play': ep.id, text: show.name }) : show.name);
+    });
+    box.replaceChildren(...bits);
+  }
   function renderBoard(now) {
     for (const row of $$('[data-board]')) {
       const item = BOARD[Number(row.dataset.board)];
@@ -531,8 +548,9 @@
       const state = boardState(item, now);
       row.classList.toggle('is-today', state in BOARD_TAG);
       row.classList.toggle('is-done', state === 'done');
-      setText($('[data-board-tag]', row), BOARD_TAG[state] || '');
+      setText($('[data-board-tag]', row), boardTag(item, state));
       fillLineupShows(row, item);
+      fillSchedShows(row, item);
     }
     if (DATED.every((item) => boardState(item, now) === 'done')) {
       setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
@@ -995,4 +1013,6 @@
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   root.dataset.ready = ''; // without this the head's script takes data-js away again (build.py, FALLBACK)
+  // a form whose own script never came gives its place to the note that says so (argue.css)
+  window.addEventListener('load', () => { if ($('[data-form][data-wait]')) root.dataset.formDead = ''; });
 })();
