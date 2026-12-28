@@ -17,6 +17,8 @@ import { cleanUser } from './ledger.js';
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
 export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY };
+const LATE = 3 * DAY; // goober holds on to a report while he can't reach us: this old, it still counts for when it was written
+const PAUSE = HOUR; // a stream that dropped and is back within this is the same show
 const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (ads.py says how he sorts them)
 const EXPIRES = "kind != 'scam'"; // scam = viewers and followers for sale, the one kind with no end date
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
@@ -50,6 +52,7 @@ export const SCHEMA = [
 // what goober counts per person, and per minute for the whole room
 const COUNTS = ['minutes', 'msgs', 'laughs', 'questions', 'replies', 'emotes', 'commands'];
 const PER_MINUTE = ['viewers', 'here', 'msgs', 'talkers', 'laughs', 'questions', 'replies', 'emotes', 'commands', 'msgs5', 'talkers5'];
+const NOBODY = { people: 0, fresh: 0, back: 0, talkers: 0, firsts: 0, first_questions: 0, first_words: 0, answered: 0 };
 // running sums goober adds up himself, so a night comes out right however often he reports
 const SUMS = { gaps: 3, pairs: 6 };
 const ECHO = ['laugh', 'question', 'emote'];
@@ -74,7 +77,7 @@ const median = (a) => {
 const top = (counts, n) => Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n));
 
 const EASTERN = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-// A show night is a date in Eastern time, and it runs until 4 AM.
+// The Eastern date a show belongs to if it begins at this moment. One that begins before 4 AM is still last night's.
 export function nightOf(ms) {
   const p = Object.fromEntries(EASTERN.formatToParts(new Date(ms - 4 * HOUR)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
@@ -115,6 +118,7 @@ export class Crowd {
     this.now = now;
     for (const s of SCHEMA) db.run(s);
     this.seed(skip.map((s) => s.toLowerCase()));
+    this.mend();
     ledger.hidden = () => this.sellers();
   }
 
@@ -144,7 +148,26 @@ export class Crowd {
       });
     }
     for (const [night, { from, to, ...n }] of Object.entries(nights)) {
-      this.db.run('INSERT OR IGNORE INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)', night, from, to, JSON.stringify({ ...n, firsts: 0, first_questions: 0, first_words: 0, answered: 0 }));
+      this.db.run('INSERT OR IGNORE INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)', night, from, to, JSON.stringify({ ...NOBODY, ...n }));
+    }
+  }
+
+  // Until Dec 27 2026 every night was cut at 4 AM, so the end of the two Christmas fireplaces was booked on the next
+  // evening's show (Dec 26 "ran" 978 minutes). Once: walk through the minutes and hand each back to the show it was part of.
+  mend() {
+    if (this.ledger.get('crowd_mended')) return;
+    this.ledger.set('crowd_mended', this.now());
+    const shows = {};
+    let night, before = -Infinity;
+    for (const m of this.db.all('SELECT at, night FROM minutes ORDER BY at')) {
+      const ms = m.at * 60000;
+      if (ms - before > PAUSE) night = nightOf(ms);
+      before = ms;
+      if (m.night !== night) this.db.run('UPDATE minutes SET night = ? WHERE at = ?', night, m.at);
+      (shows[night] ||= { from: ms }).to = ms + 60000;
+    }
+    for (const [name, { from, to }] of Object.entries(shows)) {
+      this.db.run('UPDATE nights SET started = CASE WHEN started > ? THEN MIN(started, ?) ELSE ? END, ended = ? WHERE night = ?', from - PAUSE, from, from, to, name);
     }
   }
 
@@ -160,30 +183,24 @@ export class Crowd {
     for (const login of list(b.bots, 300)) this.drop(login, true);
 
     const said = date(b.at);
-    const at = said > t - 12 * HOUR && said <= t + 60000 ? said : t;
+    const at = said > t - LATE && said <= t + 60000 ? said : t;
     const people = list(b.people, 2000);
-    const minutes = list(b.minutes, 1500).filter((m) => {
+    const minutes = list(b.minutes, 5000).filter((m) => {
       const ms = Number(m?.at) * 60000;
-      return Number.isInteger(m?.at) && ms > t - DAY && ms <= t + 60000;
-    });
+      return Number.isInteger(m?.at) && ms > t - LATE && ms <= t + 60000;
+    }).sort((x, y) => x.at - y.at);
     if (people.length || minutes.length) {
-      const night = nightOf(at);
-      const row = this.db.one('SELECT * FROM nights WHERE night = ?', night);
-      const v = row ? JSON.parse(row.v) : { people: 0, fresh: 0, back: 0, talkers: 0, firsts: 0, first_questions: 0, first_words: 0, answered: 0 };
+      const began = date(b.stream?.started);
+      let night; // of the latest minute in here, if there is one
+      for (const m of minutes) night = this.minute(m, began);
+      night ||= this.show(at, began);
+      const v = JSON.parse(this.db.one('SELECT v FROM nights WHERE night = ?', night).v);
       for (const p of people) this.person(p, at, night, v);
       for (const uid of list(b.answered, 500)) this.answered(uid, at, v);
       this.sums(b, v);
       if (people.length) v.makeup = this.makeup(night) || v.makeup;
       for (const x of list(b.sat, 100)) this.bot(x, at, night);
-      for (const m of minutes) this.minute(m);
-      const began = date(b.stream?.started);
-      const from = minutes.length ? Math.min(...minutes.map((m) => m.at)) * 60000 : at;
-      const started = Math.min(row?.started ?? Infinity, began > t - 2 * DAY && nightOf(began) === night ? began : from);
-      this.db.run(
-        `INSERT INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)
-         ON CONFLICT(night) DO UPDATE SET started = excluded.started, ended = MAX(ended, excluded.ended), v = excluded.v`,
-        night, started, minutes.length ? (Math.max(...minutes.map((m) => m.at)) + 1) * 60000 : at, JSON.stringify(v),
-      );
+      this.db.run('UPDATE nights SET v = ? WHERE night = ?', JSON.stringify(v), night);
     }
     for (const p of list(b.between, 2000)) this.person(p, at); // chatted while we were off air
     this.pitches(list(b.pitches, 300), t);
@@ -191,6 +208,20 @@ export class Crowd {
     for (const o of list(b.owners, 200)) this.owner(o, t);
     if (id) this.ledger.set('crowd_batch', id);
     return this.answer(b);
+  }
+
+  // The night a moment counts for, opened if it is a new one. A show keeps the night it began on, however long it runs:
+  // the fireplace burns from 8 PM until almost 7 AM, and that is one show and one visit.
+  show(ms, began, end = 0) {
+    const start = began && ms - began < LATE ? Math.min(began, ms) : ms;
+    const on = this.db.one('SELECT night FROM nights WHERE started <= ? AND ended > ? ORDER BY night DESC LIMIT 1', start, start - PAUSE);
+    const night = on ? on.night : nightOf(start);
+    this.db.run(
+      `INSERT INTO nights (night, started, ended, v) VALUES (?, ?, ?, ?)
+       ON CONFLICT(night) DO UPDATE SET started = MIN(started, excluded.started), ended = MAX(ended, excluded.ended)`,
+      night, start, end || start, JSON.stringify(NOBODY),
+    );
+    return night;
   }
 
   // Everyone who opted out, and (when goober asks) whose public facts are missing or getting old.
@@ -309,13 +340,12 @@ export class Crowd {
     );
   }
 
-  minute(m) {
+  minute(m, began) {
     const v = {};
     for (const k of PER_MINUTE) if (Number.isFinite(m[k])) v[k] = num(m[k], 1e8);
-    this.db.run(
-      'INSERT INTO minutes (at, night, v) VALUES (?, ?, ?) ON CONFLICT(at) DO UPDATE SET v = excluded.v',
-      m.at, nightOf(m.at * 60000), JSON.stringify(v),
-    );
+    const night = this.show(m.at * 60000, began, (m.at + 1) * 60000);
+    this.db.run('INSERT INTO minutes (at, night, v) VALUES (?, ?, ?) ON CONFLICT(at) DO UPDATE SET v = excluded.v', m.at, night, JSON.stringify(v));
+    return night;
   }
 
   sums(b, v) {
