@@ -930,7 +930,7 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 }
 
 /* ---------- episode pages (/episodes/<id>/) ---------- */
-.archive__link { color: inherit; text-decoration: none; }
+.archive__link { display: inline-block; min-width: 44px; padding: 14px 0; margin: -14px 0; color: inherit; text-decoration: none; }
 @media (hover: hover) { .archive__link:hover { text-decoration: underline; } }
 .ep-hero { display: flex; flex-direction: column; gap: 28px; padding-top: 36px; padding-bottom: 52px; }
 .ep-hero__head { display: flex; flex-direction: column; gap: 16px; max-width: 820px; }
@@ -938,7 +938,8 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 .ep-stage { display: flex; flex-direction: column; gap: 20px; max-width: 960px; }
 .ep-frame { aspect-ratio: 16 / 9; }
 .ep-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 2; background: #000; }
-.ep-frame__play { display: grid; place-items: center; }
+.ep-frame__play { display: grid; place-items: end start; padding: 16px; } /* low, so it never sits on a face */
+.ep-stage .btn { text-align: center; }
 .ep-frame__btn {
   display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px;
   background: rgba(6, 8, 20, 0.86); border: 2px solid #ffd166; color: #fff; white-space: nowrap;
@@ -961,6 +962,8 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 @media (hover: hover) { .ep-nav__card:hover { border-color: var(--line-3); } }
 .ep-nav__card:active { transform: translateY(2px); }
 @media (max-width: 760px) {
+  .ep-frame__play { padding: 10px; }
+  .ep-frame__btn { padding: 10px 16px; font-size: 15px; }
   .ep-hero { padding-top: 24px; padding-bottom: 40px; gap: 22px; }
   .ep-nav { grid-template-columns: minmax(0, 1fr); }
   .ep-nav__card--next { text-align: left; }

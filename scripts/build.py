@@ -717,6 +717,8 @@ class Site:
             "path": f"/episodes/{ep['id']}/",
             "mode": "night",
         }
+        if (SRC / "assets" / "img" / f"share-{s['key']}.jpg").is_file():  # the show's own picture when a link gets posted
+            meta.update(share=f"share-{s['key']}", share_alt=s["alt"])
         text = (PARTIALS / "episode-page.html").read_text(encoding="utf-8")
 
         def include(match: re.Match) -> str:

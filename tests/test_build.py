@@ -307,7 +307,8 @@ class BuildTest(unittest.TestCase):
             self.assertIn(f'data-ep-play="{ep["id"]}"', text, ep["id"])
             self.assertIn(f'<link rel="canonical" href="https://pausebreak.live/episodes/{ep["id"]}/">', text)
             self.assertIn(f'<meta property="og:url" content="https://pausebreak.live/episodes/{ep["id"]}/">', text)
-            self.assertIn('<meta property="og:image" content="https://pausebreak.live/assets/img/share-pausebreak.jpg">', text)
+            self.assertIn(f'<meta property="og:image" content="https://pausebreak.live/assets/img/share-{ep["show"]}.jpg">', text)
+            self.assertTrue((out / "assets" / "img" / f'share-{ep["show"]}.jpg').is_file(), ep["show"])
             self.assertIn(f'/episodes/{ep["id"]}/</loc>', sitemap)
             # CSP matches inline script
             scripts = re.findall(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>(.*?)</script>", text, re.S)
