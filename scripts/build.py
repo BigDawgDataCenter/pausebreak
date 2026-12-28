@@ -46,6 +46,9 @@ SHARE_ALT = "The Pause Break logo in clay letters next to a TV on a school cart 
 FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
 INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
+# If site.js never starts, the page goes back to its plain form: menu links and every archive row on show.
+FALLBACK = ('addEventListener("load",function(){var d=document.documentElement;'
+            'if(!d.hasAttribute("data-ready"))d.removeAttribute("data-js")});')
 RAW = {"MODE_SCRIPT", "DATA", "CSP", "LIVE_DATA"}  # filled in last, never checked for leftover braces
 
 # images: name -> (file stem, widths, intrinsic size of the largest, sizes)
@@ -646,6 +649,8 @@ class Site:
         mode = meta.get("mode", "clock")
         preload = {"day": self.preload("logo-day", "key-up"), "night": self.preload("logo-night", "cart")} if meta.get("hero") == "home" else {}
         script = self.mode_script(mode, preload)
+        if meta.get("path") != "/overlay/":  # the overlay has no site.js
+            script += FALLBACK
         blk = self.cfg["block"]
         net = self.cfg["network"]
         mug_page = meta.get("path") == "/mug-network/"

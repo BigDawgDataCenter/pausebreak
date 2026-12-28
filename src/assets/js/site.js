@@ -179,8 +179,13 @@
       const key = (row.id || '').replace(/^show-/, '');
       const ep = LATEST[key];
       if (!ep) continue;
-      const latest = $('.showrow__meta b', row);
-      if (latest) setText(latest, ep.title);
+      const [, latest, code, count] = $$('.showrow__meta > span', row); // HOST, LATEST, code and day, count
+      if (count) { // a show without an episode has fewer lines
+        latest.replaceChildren('LATEST: ', h('b', { text: ep.title }));
+        setText(code, `${incCode(ep)} · ${airedText(ep.t).split(',')[0]}`);
+        const n = EPS.filter((e) => e.show === key).length;
+        setText(count, `${n} episode${n === 1 ? '' : 's'} on file · RECURRING`);
+      }
       const play = $('.play-btn', row);
       if (play) {
         play.href = watchUrl(ep);
@@ -193,12 +198,22 @@
       const ep = EPS[0];
       framePlay.href = watchUrl(ep);
       framePlay.dataset.play = ep.id;
+      framePlay.setAttribute('aria-label', `Play the newest episode: ${ep.title}, ${SHOW[ep.show].name} episode ${ep.ep}`);
+      const pic = $('.frame img');
+      const same = $(`#show-${ep.show} .showrow__pic img`);
+      if (pic && same && !pic.getAttribute('src').includes(`show-${ep.show}-`)) {
+        const file = /show-[a-z0-9_]+-(\d+)\.webp/g;
+        for (const name of ['srcset', 'src']) pic.setAttribute(name, pic.getAttribute(name).replace(file, `show-${ep.show}-$1.webp`));
+        pic.alt = same.alt;
+        setText($('.frame__osd'), chText(SHOW[ep.show]));
+      }
+      setText($('.tvline__ch'), `${chText(SHOW[ep.show])} · ${airedText(ep.t).split(',')[0].toUpperCase()}`);
       const now = $('.tvline__now');
       if (now) now.replaceChildren('NEWEST: ', h('em', { text: SHOW[ep.show].name }), ` · EP ${ep.ep}`);
     }
     const archive = $('#archive tbody');
     if (archive) {
-      const have = new Set($$('.archive__link', archive).map((a) => (a.getAttribute('href') || '').split('/').filter(Boolean).pop()));
+      const have = new Set($$('.play-btn', archive).map((a) => a.dataset.play));
       const extra = [];
       for (const ep of EPS) {
         if (!SHOW[ep.show] || have.has(ep.id) || !$$('.showrow').some((row) => row.id === `show-${ep.show}`)) continue;
@@ -495,6 +510,10 @@
   function fillLineupShows(row, item) {
     const box = $('.lineup__shows', row);
     if (!box || item.where !== 'YouTube' || !(item.shows || []).length || !item.from) return;
+    // only when an episode came out: a rebuild every minute would drop the keyboard's place
+    const out = item.shows.map((key) => (episodeForRow(key, item) || {}).id || '').join();
+    if (box.dataset.out === out) return;
+    box.dataset.out = out;
     const bits = [];
     item.shows.forEach((key, i) => {
       const show = SHOW[key];
@@ -901,6 +920,7 @@
       closeTV();
     } else if (el.dataset.tv === 'retry') {
       tune(chIndex, savedEpisode);
+      if (tvEls.nosignal.hidden) $('[data-tv="up"]', tv).focus({ preventScroll: true }); // the button they pressed is gone
     }
   });
 
@@ -974,5 +994,5 @@
   loadNewer();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-  root.dataset.ready = '';
+  root.dataset.ready = ''; // without this the head's script takes data-js away again (build.py, FALLBACK)
 })();

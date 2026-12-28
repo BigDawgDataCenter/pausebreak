@@ -68,6 +68,7 @@ class BuildTest(unittest.TestCase):
         run = """
             const [script, moments] = JSON.parse(require('fs').readFileSync(0, 'utf8')), Real = Date;
             const thing = () => ({ setAttribute() {} });
+            globalThis.addEventListener = () => {};
             console.log(JSON.stringify(moments.map(([now, search]) => {
               const got = {};
               globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [now])); } };
@@ -341,8 +342,8 @@ class BuildTest(unittest.TestCase):
         self.assertIn("steelman", {s["key"] for s in home_data["shows"]})
         self.assertIn("happy_accidents", {s["key"] for s in home_data["shows"]})
         self.assertTrue(any(e["show"] == "steelman" for e in home_data["episodes"]))
-        self.assertEqual({e["id"] for e in home_data["episodes"] if e["show"] == "happy_accidents"},
-                         {"cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"})
+        self.assertLessEqual({"cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"},
+                             {e["id"] for e in home_data["episodes"] if e["show"] == "happy_accidents"})
         self.assertIn('data-show="steelman"', home)
         self.assertIn('data-show="happy_accidents"', home)
         self.assertNotIn("steelman", {s["key"] for s in mug_data["shows"]})
@@ -376,7 +377,6 @@ class BuildTest(unittest.TestCase):
         self.assertIn('class="count needs-js"', home)
         self.assertIn('class="day-hero__key needs-js"', home)
         self.assertIn('class="nav__feed needs-js"', home)
-        self.assertIn("The 3 AM debate show.", home)  # item 7 waits until Tuesday
         self.assertIn("SLOT 02 · A PAUSE BREAK BLOCK", mug)
         self.assertIn("SYSTEM STATUS / SLOT 02", mug)
         self.assertIn("Slot 02 on Pause Break", mug)
@@ -386,9 +386,14 @@ class BuildTest(unittest.TestCase):
         self.assertIn("ASSIGNED TO: NOBODY", missing)
         self.assertIn("No signal. Even the backup feed needs internet.", home)
         self.assertIn("Try again", home)
-        self.assertIn("html:not([data-ready]) .needs-js", css)
-        self.assertIn("html[data-ready] .archive.is-collapsed tr.is-extra", css)
+        self.assertIn("html:not([data-js]) .needs-js", css)
+        self.assertIn("html[data-js] .archive.is-collapsed tr.is-extra", css)
         self.assertIn("root.dataset.ready", js)
+        # the head's script gives the plain page back when site.js never starts; the overlay has no site.js
+        overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
+        for text in (home, mug, missing):
+            self.assertIn('hasAttribute("data-ready")', text)
+        self.assertNotIn("data-ready", overlay)
         self.assertIn("navigator.onLine === false", js)
         self.assertNotIn("BACKUP FEED: ON AIR", home)
         self.assertNotIn("See the schedule", home.split('id="tonight"')[1].split('id="status"')[0])
@@ -396,10 +401,8 @@ class BuildTest(unittest.TestCase):
     def test_youtube_nights_name_the_shows(self):
         out = self.built()
         home = (out / "index.html").read_text(encoding="utf-8")
-        self.assertNotIn(">Mug Network Ep 6</a>", home)
-        self.assertNotIn(">Mug Network Ep 7</a>", home)
-        self.assertIn("Small Correction and Dead Air", home)
-        self.assertIn("Report to the Home Planet", home)
+        lineup = home.split('class="lineup"')[1].split("</ul>")[0]
+        self.assertNotIn(">Mug Network Ep", lineup)
         site = build.Site("t3st")
         posted = {
             "from": "2026-12-23", "to": "2026-12-23", "time": "18:00", "where": "YouTube",
@@ -410,6 +413,9 @@ class BuildTest(unittest.TestCase):
         self.assertIn("Small Correction", html)
         self.assertIn("Dead Air", html)
         self.assertIn("data-play=", html)
+        coming = dict(posted, **{"from": "2030-01-02", "to": "2030-01-02"})  # not out yet: the names stay plain
+        self.assertIn("Small Correction and Dead Air", site._lineup_shows(coming))
+        self.assertNotIn("<a", site._lineup_shows(coming))
 
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")

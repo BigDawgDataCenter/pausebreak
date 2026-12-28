@@ -78,7 +78,7 @@ html[data-mode="day"] {
 html[data-mode="day"] .only-night,
 html:not([data-mode="day"]) .only-day,
 html:not([data-season="christmas"]) .only-christmas,
-html:not([data-ready]) .needs-js { display: none !important; }
+html:not([data-js]) .needs-js { display: none !important; }
 
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -490,7 +490,7 @@ html[data-season="christmas"] .notices { grid-template-columns: repeat(auto-fit,
 .archive__show, .archive__date { color: var(--ink-2); white-space: nowrap; }
 .archive__date { font-family: var(--font-mono); font-size: 13px; }
 .archive td:last-child { text-align: right; width: 1%; }
-html[data-ready] .archive.is-collapsed tr.is-extra { display: none; }
+html[data-js] .archive.is-collapsed tr.is-extra { display: none; }
 .where { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .where__card { border: 1px solid var(--line-2); border-radius: 14px; background: var(--panel-2); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
 .where__card h3 { font-size: 20px; }
@@ -602,16 +602,16 @@ html[data-mode="day"] .roll { display: none; }
   .strip__in { padding-top: 9px; padding-bottom: 9px; }
   .strip__where .strip__sys, .strip__where .strip__slash, .strip__clock, .strip__extra { display: none; }
   .top__in { padding-top: 12px; }
-  html[data-ready] .top__in { flex-wrap: nowrap; }
+  html[data-js] .top__in { flex-wrap: nowrap; }
   .brand { font-size: 19px; }
-  html[data-ready] .menu {
+  html[data-js] .menu {
     display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px;
     border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); cursor: pointer;
   }
-  html[data-ready] .nav { position: absolute; left: var(--pad); right: var(--pad); top: 100%; z-index: 30; display: none; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
-  html[data-ready] .nav.is-open { display: block; }
-  html[data-ready] .nav ul { flex-direction: column; gap: 2px; font-size: 16px; }
-  html[data-ready] .nav a, html[data-ready] .nav button { display: block; width: 100%; text-align: left; padding: 10px 0; }
+  html[data-js] .nav { position: absolute; left: var(--pad); right: var(--pad); top: 100%; z-index: 30; display: none; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+  html[data-js] .nav.is-open { display: block; }
+  html[data-js] .nav ul { flex-direction: column; gap: 2px; font-size: 16px; }
+  html[data-js] .nav a, html[data-js] .nav button { display: block; width: 100%; text-align: left; padding: 10px 0; }
   .top { position: relative; }
   .hero { padding-top: 16px; padding-bottom: 44px; gap: 26px; }
   .hero__copy, .day-hero__copy { gap: 16px; }
