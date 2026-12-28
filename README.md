@@ -1,3 +1,1 @@
-Upload files for PauseBreakTV on YouTube. Not part of the website.
-
-The Steelman Ep. 1 video comes here again when its final cut is ready.
+Upload files for PauseBreakTV's YouTube and X posts. Not part of the website, never merged.
