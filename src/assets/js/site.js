@@ -1012,6 +1012,11 @@
   loadNewer();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  // On /live/, ON NOW waits for the signal. Redraw the schedule when it changes, not only when the minute does.
+  if (PAGE === 'live') {
+    new MutationObserver(() => renderBoard(Date.now()))
+      .observe(body, { attributes: true, attributeFilter: ['data-live'] });
+  }
   root.dataset.ready = ''; // without this the head's script takes data-js away again (build.py, FALLBACK)
   // a form whose own script never came gives its place to the note that says so (argue.css)
   window.addEventListener('load', () => { if ($('[data-form][data-wait]')) root.dataset.formDead = ''; });
