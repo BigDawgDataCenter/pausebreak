@@ -358,6 +358,59 @@ class BuildTest(unittest.TestCase):
         self.assertIn('href="/"', steel)
         self.assertNotIn("The Mug Network", steel.split("<main")[1].split("</main>")[0])
 
+    def test_phone_list_copy_and_no_js_hooks(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        mug = (out / "mug-network" / "index.html").read_text(encoding="utf-8")
+        missing = (out / "404.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        self.assertIn('href="#blocks">Pick a show</a>', home)
+        self.assertIn('href="#schedule">Schedule</a>', home)
+        self.assertIn(">Cartoon blocks</h2>", home)
+        self.assertIn("▶ Play Ep ", home)
+        self.assertIn("Mug Network playlist", home)
+        self.assertIn("CARTOONS: ON AIR", home)
+        self.assertIn("Somebody hits Pause/Break at 6 PM ET.", home)
+        self.assertIn("Exhibit A. Tap the TV in aisle 4.", home)
+        self.assertIn('class="count needs-js"', home)
+        self.assertIn('class="day-hero__key needs-js"', home)
+        self.assertIn('class="nav__feed needs-js"', home)
+        self.assertIn("The 3 AM debate show.", home)  # item 7 waits until Tuesday
+        self.assertIn("SLOT 02 · A PAUSE BREAK BLOCK", mug)
+        self.assertIn("SYSTEM STATUS / SLOT 02", mug)
+        self.assertIn("Slot 02 on Pause Break", mug)
+        self.assertIn(">The shows</h2>", mug)
+        self.assertIn("8 SERVICES · ALL RECURRING", mug)
+        self.assertIn('href="/#blocks">Pick a show</a>', missing)
+        self.assertIn("ASSIGNED TO: NOBODY", missing)
+        self.assertIn("No signal. Even the backup feed needs internet.", home)
+        self.assertIn("Try again", home)
+        self.assertIn("html:not([data-ready]) .needs-js", css)
+        self.assertIn("html[data-ready] .archive.is-collapsed tr.is-extra", css)
+        self.assertIn("root.dataset.ready", js)
+        self.assertIn("navigator.onLine === false", js)
+        self.assertNotIn("BACKUP FEED: ON AIR", home)
+        self.assertNotIn("See the schedule", home.split('id="tonight"')[1].split('id="status"')[0])
+
+    def test_youtube_nights_name_the_shows(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn(">Mug Network Ep 6</a>", home)
+        self.assertNotIn(">Mug Network Ep 7</a>", home)
+        self.assertIn("Small Correction and Dead Air", home)
+        self.assertIn("Report to the Home Planet", home)
+        site = build.Site("t3st")
+        posted = {
+            "from": "2026-12-23", "to": "2026-12-23", "time": "18:00", "where": "YouTube",
+            "href": "mug", "title": "Mug night", "shows": ["small_correction", "dead_air"],
+        }
+        html = site._lineup_shows(posted)
+        self.assertIn('class="episode"', html)
+        self.assertIn("Small Correction", html)
+        self.assertIn("Dead Air", html)
+        self.assertIn("data-play=", html)
+
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")
         site = build.Site("t3st", "/pausebreak")

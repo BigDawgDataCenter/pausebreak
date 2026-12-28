@@ -171,7 +171,7 @@
         play.setAttribute('aria-label', `${SHOW[ep.show].name}. Play episode ${ep.ep}: ${ep.title}`);
       }
       const latest = $('.inc__latest', card);
-      if (latest) latest.replaceChildren(`EP ${ep.ep}: `, h('b', { text: ep.title }));
+      if (latest) latest.replaceChildren(`▶ Play Ep ${ep.ep} · `, h('b', { text: ep.title }));
       const code = $('.inc__code', card);
       if (code) setText(code, `${incCode(ep)} · RECURRING`);
     }
@@ -264,7 +264,6 @@
   /* ---------- this week's board (data/stream.json), all Eastern ---------- */
   const BOARD = DATA.board || [];
   const DATED = BOARD.filter((item) => item.from);
-  const SOMEDAY = BOARD.find((item) => !item.from) || null; // "more soon": it never names a day
   const onTwitch = (item) => item.where === 'Twitch';
 
   /* what the board has for night n, earliest first */
@@ -371,7 +370,7 @@
     return h('a', { class: 'guide__row', href: item.url },
       h('span', { class: 'guide__label', text: on ? 'NOW' : boardHour(item) }),
       h('span', { class: 'guide__show', text: item.title }),
-      h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW' : `ON ${item.where.toUpperCase()}` }),
+      h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW ↗' : `ON ${item.where.toUpperCase()} ↗` }),
       item.note ? h('span', { class: 'guide__ep', text: item.note }) : null);
   }
   /* what is on Twitch right now, if anything */
@@ -386,11 +385,12 @@
     setText('#watch-label', live ? 'Watch on Twitch' : "Watch tonight's block");
   }
   function nextRow(next, now) {
-    if (!next && !SOMEDAY) return null;
-    return h('div', { class: 'guide__row guide__row--next' },
-      h('span', { class: 'guide__label', text: next ? WD[dowOf(next.n)] : 'SOON' }),
-      h('span', { class: 'guide__show', text: next ? next.items.map((item) => item.title).join(' + ') : SOMEDAY.title }),
-      h('span', { class: 'guide__tag', text: next ? whenText(next.n, now, next.items[0]) : 'NO DATE YET' }));
+    if (!next) return null;
+    const item = next.items[0];
+    return h('a', { class: 'guide__row guide__row--next', href: '#schedule' },
+      h('span', { class: 'guide__label', text: WD[dowOf(next.n)] }),
+      h('span', { class: 'guide__show', text: item.title }),
+      h('span', { class: 'guide__tag', text: `${whenText(next.n, now, item)} · See schedule` }));
   }
 
   function renderNight(now) {
@@ -417,7 +417,7 @@
         : [`The servers come back at ${ENDS_AT}. Or `, btn, '.']));
     }
     setText('#strip-night-state', forced ? 'ALL SERVERS PAUSED BY HAND' : `ALL SERVERS PAUSED SINCE ${AIR_AT_LONG}`);
-    setText('#strip-night-feed', forced ? 'BACKUP FEED: EARLY' : g.fresh ? 'BACKUP FEED: ON AIR' : 'BACKUP FEED: RERUNS');
+    setText('#strip-night-feed', forced ? 'CARTOONS: EARLY' : g.fresh ? 'CARTOONS: ON AIR' : 'CARTOONS: RERUNS');
   }
 
   function renderDay(now) {
@@ -487,6 +487,24 @@
   }
 
   const BOARD_TAG = { tonight: 'TONIGHT', on: 'ON NOW', out: 'OUT NOW', again: 'BACK TOMORROW' };
+  function episodeForRow(key, item) {
+    if (!item.from) return null;
+    const last = item.to || item.from;
+    return EPS.find((ep) => ep.show === key && ymdOf(ep.night) >= item.from && ymdOf(ep.night) <= last) || null;
+  }
+  function fillLineupShows(row, item) {
+    const box = $('.lineup__shows', row);
+    if (!box || item.where !== 'YouTube' || !(item.shows || []).length || !item.from) return;
+    const bits = [];
+    item.shows.forEach((key, i) => {
+      const show = SHOW[key];
+      if (!show) return;
+      if (i) bits.push(i === item.shows.length - 1 ? ' and ' : ', ');
+      const ep = episodeForRow(key, item);
+      bits.push(ep ? h('a', { class: 'episode', href: watchUrl(ep), 'data-play': ep.id, text: show.name }) : show.name);
+    });
+    box.replaceChildren(...bits);
+  }
   function renderBoard(now) {
     for (const row of $$('[data-board]')) {
       const item = BOARD[Number(row.dataset.board)];
@@ -495,6 +513,7 @@
       row.classList.toggle('is-today', state in BOARD_TAG);
       row.classList.toggle('is-done', state === 'done');
       setText($('[data-board-tag]', row), BOARD_TAG[state] || '');
+      fillLineupShows(row, item);
     }
     if (DATED.every((item) => boardState(item, now) === 'done')) {
       setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
@@ -725,7 +744,8 @@
   const tvEls = tv && {
     screen: $('.tv__screen', tv), poster: $('.tv__poster', tv), stat: $('.tv__static', tv), osd: $('.tv__osd', tv),
     code: $('.tv__code', tv), title: $('.tv__title', tv), show: $('.tv__show', tv),
-    watch: $('[data-tv-link="watch"]', tv), list: $('[data-tv-link="list"]', tv)
+    watch: $('[data-tv-link="watch"]', tv), list: $('[data-tv-link="list"]', tv),
+    nosignal: $('.tv__nosignal', tv)
   };
   let channels = [];
   let chIndex = 0;
@@ -734,6 +754,10 @@
   let osdTimer = 0;
   let stopTvNoise = null;
   let frame = null;
+  let savedEpisode = null;
+  function showNoSignal(on) {
+    if (tvEls && tvEls.nosignal) tvEls.nosignal.hidden = !on;
+  }
 
   function staticOn() {
     tvEls.stat.classList.add('is-on');
@@ -759,6 +783,7 @@
     chIndex = ((i % channels.length) + channels.length) % channels.length;
     const s = SHOW[channels[chIndex]];
     const pick = ep || LATEST[s.key];
+    savedEpisode = pick;
     setText(tvEls.code, `${incCode(pick)} · ${chText(s)}`);
     setText(tvEls.title, pick.title);
     setText(tvEls.show, `${s.name}, episode ${pick.ep}. ${s.line}`);
@@ -769,6 +794,12 @@
     showOSD(chText(s));
     staticOn();
     clearTimeout(tuneTimer);
+    showNoSignal(false);
+    if (navigator.onLine === false) {
+      staticOff();
+      showNoSignal(true);
+      return;
+    }
     tuneTimer = setTimeout(() => {
       frame = h('iframe', {
         src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pick.id)}?autoplay=1&rel=0&playsinline=1`,
@@ -800,6 +831,7 @@
       clearTimeout(osdTimer);
       dropFrame();
       staticOff();
+      showNoSignal(false);
       tvEls.osd.classList.remove('is-on');
       if (opener && document.contains(opener) && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
       opener = null;
@@ -867,6 +899,8 @@
       tune(chIndex - 1);
     } else if (el.dataset.tv === 'close') {
       closeTV();
+    } else if (el.dataset.tv === 'retry') {
+      tune(chIndex, savedEpisode);
     }
   });
 
@@ -940,4 +974,5 @@
   loadNewer();
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  root.dataset.ready = '';
 })();

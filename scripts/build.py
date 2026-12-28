@@ -180,6 +180,21 @@ class Site:
         text = f"{t.strftime('%b')} {t.day}"
         return f"{text}, {t.year}" if with_year else text
 
+    def _night_date(self, dt: datetime) -> date:
+        local = dt.astimezone(self.tz)
+        night = local.date()
+        if local.hour < int(self.cfg["air"]["nightEnds"]):
+            night -= timedelta(days=1)
+        return night
+
+    def _episode_for_row(self, key: str, item: dict) -> dict | None:
+        first = date.fromisoformat(item["from"])
+        last = date.fromisoformat(item.get("to") or item["from"])
+        for ep in self.eps:
+            if ep["show"] == key and first <= self._night_date(ep["_t"]) <= last:
+                return ep
+        return None
+
     @staticmethod
     def ch(show: dict) -> str:
         return f"CH {show['ch']:02d}"
@@ -475,7 +490,7 @@ class Site:
                         f'aria-label="{esc(s["name"])}. Play episode {int(ep.get("ep") or 0)}: {esc(ep["title"])}">'
                         f'{esc(s["name"])}</a>')
                 code = f"{self.inc_code(ep)} · RECURRING"
-                latest = f'<span class="inc__latest">EP {int(ep.get("ep") or 0)}: <b>{esc(ep["title"])}</b></span>'
+                latest = f'<span class="inc__latest">▶ Play Ep {int(ep.get("ep") or 0)} · <b>{esc(ep["title"])}</b></span>'
             else:
                 link = f'<a class="inc__play" href="{self.playlist(s["playlist"])}">{esc(s["name"])}</a>'
                 code = f"INC-{s['code']}-000 · PENDING"
@@ -493,13 +508,32 @@ class Site:
             )
         return "\n".join(cards)
 
+    def _lineup_shows(self, item: dict) -> str:
+        """YouTube nights name the shows. A name stays plain until that night's episode is in the list."""
+        keys = item.get("shows") or []
+        if item.get("where") != "YouTube" or not keys or not item.get("from"):
+            return (f'<span class="lineup__shows"><a href="{esc(self._board_url(item))}">{esc(item["title"])}</a>'
+                    f'<span class="lineup__note">{esc(item.get("note", ""))}</span></span>')
+        bits = []
+        for key in keys:
+            name = esc(self.show[key]["name"])
+            ep = self._episode_for_row(key, item)
+            if ep:
+                bits.append(f'<a class="episode" href="{self.watch(ep)}" data-play="{esc(ep["id"])}">{name}</a>')
+            else:
+                bits.append(name)
+        if len(bits) == 1:
+            joined = bits[0]
+        else:
+            joined = f'{", ".join(bits[:-1])} and {bits[-1]}'
+        return f'<span class="lineup__shows">{joined}</span>'
+
     def lineup(self) -> str:
         """The same board on the home page."""
         return "\n".join(
             f'<li data-board="{i}">'
             f'<span class="lineup__day">{esc(self._board_day(b))}</span>'
-            f'<span class="lineup__shows"><a href="{esc(self._board_url(b))}">{esc(b["title"])}</a>'
-            f'<span class="lineup__note">{esc(b.get("note", ""))}</span></span>'
+            f'{self._lineup_shows(b)}'
             f'<span class="lineup__time">{esc(" · ".join(x for x in (self._hour_et(b.get("time")), b["where"]) if x))}</span>'
             f'<span class="lineup__tag" data-board-tag></span></li>'
             for i, b in enumerate(self.board))
