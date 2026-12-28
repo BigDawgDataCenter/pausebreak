@@ -20,6 +20,8 @@
   let status = { live: false, paused: false, cooldowns: {} };
   let statusAt = 0;
   let busy = false;
+  let deskDown = false;
+  const DESK_DOWN = "No answer from the points desk. We'll check again.";
 
   const msgEl = $('[data-msg]');
   const announceEl = document.getElementById('announce');
@@ -192,8 +194,14 @@
 
   function drawBoard(top) {
     const ol = $('[data-board]');
-    if (!top || !top.length) return;
     ol.textContent = '';
+    if (!top.length) {
+      const empty = document.createElement('li');
+      empty.className = 'board__empty';
+      empty.textContent = 'Nobody yet. Be the first one in chat.';
+      ol.appendChild(empty);
+      return;
+    }
     top.forEach((row, i) => {
       const li = document.createElement('li');
       li.className = 'board__row' + (me && row.login === me.user.login ? ' board__row--me' : '');
@@ -203,6 +211,15 @@
       li.append(n, who, pts);
       ol.appendChild(li);
     });
+  }
+
+  function boardFail() {
+    const ol = $('[data-board]');
+    ol.textContent = '';
+    const empty = document.createElement('li');
+    empty.className = 'board__empty';
+    empty.textContent = "Can't reach the leaderboard.";
+    ol.appendChild(empty);
   }
 
   function ago(t) {
@@ -215,8 +232,14 @@
 
   function drawTape(feed) {
     const ul = $('[data-tape]');
-    if (!feed || !feed.length) return;
     ul.textContent = '';
+    if (!feed.length) {
+      const empty = document.createElement('li');
+      empty.className = 'tape__empty';
+      empty.textContent = 'Quiet so far.';
+      ul.appendChild(empty);
+      return;
+    }
     for (const f of feed) {
       const li = document.createElement('li');
       li.className = 'tape__row';
@@ -226,6 +249,15 @@
       li.append(who, what, when);
       ul.appendChild(li);
     }
+  }
+
+  function tapeFail() {
+    const ul = $('[data-tape]');
+    ul.textContent = '';
+    const empty = document.createElement('li');
+    empty.className = 'tape__empty';
+    empty.textContent = "Can't get the tape.";
+    ul.appendChild(empty);
   }
 
   function drawTests() {
@@ -278,31 +310,68 @@
     if (me && me.stocking) say(msgEl, `Merry Christmas! There were ${fmt(me.stocking)} points in your stocking.`, 'ok');
   }
   async function loadLists() {
-    const [b, f] = await Promise.all([api('/api/leaderboard'), api('/api/feed')]);
-    drawBoard(b.top); drawTape(f.feed);
+    const boardP = api('/api/leaderboard').then((b) => {
+      if (Array.isArray(b.top)) drawBoard(b.top);
+      else boardFail();
+    }).catch(() => { boardFail(); });
+    const tapeP = api('/api/feed').then((f) => {
+      if (Array.isArray(f.feed)) drawTape(f.feed);
+      else tapeFail();
+    }).catch(() => { tapeFail(); });
+    await Promise.all([boardP, tapeP]);
+  }
+
+  function paintLogin() {
+    $$('[data-login]').forEach((a) => {
+      a.hidden = false;
+      if (deskDown) {
+        a.textContent = 'Retry connection';
+        a.removeAttribute('aria-disabled');
+      } else if (API) {
+        a.textContent = 'Log in with Twitch';
+      }
+    });
   }
 
   async function refresh(all) {
     try {
-      await Promise.all([loadStatus(), loadMe(), all ? loadLists() : null]);
+      await Promise.all([loadStatus(), loadMe()]);
+      deskDown = false;
       body.dataset.desk = 'up';
+      if (msgEl && msgEl.textContent === DESK_DOWN) say(msgEl, '');
     } catch (e) {
+      deskDown = true;
       body.dataset.desk = 'down';
-      say(msgEl, 'The points desk is not answering right now. Try again in a minute.', 'bad');
+      say(msgEl, DESK_DOWN, 'bad');
     }
+    paintLogin();
     drawAir(); drawPass(); drawMenu(); drawTests();
-    if (all) loadDocket().catch(() => {});
+    if (all) {
+      loadLists().catch(() => {});
+      loadDocket().catch(() => {});
+    }
   }
 
   // ---- actions ----
   // Two presses for what can't be undone: the first one only asks.
   function sure(b, question) {
-    if (b.dataset.armed === '1') return true;
-    const label = b.textContent;
+    if (b.dataset.armed === '1') {
+      clearTimeout(Number(b.dataset.armTimer) || 0);
+      return true;
+    }
+    const label = b.dataset.label || b.textContent;
+    b.dataset.label = label;
     b.dataset.armed = '1';
     b.textContent = question;
-    setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 6000);
+    b.dataset.armTimer = String(setTimeout(() => { b.dataset.armed = ''; b.textContent = label; }, 6000));
     return false;
+  }
+
+  function resetSure(b) {
+    clearTimeout(Number(b.dataset.armTimer) || 0);
+    b.dataset.armed = '';
+    if (b.dataset.label) b.textContent = b.dataset.label;
+    b.disabled = false;
   }
 
   document.addEventListener('click', async (ev) => {
@@ -310,6 +379,7 @@
     const login = ev.target.closest('[data-login]');
     if (login) {
       ev.preventDefault();
+      if (deskDown) { refresh(true); return; }
       location.href = `${API}/auth/login?return=${encodeURIComponent(location.origin + location.pathname)}`;
       return;
     }
@@ -322,15 +392,31 @@
     const forget = ev.target.closest('[data-forget]');
     if (forget) {
       if (!sure(forget, 'Press again to delete for good')) return;
-      const r = await api('/api/me', { method: 'DELETE' });
-      if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Deleted. Your points and history are gone.', 'ok'); }
+      forget.disabled = true;
+      const note = $('[data-forget-msg]');
+      try {
+        const r = await api('/api/me', { method: 'DELETE' });
+        if (r.ok) { dropToken(); drawPass(); drawMenu(); say(note, 'Deleted. Your points and history are gone.', 'ok'); }
+        else { resetSure(forget); say(note, 'No confirmation from the desk. Please try again.', 'bad'); }
+      } catch (e) {
+        resetSure(forget);
+        say(note, 'No confirmation from the desk. Please try again.', 'bad');
+      }
       return;
     }
     const leave = ev.target.closest('[data-out]');
     if (leave) {
       if (!sure(leave, 'Press again: delete everything and leave me out')) return;
-      const r = await api('/api/out', { method: 'POST', body: { out: true } });
-      if (r.ok) { dropToken(); drawPass(); drawMenu(); say(msgEl, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
+      leave.disabled = true;
+      const note = $('[data-forget-msg]');
+      try {
+        const r = await api('/api/out', { method: 'POST', body: { out: true } });
+        if (r.ok) { dropToken(); drawPass(); drawMenu(); say(note, 'Done. It is all deleted, and nobody counts you from here on. !optin in chat brings you back.', 'ok'); }
+        else { resetSure(leave); say(note, 'No confirmation from the desk. Please try again.', 'bad'); }
+      } catch (e) {
+        resetSure(leave);
+        say(note, 'No confirmation from the desk. Please try again.', 'bad');
+      }
       return;
     }
     if (ev.target.closest('[data-back-in]')) {
@@ -341,7 +427,11 @@
     }
     const red = ev.target.closest('[data-redeem]');
     if (red) {
-      if (!me) { location.href = `${API}/auth/login?return=${encodeURIComponent(location.origin + location.pathname)}`; return; }
+      if (!me) {
+        if (deskDown) { refresh(true); return; }
+        location.href = `${API}/auth/login?return=${encodeURIComponent(location.origin + location.pathname)}`;
+        return;
+      }
       const li = red.closest('.reward');
       const sel = $('select', li);
       const input = sel ? sel.value : undefined;
@@ -389,6 +479,9 @@
   });
 
   // ---- start ----
+  const loginWait = $('[data-login-wait]');
+  if (loginWait) loginWait.hidden = true;
+  paintLogin();
   if (!API) {
     say(msgEl, 'The points desk opens on launch night.', '');
     $$('[data-login]').forEach((a) => { a.setAttribute('aria-disabled', 'true'); a.textContent = 'Opens on launch night'; });

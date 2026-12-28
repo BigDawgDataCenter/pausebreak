@@ -19,6 +19,8 @@
   const HOME = 'pausebreak.live/argue';
 
   let open = false;
+  let checking = true;
+  let unanswered = false;
   let filed = null; // the case on screen: what was typed, plus {no, key} when it was really sent
 
   function say(text, tone) {
@@ -41,10 +43,11 @@
   }
 
   const SHORT = {
-    argument: 'Give us the whole argument, in one line.',
-    mine: 'What\'s your side?',
-    theirs: 'Now their side. A whole sentence, as good as you can make it.',
+    argument: 'At least 8 characters for the argument',
+    mine: 'At least 2 characters for your side',
+    theirs: 'At least 10 characters for their side',
   };
+  const ERR_ID = { argument: 'ar-argument-err', mine: 'ar-mine-err', theirs: 'ar-theirs-err' };
   const ERR = {
     closed: 'The docket just closed. Nothing was sent.',
     long: 'That one is too long. Trim it a little.',
@@ -63,10 +66,35 @@
     msg.replaceChildren(before, link('988', 'tel:988'), between, link('findahelpline.com', 'https://findahelpline.com'), after);
   }
 
-  function wrong(field, text) {
-    say(text, 'bad');
+  function clearWrong(field) {
     const el = field && form.elements[field];
+    const err = field && document.getElementById(ERR_ID[field]);
+    if (el) el.removeAttribute('aria-invalid');
+    if (err) { err.hidden = true; err.textContent = ''; }
+  }
+
+  function wrong(field, text) {
+    say('');
+    const el = field && form.elements[field];
+    const err = field && document.getElementById(ERR_ID[field]);
+    if (err) { err.hidden = false; err.textContent = text; }
     if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); }
+    if (announcer && text) {
+      announcer.textContent = '';
+      setTimeout(() => { announcer.textContent = text; }, 60);
+    }
+  }
+
+  function paintGo() {
+    if (checking) {
+      go.disabled = true;
+      go.textContent = 'Checking…';
+      return;
+    }
+    go.disabled = false;
+    if (unanswered) go.textContent = 'Try to file';
+    else if (!open || trying) go.textContent = 'Make a practice slip';
+    else go.textContent = 'File it';
   }
 
   const read = () => Object.fromEntries(['argument', 'mine', 'theirs', 'name'].map((k) => [k, form.elements[k].value.replace(/\s+/g, ' ').trim()]));
@@ -78,7 +106,7 @@
       : n < 10 ? 'Go on.' : n < 40 ? 'That\'s a start. Would they sign it?' : 'Fair. I\'d hear that case.';
   }
   form.addEventListener('input', (ev) => {
-    ev.target.removeAttribute('aria-invalid');
+    if (ev.target.name) clearWrong(ev.target.name);
     if (msg.dataset.tone === 'bad') say('');
     if (ev.target.name === 'theirs') barb();
   });
@@ -93,6 +121,7 @@
   // ---- filing ----
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (checking) return;
     const c = read();
     if (HURTING.test(Object.values(c).join('\n'))) { care(); return; }
     for (const field of ['argument', 'mine', 'theirs']) {
@@ -105,11 +134,12 @@
       const r = await call('/api/docket', c);
       if (r.ok) show({ ...c, no: r.no, key: r.key });
       else if (r.error === 'hurting') care();
-      else wrong(r.field, r.error === 'short' ? SHORT[r.field] : ERR[r.error] || 'Something went sideways on our end. Try again in a minute.');
+      else if (r.field && ERR_ID[r.field]) wrong(r.field, r.error === 'short' ? SHORT[r.field] : ERR[r.error] || 'Something went sideways on our end. Try again in a minute.');
+      else say(ERR[r.error] || 'Something went sideways on our end. Try again in a minute.', 'bad');
     } catch (e) {
       say('The docket isn\'t answering right now. Your words are still here: try again in a minute.', 'bad');
     }
-    go.disabled = false;
+    paintGo();
   });
 
   function show(c) {
@@ -143,6 +173,7 @@
     filed = null;
     form.reset();
     barb();
+    for (const field of ['argument', 'mine', 'theirs']) clearWrong(field);
     done.hidden = true;
     form.hidden = false;
     $('[data-no]').textContent = 'NO. ----';
@@ -244,16 +275,27 @@
     $('[data-shut]').textContent = note ? `${note} Nothing you type leaves this page, and you can keep the slip.` : '';
     $('[data-shut]').hidden = !note;
   }
+  const wait = $('[data-form-wait]');
+  if (wait) wait.hidden = true;
+  form.hidden = false;
+  paintGo();
   (async () => {
     const soon = () => state('OPENS SOON', 'The docket isn\'t open yet. Try it out anyway.');
-    if (trying) { state('PRACTICE', 'This is a practice run.'); return; }
-    if (!API) { soon(); return; }
     try {
+      if (trying) { state('PRACTICE', 'This is a practice run.'); return; }
+      if (!API) { soon(); return; }
       open = (await call('/api/docket')).open === true;
       if (open) state('OPEN'); else soon();
     } catch (e) {
       open = true; // can't tell, so let them write; filing says so if it still isn't answering
+      unanswered = true;
       state('NOT ANSWERING');
+      const shut = $('[data-shut]');
+      shut.textContent = 'No answer yet. Look for a case number after you send.';
+      shut.hidden = false;
+    } finally {
+      checking = false;
+      paintGo();
     }
   })();
 })();

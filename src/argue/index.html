@@ -46,7 +46,7 @@ share_alt: Barb Gavel looking over a paper case slip, next to the words Hand us 
       <div class="ar-copy">
         <p class="kicker">STEELMAN · THE DOCKET</p>
         <h1 id="ar-title" tabindex="-1">Hand us your dumb argument</h1>
-        <p class="lede">Steelman is our 3 AM debate show, and it has one rule: say the other side's best case first. Bring the argument your house can't settle. The best ones go in front of the panel.</p>
+        <p class="lede">Steelman is a cartoon debate with 3 AM logic. Give us both sides of the argument your house can't settle. On air, the panel has to make the other side's best case first. Barb Gavel calls it.</p>
         <ul class="ar-tips">
           <li><b>Keep it small.</b> Straws, shopping carts, the last slice. The dumber the better.</li>
           <li><b>Two real sides.</b> If nobody could argue back, there's no case.</li>
@@ -58,29 +58,34 @@ share_alt: Barb Gavel looking over a paper case slip, next to the words Hand us 
         <img class="ar-barb" src="{{BASE}}/assets/img/cast-barb-440.webp?v={{V}}" width="440" height="409" alt="Barb Gavel, who runs the panel, looking over the top of the form" decoding="async">
         <div class="slip" data-slip>
           <p class="slip__head"><span>CASE SLIP</span><span class="slip__no" data-no>NO. ----</span></p>
-          <p class="no-js slip__note">The form needs JavaScript. You can also bring your argument to our Twitch chat while we're live.</p>
+          <p class="slip__note" data-form-wait>The form needs JavaScript. You can also bring your argument to our Twitch chat while we're live.</p>
 
-          <form class="slip__form needs-js" data-form novalidate>
+          <form class="slip__form needs-js" data-form hidden novalidate>
             <p class="slip__note slip__note--shut" data-shut hidden></p>
+            <p class="slip__fine">No politics, religion, real names or private business.</p>
             <div class="field">
               <label for="ar-argument">The argument</label>
-              <textarea id="ar-argument" name="argument" rows="2" minlength="8" maxlength="140" required placeholder="Does toilet paper go over or under?"></textarea>
+              <textarea id="ar-argument" name="argument" rows="2" minlength="8" maxlength="140" required aria-describedby="ar-argument-err" placeholder="Does toilet paper go over or under?"></textarea>
+              <p class="field-error" id="ar-argument-err" hidden></p>
             </div>
             <div class="field">
               <label for="ar-mine">Your side</label>
-              <textarea id="ar-mine" name="mine" rows="2" minlength="2" maxlength="200" required placeholder="Over. It's not a cave."></textarea>
+              <textarea id="ar-mine" name="mine" rows="2" minlength="2" maxlength="200" required aria-describedby="ar-mine-err" placeholder="Over. It's not a cave."></textarea>
+              <p class="field-error" id="ar-mine-err" hidden></p>
             </div>
             <div class="field">
               <label for="ar-theirs">Their side, as good as you can make it</label>
-              <textarea id="ar-theirs" name="theirs" rows="3" minlength="10" maxlength="240" required aria-describedby="ar-barb-says" placeholder="Under keeps the cat from unrolling the whole thing."></textarea>
+              <textarea id="ar-theirs" name="theirs" rows="3" minlength="10" maxlength="240" required aria-describedby="ar-barb-says ar-theirs-err" placeholder="Under keeps the cat from unrolling the whole thing."></textarea>
+              <p class="field-error" id="ar-theirs-err" hidden></p>
               <p class="ar-says" id="ar-barb-says"><b>Barb:</b> <span data-barb>That's the rule. You file when you've been fair.</span></p>
             </div>
             <div class="field">
               <label for="ar-name">What should Barb call you? <span class="opt">(optional)</span></label>
               <input id="ar-name" name="name" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Make one up. No real names.">
             </div>
-            <button class="btn btn--go slip__go" type="submit" data-go>File it</button>
-            <p class="slip__fine">What you type is all we get: no account, no email. We keep it for 90 days at most, and you can take it back. File it and you're okay with us reading it on the show, maybe a little shorter. <a href="{{BASE}}/privacy/#docket">Privacy</a></p>
+            <p class="slip__fine">File it and we may read it on the show, trimmed for time.</p>
+            <button class="btn btn--go slip__go" type="submit" data-go disabled>File it</button>
+            <p class="slip__fine">What you type is all we get: no account, no email. We keep it for 90 days at most, and you can take it back. <a href="{{BASE}}/privacy/#docket">Privacy</a></p>
           </form>
 
           <div class="slip__done" data-done hidden>
