@@ -108,14 +108,15 @@ class BuildTest(unittest.TestCase):
         out = self.built()
         control = build.Site("t3st").control()
         desk = f"connect-src 'self' {control} {control.replace('https://', 'wss://', 1)};" if control else "connect-src 'self';"
+        newer = f"connect-src 'self' {control};" if control else "connect-src 'self';"
         for page in PAGES:
             text = (out / page).read_text(encoding="utf-8")
             policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
             if page == "live/index.html":
-                self.assertIn("connect-src 'self' https://decapi.me;", policy)
+                self.assertIn(f"connect-src 'self' https://decapi.me {control};" if control else "connect-src 'self' https://decapi.me;", policy)
                 self.assertIn("frame-src https://www.youtube-nocookie.com https://player.twitch.tv;", policy)
             else:
-                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else "connect-src 'self';", policy, page)
+                self.assertIn(desk if page in ASKS_THE_POINTS_SERVER else newer, policy, page)
                 self.assertNotIn("twitch", policy, page)
                 self.assertNotIn("decapi", policy, page)
 
@@ -157,7 +158,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn('href="/appeals/"', (out / page).read_text(encoding="utf-8"), page)
         self.assertIn("/appeals/</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
-    def test_points_server_reaches_only_the_desk_the_form_and_the_overlay(self):
+    def test_points_server_reaches_the_desk_the_form_the_overlay_and_the_episode_list(self):
         def policy(out, page):
             text = (out / page).read_text(encoding="utf-8")
             return re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -167,6 +168,7 @@ class BuildTest(unittest.TestCase):
             out = self.built()
             self.assertIn("connect-src 'self';", policy(out, "redeem/index.html"))
             self.assertIn('data-control=""', (out / "redeem" / "index.html").read_text(encoding="utf-8"))
+            self.assertIn('"control":""', (out / "index.html").read_text(encoding="utf-8"))
             build.Site.control = lambda self: "https://pausebreak-control.example.workers.dev"
             out = self.built()
         finally:
@@ -174,8 +176,17 @@ class BuildTest(unittest.TestCase):
         for page in (*ASKS_THE_POINTS_SERVER, "overlay/index.html"):
             self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev wss://pausebreak-control.example.workers.dev;", policy(out, page), page)
         for page in PAGES:
-            if page not in ASKS_THE_POINTS_SERVER:
-                self.assertNotIn("workers.dev", policy(out, page), page)
+            if page in ASKS_THE_POINTS_SERVER or page == "live/index.html":
+                continue
+            self.assertIn("connect-src 'self' https://pausebreak-control.example.workers.dev;", policy(out, page), page)
+            self.assertNotIn("wss://", policy(out, page), page)
+        self.assertIn("connect-src 'self' https://decapi.me https://pausebreak-control.example.workers.dev;", policy(out, "live/index.html"))
+        home = json.loads(re.search(r'<script type="application/json" id="pb-data">(.*?)</script>',
+                                    (out / "index.html").read_text(encoding="utf-8"), re.S).group(1))
+        self.assertEqual(home["control"], "https://pausebreak-control.example.workers.dev")
+        js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        self.assertIn("/api/episodes", js)
+        self.assertIn("loadNewer()", js)
 
     def test_every_page_has_a_share_picture(self):
         out = self.built()

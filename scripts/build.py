@@ -230,20 +230,27 @@ class Site:
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
 
     @staticmethod
-    def csp(script: str, live: bool = False, control: str = "") -> str:
+    def csp(script: str, live: bool = False, control: str = "", sockets: bool = False) -> str:
         """live=True is the live page: it may ask decapi.me whether the channel is on air,
         and it may show the Twitch player (only after a press, see assets/js/live.js).
-        control is the points server's https origin: only the redeem page and the overlay
-        get it (and its wss twin) in connect-src."""
+        control is the points server's https origin. Pages that draw the episode list may
+        ask it for anything newer. The redeem page, the argument form and the overlay also
+        get its wss twin."""
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+        connect = ["'self'"]
+        if live:
+            connect.append("https://decapi.me")
+        if control:
+            connect.append(control)
+            if sockets:
+                connect.append(control.replace("https://", "wss://", 1))
         return "; ".join([
             "default-src 'self'",
             f"script-src 'self' 'sha256-{digest}'",
             "style-src 'self'",
             "img-src 'self' data:",
             "font-src 'self'",
-            "connect-src 'self' https://decapi.me" if live else (
-                f"connect-src 'self' {control} {control.replace('https://', 'wss://', 1)}" if control else "connect-src 'self'"),
+            "connect-src " + " ".join(connect),
             "frame-src https://www.youtube-nocookie.com https://player.twitch.tv" if live else "frame-src https://www.youtube-nocookie.com",
             "media-src 'none'",
             "object-src 'none'",
@@ -267,6 +274,7 @@ class Site:
                       for b in self.board],
             "shows": [{k: s[k] for k in keep} for s in shows],
             "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in eps],
+            "control": self.control(),
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
@@ -622,7 +630,7 @@ class Site:
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
             "CSP": self.csp(script, live=meta.get("csp") == "live",
-                            control=self.control() if meta.get("csp") == "control" else ""),
+                            control=self.control(), sockets=meta.get("csp") == "control"),
             "CONTROL": esc(self.control()),
             "DATA": self.data_json(mug_only=mug_page),
             "YOUTUBE": esc(net["youtube"]),

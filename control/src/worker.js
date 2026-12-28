@@ -1,7 +1,7 @@
 // Pause Break control: points, redemptions and the overlay feed for PauseBreakTV.
 // One Durable Object ("station") holds everything in SQLite and the live sockets.
 //
-// Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status
+// Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status  /api/episodes
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
 // /argue/:  GET  /api/docket {open}   POST /api/docket {argument, mine, theirs, name}   -> {no, key}
 //           POST /api/docket/back {no, key}           (the site's own pages only; closed until the owner opens it)
@@ -20,6 +20,7 @@ import { Ledger, cleanUser } from './ledger.js';
 import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
+import { Episodes } from './episodes.js';
 
 export default {
   async fetch(request, env) {
@@ -79,6 +80,9 @@ export class Station extends DurableObject {
     this.ledger = new Ledger(db);
     this.crowd = new Crowd(db, this.ledger, () => Date.now(), [env.CHANNEL_LOGIN || '', ...this.admins()]);
     this.docket = new Docket(db, this.ledger);
+    this.episodes = new Episodes(this.ledger, {
+      fetch: (url, init) => timed(url, init, 8000),
+    });
     this.salt = randomToken(16); // for the docket's daily limit: new on every start, kept nowhere
     this.liveCache = { at: 0, live: false, title: '', game: '' };
   }
@@ -403,6 +407,13 @@ export class Station extends DurableObject {
           line: lineOf(BY_ID[r.reward], r.choice), at: r.at,
         }));
         return this.json(request, { feed });
+      }
+      if (p === '/api/episodes' && m === 'GET') {
+        try { return this.json(request, await this.episodes.list()); }
+        catch (e) {
+          try { return this.json(request, this.episodes.payload()); }
+          catch (ignored) { return this.json(request, { updated: null, episodes: [] }); }
+        }
       }
 
       // ---- goober ----
