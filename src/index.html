@@ -17,7 +17,7 @@ hero: home
     <p class="strip__where"><b>BIGDADDY DATA CENTER</b><span class="strip__slash">/</span><span class="strip__sys">SYSTEM STATUS</span></p>
     <p class="strip__now">
       <span class="strip__state"><i class="dot" aria-hidden="true"></i><span class="only-night" id="strip-night-state">ALL SERVERS PAUSED SINCE 6:00 PM ET</span><span class="only-day" id="strip-day-state">ALL SYSTEMS WORKING</span></span>
-      <span class="strip__feed"><span class="only-night" id="strip-night-feed">BACKUP FEED: ON AIR</span><span class="only-day" id="strip-day-feed">NEXT BREAK 6:00 PM ET</span></span>
+      <span class="strip__feed"><span class="only-night" id="strip-night-feed">CARTOONS: ON AIR</span><span class="only-day" id="strip-day-feed">NEXT BREAK 6:00 PM ET</span></span>
       <span class="strip__clock needs-js" data-clock></span>
     </p>
   </div>
@@ -35,7 +35,7 @@ hero: home
         <li><a href="#log">Incident log</a></li>
         <li><a href="#notices">Notices</a></li>
         <li><a href="{{BASE}}/live/">Live</a></li>
-        <li class="only-day"><button class="nav__feed" type="button" data-action="break">Backup feed</button></li>
+        <li class="only-day"><button class="nav__feed needs-js" type="button" data-action="break">Backup feed</button></li>
         <li class="only-night"><a class="nav__feed" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">Watch</a></li>
       </ul>
     </nav>
@@ -49,10 +49,11 @@ hero: home
         <div class="logo hero__logo">{{IMG_LOGO_NIGHT}}{{HAT_NIGHT}}</div>
         <p class="kicker" id="night-kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
         <h1 id="night-title" tabindex="-1">The servers are on break. The cartoons are on.</h1>
-        <p class="lede">Every night at 6 PM ET somebody hits Pause/Break on the data center, and the backup feed takes over. New cartoons land at 6. Twitch nights start at 8.</p>
+        <p class="lede">Somebody hits Pause/Break at 6 PM ET. New cartoons land on YouTube. Twitch nights start at 8 PM ET.</p>
         <div class="btn-row">
           <a class="btn btn--go" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">{{> icon-play}}<span id="watch-label">Watch tonight's block</span></a>
-          <a class="btn btn--line" href="#schedule">See the schedule</a>
+          <a class="btn btn--line" href="#blocks">Pick a show</a>
+          <a class="btn btn--line" href="#schedule">Schedule</a>
         </div>
         <div class="guide" id="guide" role="group" aria-label="Tonight on the backup feed">
 {{GUIDE}}
@@ -64,7 +65,7 @@ hero: home
           {{IMG_CART}}
           <button class="cart__screen needs-js" type="button" data-play="tonight" aria-label="Play tonight's block on the cart TV"></button>
         </div>
-        <p class="caption">Exhibit A: the cart, as found in aisle 4.</p>
+        <p class="caption">Exhibit A. Tap the TV in aisle 4.</p>
       </div>
     </div>
   </section>
@@ -76,12 +77,12 @@ hero: home
         <p class="kicker" id="day-kicker">STATUS: OPERATIONAL · NOTHING TO SEE HERE</p>
         <h1 id="day-title" tabindex="-1">Everything is working. Suspiciously well.</h1>
         <p class="lede">This is the BigDaddy Data Center status page. Every night at 6 PM ET somebody presses the key over there, the servers pause, and the cartoons take over.</p>
-        <div class="count">
+        <div class="count needs-js">
           <p class="count__top"><span class="count__label" id="count-label">BREAK STARTS IN</span><span class="count__clock" id="count-clock" role="timer" aria-atomic="true">--:--:--</span></p>
           <p class="count__tonight" id="count-tonight">Tonight at 6 PM ET: the backup feed.</p>
         </div>
       </div>
-      <div class="day-hero__key">
+      <div class="day-hero__key needs-js">
         <button class="key" id="day-key" type="button" data-action="break" aria-pressed="false" aria-describedby="key-hint">
           {{IMG_KEY_UP}}
           {{IMG_KEY_DOWN}}
@@ -101,6 +102,7 @@ hero: home
         <ul class="lineup">
 {{LINEUP}}
         </ul>
+        <p class="lineup__playlist"><a href="{{BLOCK_PLAYLIST}}">Mug Network playlist</a></p>
         <p class="localtime needs-js" id="localtime"></p>
       </div>
     </div>
@@ -141,7 +143,7 @@ hero: home
   <section class="band" id="blocks" aria-labelledby="blocks-title">
     <div class="wrap section">
       <div class="section__head">
-        <h2 id="blocks-title">Blocks</h2>
+        <h2 id="blocks-title">Cartoon blocks</h2>
         <p class="label">SERVICE STATUS · {{SLOT_COUNT}} SLOTS IN THE RACK</p>
       </div>
       <div class="blocks">
