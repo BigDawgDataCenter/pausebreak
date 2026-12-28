@@ -11,98 +11,104 @@
   },
   "board": [
     {
-      "from": "2026-12-21",
-      "to": "2026-12-21",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "show:gfd",
-      "title": "Grounds for Debate Ep 5",
-      "note": "The whole desk argues the week. Episode 5's last show.",
-      "shows": [
-        "gfd"
-      ]
-    },
-    {
-      "from": "2026-12-21",
-      "to": "2026-12-21",
-      "time": "20:00",
-      "minutes": 12,
-      "where": "Twitch",
-      "href": "twitch",
-      "title": "Steelman Ep 1",
-      "note": "The premiere. Straws, shopping carts and a ship of planks.",
-      "line": "The desk argues fun, real questions at 3 AM. Barb keeps order. Mostly. It is pre-recorded, so Twitch labels it [Rerun].",
-      "rundown": [
-        {
-          "at": 0,
-          "seg": "Please stand by",
-          "src": "GFX",
-          "note": "The five minute countdown. Get a drink."
-        },
-        {
-          "at": 5,
-          "seg": "Steelman Ep 1",
-          "src": "VTR",
-          "note": "Straws, carts and a ship of planks. First time anywhere."
-        },
-        {
-          "at": 11,
-          "seg": "The score",
-          "src": "GFX",
-          "note": "Who won the night, then sign-off."
-        }
-      ]
-    },
-    {
-      "from": "2026-12-22",
-      "to": "2026-12-22",
+      "from": "2026-12-28",
+      "to": "2026-12-28",
       "time": "18:00",
       "where": "YouTube",
       "href": "mug",
       "title": "Mug Network Ep 6",
-      "note": "Weekly Top 10 and The Morning Brew.",
+      "note": "Report to the Home Planet.",
       "shows": [
-        "top10",
-        "morning_brew"
+        "home_planet"
       ]
     },
     {
-      "from": "2026-12-22",
-      "to": "2026-12-27",
+      "from": "2026-12-28",
+      "to": "2026-12-28",
       "time": "20:00",
-      "minutes": 16,
+      "minutes": 14,
       "where": "Twitch",
       "href": "twitch",
-      "title": "Encore week",
-      "note": "Premiere night again, plus The Cloud That Forgot How to Rain, The Level Path Dips and The One Facing Back.",
-      "line": "Premiere night again, plus three Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
+      "title": "Steelman Ep 2",
+      "note": "The premiere. Cups, beds, and do they know we love them.",
+      "line": "Three arguments about your pets, at three in the morning. Barb keeps order. Mostly. It is pre-recorded, so Twitch labels it [Rerun].",
       "rundown": [
         {
           "at": 0,
           "seg": "Please stand by",
           "src": "GFX",
-          "note": "The five minute countdown. Get a drink."
+          "note": "Five minutes on the studio's new security camera. It has opinions."
         },
         {
           "at": 5,
-          "seg": "Steelman Ep 1",
+          "seg": "Previously on Steelman",
           "src": "VTR",
-          "note": "Straws, carts and a ship of planks, again."
+          "note": "Twenty seconds, in case you slept."
         },
         {
-          "at": 11,
-          "seg": "The score",
-          "src": "GFX",
-          "note": "Same score. We checked."
+          "at": 6,
+          "seg": "Steelman Ep 2",
+          "src": "VTR",
+          "note": "Cups, beds, and do they know we love them. First time anywhere."
         },
         {
           "at": 12,
+          "seg": "The score",
+          "src": "GFX",
+          "note": "Who won the night. Then the camera stays on."
+        }
+      ]
+    },
+    {
+      "from": "2026-12-29",
+      "to": "2026-12-29",
+      "time": "18:00",
+      "where": "YouTube",
+      "href": "mug",
+      "title": "Mug Network Ep 6",
+      "note": "Ten Seconds and Grounds for Debate.",
+      "shows": [
+        "ten_seconds",
+        "gfd"
+      ]
+    },
+    {
+      "from": "2026-12-29",
+      "to": "2027-01-03",
+      "time": "20:00",
+      "minutes": 23,
+      "where": "Twitch",
+      "href": "twitch",
+      "title": "Encore week",
+      "note": "Steelman Ep 2 again, then Ep 1, then three Happy Accidents cartoons.",
+      "line": "Both Steelman episodes, then three Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
+      "rundown": [
+        {
+          "at": 0,
+          "seg": "Please stand by",
+          "src": "GFX",
+          "note": "The security camera again. It has learned nothing."
+        },
+        {
+          "at": 5,
+          "seg": "Steelman Ep 2",
+          "src": "VTR",
+          "note": "Cups, beds, and do they know we love them."
+        },
+        {
+          "at": 13,
+          "seg": "Steelman Ep 1",
+          "src": "VTR",
+          "note": "Where it started: straws, carts and a ship of planks."
+        },
+        {
+          "at": 19,
           "seg": "Happy Accidents",
           "src": "VTR",
           "note": "The Cloud That Forgot How to Rain, The Level Path Dips, then The One Facing Back."
         },
         {
-          "at": 15,
+          "at": 22,
           "seg": "Sign-off",
           "src": "GFX",
           "note": "Thanks for watching."
@@ -110,12 +116,25 @@
       ]
     },
     {
-      "from": "2026-12-23",
-      "to": "2026-12-23",
+      "from": "2026-12-30",
+      "to": "2026-12-30",
       "time": "18:00",
       "where": "YouTube",
       "href": "mug",
-      "title": "Mug Network Ep 6",
+      "title": "Mug Network Ep 7",
+      "note": "Weekly Top 10 and The Morning Brew.",
+      "shows": [
+        "top10",
+        "morning_brew"
+      ]
+    },
+    {
+      "from": "2026-12-31",
+      "to": "2026-12-31",
+      "time": "18:00",
+      "where": "YouTube",
+      "href": "mug",
+      "title": "Mug Network Ep 7",
       "note": "Small Correction and Dead Air.",
       "shows": [
         "small_correction",
@@ -123,12 +142,12 @@
       ]
     },
     {
-      "from": "2026-12-24",
-      "to": "2026-12-24",
+      "from": "2027-01-01",
+      "to": "2027-01-01",
       "time": "18:00",
       "where": "YouTube",
       "href": "mug",
-      "title": "Mug Network Ep 6",
+      "title": "Mug Network Ep 7",
       "note": "Source? and Report to the Home Planet.",
       "shows": [
         "source",
@@ -136,43 +155,12 @@
       ]
     },
     {
-      "from": "2026-12-24",
-      "to": "2026-12-25",
-      "time": "20:15",
-      "minutes": 628,
-      "where": "Twitch",
-      "href": "twitch",
-      "title": "Steelman by the fire",
-      "note": "Right after the encore: the cast, a fire and half an hour that goes around until morning.",
-      "line": "The cast by the fire at 3 AM: half an hour that goes around until morning. Nobody argues. Much. It is pre-recorded, so Twitch labels it [Rerun].",
-      "rundown": [
-        {
-          "at": 0,
-          "seg": "By the fire",
-          "src": "VTR",
-          "note": "Barb is asleep already. Keep it down."
-        },
-        {
-          "at": 30,
-          "seg": "By the fire, again",
-          "src": "VTR",
-          "note": "Same fire. We checked."
-        },
-        {
-          "at": 628,
-          "seg": "Sign-off",
-          "src": "GFX",
-          "note": "Good morning."
-        }
-      ]
-    },
-    {
-      "from": "2026-12-25",
-      "to": "2026-12-25",
+      "from": "2027-01-02",
+      "to": "2027-01-02",
       "time": "18:00",
       "where": "YouTube",
       "href": "mug",
-      "title": "Mug Network Ep 6",
+      "title": "Mug Network Ep 7",
       "note": "Ten Seconds and Grounds for Debate.",
       "shows": [
         "ten_seconds",

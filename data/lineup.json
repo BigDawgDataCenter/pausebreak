@@ -7,7 +7,7 @@
       "key": "steelman",
       "name": "Steelman",
       "line": "The cast argues fun, real questions at 3 AM. Barb keeps order. Mostly.",
-      "title": "[Rerun] Steelman, Ep. 1: Straws, Carts & a Ship of Planks"
+      "title": "[Rerun] Steelman, Ep. 2: Cups, Beds & Do They Know We Love Them"
     },
     {
       "key": "pets",
@@ -17,17 +17,24 @@
     },
     {
       "key": "encore",
-      "name": "Premiere Night Encore",
-      "line": "The Steelman premiere night again, then three Happy Accidents cartoons. One more time.",
-      "title": "[Rerun] Premiere Night encore: Steelman Ep. 1 + Happy Accidents cartoons"
+      "name": "Steelman Encore",
+      "line": "Episode 2's whole night again, then Episode 1, then three Happy Accidents cartoons. Every night this week.",
+      "title": "[Rerun] Steelman Ep. 2 and Ep. 1 + Happy Accidents cartoons"
     }
   ],
   "slots": [
-    {"show": "encore", "day": "mon", "time": "20:00", "minutes": 30}
+    {"show": "steelman", "day": "mon", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "tue", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "wed", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "thu", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "fri", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "sat", "time": "20:00", "minutes": 30},
+    {"show": "encore", "day": "sun", "time": "20:00", "minutes": 30}
   ],
   "episodes": [
-    {"show": "steelman", "file": "steelman-ep1-premiere.mp4", "premiere": "2026-12-21"},
-    {"show": "encore", "file": "steelman-ep1-premiere.mp4", "premiere": "2026-12-22"},
+    {"show": "steelman", "file": "steelman-ep2-premiere.mp4", "premiere": "2026-12-28"},
+    {"show": "encore", "file": "steelman-ep2-encore.mp4", "premiere": "2026-12-20"},
+    {"show": "encore", "file": "steelman-ep1-v2.mp4", "premiere": "2026-12-21"},
     {"show": "encore", "file": "the-cloud-that-forgot-how-to-rain.mp4", "premiere": "2026-12-22"},
     {"show": "encore", "file": "the-level-path-dips.mp4", "premiere": "2026-12-22"},
     {"show": "encore", "file": "the-one-facing-back.mp4", "premiere": "2026-12-22"}
