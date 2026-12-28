@@ -25,7 +25,7 @@ function fresh(before) {
   const C = new Crowd(db, L, clock.now, ['pausebreaktv']);
   let n = 0;
   const send = (b) => C.report({ id: `b${++n}`, at: clock.now(), live: true, ...b });
-  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
+  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'reports', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
   return { L, C, db, clock, send, everything };
 }
 
@@ -407,6 +407,33 @@ test('someone who opted out leaves no ad and no bot row behind', () => {
   C.forget('666');
   send({ people: [{ ...bob, msgs: 1 }], pitches: [{ ...ad, at: SHOW + 1000, kind: 'scam', text: 'cheap viewers', did: 'ban' }], sat: [{ ...ad, minutes: 5 }] });
   assert.ok(!everything().includes('growthking'));
+});
+
+const swat = { user_id: '999', login: 'doorkicker', display_name: 'DoorKicker', at: SHOW - 60000, text: 'im sending swat to your house', report: 'Account: doorkicker\nWhat they wrote:\nim sending swat to your house', did: 'ban' };
+
+test('who threatened to send the police: the words and the report wait for a person to file it, for 90 days', () => {
+  const { C, clock, send } = fresh();
+  send({ people: [{ ...bob, msgs: 1 }], reports: [swat, { ...swat, at: 0 }, { ...swat, user_id: 'x' }, { ...swat, text: '' }, { ...swat, at: SHOW + DAY }, null] });
+  assert.deepEqual(C.read().reports, [{ at: SHOW - 60000, user_id: '999', login: 'doorkicker', name: 'DoorKicker', text: swat.text, report: swat.report, did: 'ban' }]);
+  assert.deepEqual(C.read().people.map((p) => p.login), ['bob']); // it makes nobody a viewer
+  send({ reports: [{ ...swat, report: 'better words', did: 'nonsense' }] }); // after a restart he sends them again
+  assert.deepEqual(C.read().reports.map((r) => [r.report, r.did]), [['better words', 'ban_failed']]);
+  send({ reports: [{ ...swat, at: SHOW, text: 'x'.repeat(900), report: `a\r\nb\u0007${'y'.repeat(3000)}` }] });
+  assert.deepEqual([C.read().reports[0].text.length, C.read().reports[0].report.length, C.read().reports[0].report.slice(0, 4)], [500, 2000, 'a\nb ']);
+  assert.ok(C.due() <= SHOW - 60000 + 90 * DAY);
+  clock.tick(90 * DAY);
+  assert.deepEqual(C.read().reports, []);
+});
+
+test('opting out erases everything but that threat', () => {
+  const { L, C, send } = fresh();
+  send({ people: [{ ...swat, msgs: 3 }], reports: [swat], pitches: [{ ...swat, kind: 'plug', text: 'follow me' }] });
+  L.optOut('999');
+  C.forget('999');
+  const r = C.read();
+  assert.deepEqual([r.people.length, r.pitches.length, r.reports.length], [0, 0, 1]);
+  send({ reports: [{ ...swat, at: SHOW, text: 'the cops are on their way to your house' }] });
+  assert.equal(C.read().reports.length, 2);
 });
 
 test('known bots that sat in the room, and how long everything about ads and bots stays', () => {

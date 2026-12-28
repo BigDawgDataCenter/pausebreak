@@ -24,9 +24,14 @@ or show's names, logos, characters or art.
 - `src/` holds the pages. `src/_partials/` are shared pieces. `{{PLACEHOLDERS}}` are
   filled by `scripts/build.py` from `data/`.
 - `data/shows.json` is the network: air time, the blocks (`rack`), the shows, the cast.
+  The Mug Network shows sit with The Mug Network block. Steelman and Happy Accidents have
+  their own block on the home page TV, night guide and incident log. `/mug-network/` lists
+  only Mug shows.
 - `data/stream.json` has this week's **board**, the one schedule every page shows (next section).
 - `data/episodes.json` is the episode archive. `scripts/refresh_episodes.py` fills it from
-  YouTube's public feeds (titles look like `Episode title | Show name, Ep 4`).
+  YouTube's public feeds. Mug titles look like `Episode title | Show name, Ep 4`. Full
+  Steelman episodes are titled `Steelman, Ep. N: ...`. Happy Accidents have free titles, so
+  they are listed by video id in `data/shows.json`. Shorts and trailers stay out.
 - `src/assets/js/site.js` does only what depends on the clock: day or night, the
   countdown, tonight's guide, "new" badges, the uptime bars, and the TV player.
 - No cookies, no storage, no trackers, nothing from another site until a visitor presses
@@ -107,6 +112,9 @@ because GitHub Pages lets browsers keep files for ten minutes.
 2. Add it to `rack` in `data/shows.json`. The order there is the slot order on the home page. `idle` is what
    its pill says when the board has nothing for it.
 3. Give it a page like `src/mug-network/index.html` if it needs one, and point `href` at it.
+4. If the block's episodes should play on the home page TV, add each show to `shows` with its
+   channel number, playlist, and pictures `show-<key>-480.webp`, `show-<key>-800.webp`,
+   `show-<key>-1600.webp` and `share-<key>.jpg`.
 
 ## The address
 

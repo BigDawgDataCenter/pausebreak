@@ -321,6 +321,32 @@ class BuildTest(unittest.TestCase):
             if i - 1 >= 0:
                 self.assertIn(f'href="/episodes/{site.eps[i - 1]["id"]}/"', text)
 
+    def test_home_plays_steelman_and_happy_accidents_and_mug_network_stays_mug(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        mug = (out / "mug-network" / "index.html").read_text(encoding="utf-8")
+        home_data = json.loads(re.search(r'<script type="application/json" id="pb-data">(.*?)</script>', home, re.S).group(1))
+        mug_data = json.loads(re.search(r'<script type="application/json" id="pb-data">(.*?)</script>', mug, re.S).group(1))
+        self.assertIn("steelman", {s["key"] for s in home_data["shows"]})
+        self.assertIn("happy_accidents", {s["key"] for s in home_data["shows"]})
+        self.assertTrue(any(e["show"] == "steelman" for e in home_data["episodes"]))
+        self.assertEqual({e["id"] for e in home_data["episodes"] if e["show"] == "happy_accidents"},
+                         {"cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"})
+        self.assertIn('data-show="steelman"', home)
+        self.assertIn('data-show="happy_accidents"', home)
+        self.assertNotIn("steelman", {s["key"] for s in mug_data["shows"]})
+        self.assertNotIn("happy_accidents", {s["key"] for s in mug_data["shows"]})
+        self.assertFalse(any(e["show"] in ("steelman", "happy_accidents") for e in mug_data["episodes"]))
+        self.assertNotIn('id="show-steelman"', mug)
+        self.assertNotIn('id="show-happy_accidents"', mug)
+        self.assertNotIn("Straws, Carts", mug)
+        self.assertNotIn("The Cloud That Forgot How to Rain", mug)
+        self.assertIn("<b>8</b> shows", mug)
+        steel = (out / "episodes" / "-VuJgc1-b6g" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Steelman", steel)
+        self.assertIn('href="/"', steel)
+        self.assertNotIn("The Mug Network", steel.split("<main")[1].split("</main>")[0])
+
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")
         site = build.Site("t3st", "/pausebreak")

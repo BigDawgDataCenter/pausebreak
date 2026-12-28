@@ -2,6 +2,7 @@
 import json
 import sys
 import unittest
+import xml.sax.saxutils
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,11 +16,16 @@ NOW = datetime(2026, 12, 8, 0, 30, tzinfo=timezone.utc)
 
 
 def feed(entries):
-    items = "".join(
-        f"""<entry><id>yt:video:{vid}</id><yt:videoId>{vid}</yt:videoId>
-        <title>{title}</title><published>{pub}</published></entry>"""
-        for vid, title, pub in entries
-    )
+    items = []
+    for row in entries:
+        vid, title, pub = row[:3]
+        href = row[3] if len(row) > 3 else f"https://www.youtube.com/watch?v={vid}"
+        items.append(
+            f"""<entry><id>yt:video:{vid}</id><yt:videoId>{vid}</yt:videoId>
+        <title>{xml.sax.saxutils.escape(title)}</title><link rel="alternate" href="{xml.sax.saxutils.escape(href)}"/>
+        <published>{pub}</published></entry>"""
+        )
+    items = "".join(items)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" '
@@ -51,6 +57,7 @@ def empty_feeds():
     feeds = {s["playlist"]: [] for s in CFG["shows"]}
     feeds[CFG["block"]["playlist"]] = []
     feeds[CFG["block"]["channelId"]] = []
+    feeds[CFG["own"]["channelId"]] = []
     return feeds
 
 
@@ -82,6 +89,14 @@ class ParseTitle(unittest.TestCase):
         self.assertEqual(r.parse_title("Zoom the Mug -  Top 10!", CFG["shows"]), ("Zoom the Mug - Top 10!", None, None))
         self.assertEqual(r.parse_title("Ricky hits a clutch | big moment", CFG["shows"])[1], None)
 
+    def test_steelman_full_episode_title(self):
+        self.assertEqual(
+            r.parse_steelman("Steelman, Ep. 1: Straws, Carts & a Ship of Planks"),
+            ("Straws, Carts & a Ship of Planks", 1),
+        )
+        self.assertIsNone(r.parse_steelman("Steelman | Argue the other side first (teaser)"))
+        self.assertIsNone(r.parse_steelman("Steelman by the Fire: Half an Hour at 3 AM"))
+
 
 class Refresh(unittest.TestCase):
     def test_adds_new_episode_and_numbers_it(self):
@@ -109,6 +124,39 @@ class Refresh(unittest.TestCase):
         out, _ = r.refresh(CFG, {"episodes": []}, FakeYouTube(feeds), NOW)
         self.assertEqual(out["episodes"][0]["show"], "top10")
         self.assertEqual(out["episodes"][0]["ep"], 1)
+
+    def test_own_channel_takes_full_steelman_and_listed_happy_accidents(self):
+        feeds = empty_feeds()
+        feeds[CFG["own"]["channelId"]] = [
+            ("shortHA0001", "The cloud that forgot how to rain", "2026-12-27T17:00:06+00:00",
+             "https://www.youtube.com/shorts/shortHA0001"),
+            ("-VuJgc1-b6g", "Steelman, Ep. 1: Straws, Carts & a Ship of Planks", "2026-12-23T17:00:32+00:00"),
+            ("YpVSRHnWXSs", "Steelman by the Fire: Half an Hour at 3 AM", "2026-12-24T20:00:21+00:00"),
+            ("8EYfSdjZh5o", "Steelman | Argue the other side first (teaser)", "2026-12-18T02:51:56+00:00"),
+            ("cmNrWVaoyao", "The Cloud That Forgot How to Rain", "2026-12-17T12:42:54+00:00"),
+            ("qK9EXaFZYRM", "The Level Path Dips", "2026-12-16T00:17:34+00:00"),
+            ("L0ULo1l00J8", "The Night a Reindeer Climbed a Dropped Stitch", "2026-12-22T23:00:02+00:00"),
+            ("trailer0001", "Meet the Steelman panel | A 3 AM debate show", "2026-12-21T04:25:03+00:00"),
+        ]
+        out, _ = r.refresh(CFG, {"episodes": []}, FakeYouTube(feeds), NOW)
+        got = {e["id"]: e for e in out["episodes"]}
+        self.assertEqual(set(got), {"-VuJgc1-b6g", "cmNrWVaoyao", "qK9EXaFZYRM", "L0ULo1l00J8"})
+        self.assertEqual(got["-VuJgc1-b6g"]["show"], "steelman")
+        self.assertEqual(got["-VuJgc1-b6g"]["ep"], 1)
+        self.assertEqual(got["-VuJgc1-b6g"]["title"], "Straws, Carts & a Ship of Planks")
+        self.assertEqual(got["cmNrWVaoyao"]["show"], "happy_accidents")
+        self.assertEqual(got["L0ULo1l00J8"]["title"], "The Night a Reindeer Climbed a Dropped Stitch")
+
+    def test_steelman_playlist_trailers_stay_out(self):
+        feeds = empty_feeds()
+        feeds[show("steelman")["playlist"]] = [
+            ("-VuJgc1-b6g", "Steelman, Ep. 1: Straws, Carts & a Ship of Planks", "2026-12-23T17:00:32+00:00"),
+            ("pk_pYtzUkTM", "Steelman | Meet the panel of a 3 AM debate show", "2026-12-21T04:22:09+00:00"),
+            ("HNRZ7HHQgYs", "A scarecrow solves the Ship of Theseus | Steelman", "2026-12-24T15:00:12+00:00",
+             "https://www.youtube.com/shorts/HNRZ7HHQgYs"),
+        ]
+        out, _ = r.refresh(CFG, {"episodes": []}, FakeYouTube(feeds), NOW)
+        self.assertEqual([e["id"] for e in out["episodes"]], ["-VuJgc1-b6g"])
 
     def test_channel_clips_are_ignored(self):
         feeds = empty_feeds()
