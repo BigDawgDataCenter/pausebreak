@@ -1,0 +1,64 @@
+{
+ "gavel": {
+  "file": "gavel.mp3",
+  "seconds": 0.68,
+  "what": "the gavel lands: start it on the frame called \"hit\" of the gavel sheet"
+ },
+ "stamp": {
+  "file": "stamp.mp3",
+  "seconds": 0.48,
+  "what": "FAIR comes down on a slip"
+ },
+ "deal": {
+  "file": "deal.mp3",
+  "seconds": 0.74,
+  "what": "three slips slide onto the desk"
+ },
+ "pick": {
+  "file": "pick.mp3",
+  "seconds": 0.29,
+  "what": "a side is picked, a button is pressed"
+ },
+ "here": {
+  "file": "here.mp3",
+  "seconds": 0.92,
+  "what": "the scarecrow comes up: start it with the picture, the voice 130 ms later"
+ },
+ "straw": {
+  "file": "straw.mp3",
+  "seconds": 0.64,
+  "what": "a slip turns to straw"
+ },
+ "asleep": {
+  "file": "asleep.mp3",
+  "seconds": 1.36,
+  "what": "Barb nods off over a polite answer: a small snore, her stopwatch keeps going"
+ },
+ "point": {
+  "file": "point.mp3",
+  "seconds": 0.98,
+  "what": "a point"
+ },
+ "verdict": {
+  "file": "verdict.mp3",
+  "seconds": 2.63,
+  "what": "who you are at the table: four steps up, then the chord at 0.96 s: show the card on the chord",
+  "chord": 0.96
+ },
+ "three-two-one": {
+  "file": "three-two-one.mp3",
+  "seconds": 3.07,
+  "what": "out loud: 3, 2, 1, thumbs. Beats at 0, 0.8, 1.6 and 2.4 s",
+  "beats": [
+   0,
+   0.8,
+   1.6,
+   2.4
+  ]
+ },
+ "time": {
+  "file": "time.mp3",
+  "seconds": 1.77,
+  "what": "out loud: thirty seconds are over"
+ }
+}

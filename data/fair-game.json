@@ -1,0 +1,680 @@
+{
+ "arguments": [
+  {
+   "id": "straw",
+   "q": "How many holes does a straw have?",
+   "a": {
+    "side": "One",
+    "best": "In one end, out the other. One tunnel, one hole.",
+    "limp": "I look straight down the straw and see one little circle.",
+    "straw": "One sip. If there were two holes I'd get two sips.",
+    "why": "You can take one sip through two straws at once."
+   },
+   "b": {
+    "side": "Two",
+    "best": "Top and bottom. Try plugging both ends with one thumb.",
+    "limp": "I've counted two since I needed both hands to hold the cup.",
+    "straw": "One hole lets juice in, one lets it out. Turn it over and you're stuck.",
+    "why": "Two openings can trade jobs when you turn the straw over."
+   },
+   "ruling": "Math says one. Your mouth says two."
+  },
+  {
+   "id": "cart",
+   "q": "Do you have to walk the shopping cart back?",
+   "a": {
+    "side": "Yes",
+    "best": "Nobody makes you put it back. That's exactly why it counts.",
+    "limp": "We put the bags in the trunk and take the cart back where we got it.",
+    "straw": "He walked that cart back. I'd trust him with my house keys.",
+    "why": "A kind act is a start. You just met him."
+   },
+   "b": {
+    "side": "No",
+    "best": "A parent with a baby in the car. Someone with a cane. The cart can wait. They can't.",
+    "limp": "See the fellow in the orange vest bringing in that row of carts? That's part of his job.",
+    "straw": "I spent twice what I usually spend. Today I can leave the cart twice as far out.",
+    "why": "You can need a hand with one bag or ten."
+   },
+   "ruling": "Put it back when you can. When you can't, somebody else will. Be the somebody else."
+  },
+  {
+   "id": "ship",
+   "q": "You replaced every plank. Is it still the same ship?",
+   "a": {
+    "side": "Same ship",
+    "best": "I'm a scarecrow. All new straw, and every spring the crows look right at me and say, \"Oh. It's him.\"",
+    "limp": "Same name on the bow, same spot at the dock. That's how we keep track of her.",
+    "straw": "The name on the bow settles it. Paint that name on the rowboat tied behind her and there's your ship.",
+    "why": "A name can go on two boats at once."
+   },
+   "b": {
+    "side": "New ship",
+    "best": "I built a ship with the planks you took out. Which one did Grandpa sail?",
+    "limp": "When they finish up at the boatyard, the whole thing will be made out of new wood.",
+    "straw": "We replaced that loose plank twice on Tuesday. That's three ships in one day.",
+    "why": "Even two repairs fall short of replacing every plank."
+   },
+   "ruling": "Same ship, as long as somebody at the dock still knows it."
+  },
+  {
+   "id": "cup",
+   "q": "Your cat pushes your cup off the table. Rude, or science?",
+   "a": {
+    "side": "Rude",
+    "best": "There were four cups on that table. Three were empty. The cat picked the one with your tea in it.",
+    "limp": "He saw you set that cup down. You ought to be able to leave a cup on your own table.",
+    "straw": "He watched me iron that white shirt for ten minutes. All that time he was deciding where to put the tea.",
+    "why": "A cat can pick a cup without planning your laundry."
+   },
+   "b": {
+    "side": "Science",
+    "best": "The cat moves the cup one inch and checks the edge. It looks at you, because somebody has to take the notes.",
+    "limp": "Cats are curious. Ours spends half the morning on the windowsill watching the leaves fall.",
+    "straw": "She's testing which cups bounce. We ought to get the good ones down for her so she can finish the set.",
+    "why": "Curiosity explains the first cup. You can move the rest."
+   },
+   "ruling": "Move the tea. Then go play with your cat."
+  },
+  {
+   "id": "dog-bed",
+   "q": "Should the dog sleep in your bed?",
+   "a": {
+    "side": "Yes",
+    "best": "Something warm turns around three times and decides the best place in the world is the back of your knees.",
+    "limp": "I pull back the covers and he hops up to his usual spot at the foot of the bed.",
+    "straw": "He got to my side first. Fair's fair. I'll take that little oval bed by the dresser.",
+    "why": "You can share the bed and keep your spot in it."
+   },
+   "b": {
+    "side": "No",
+    "best": "You wake up on two cold inches, holding the corner of the blanket like a treaty.",
+    "limp": "He's got his own little bed. Every night we put it on the floor right next to ours.",
+    "straw": "I sleep better with one door between us. I ought to sleep twice as well with two.",
+    "why": "You can want elbow room and still want the dog close by."
+   },
+   "ruling": "Your bed, your dog, your house. Just agree on it before anybody is horizontal."
+  },
+  {
+   "id": "do-they-know",
+   "q": "Do our pets know we love them?",
+   "a": {
+    "side": "They know",
+    "best": "The dog gets up off the warm rug and lies down on the bathroom tile. Because that's where you are.",
+    "limp": "He leans into my hand when I scratch behind his ears. I think he knows how I feel about him.",
+    "straw": "Six thumps of the tail against the cupboard. That's twice as much love as three.",
+    "why": "Half as many wags can mean just as much love."
+   },
+   "b": {
+    "side": "You can't know",
+    "best": "Somebody stitched a smile on this scarecrow. For six years people looked at it and told me I was happy.",
+    "limp": "Even with a cat you've had on your lap for years, it's hard to tell for sure.",
+    "straw": "I'll take a wag for \"dinner.\" For \"I know you love me\" I'd like a full sentence.",
+    "why": "You can have doubts without asking the dog to talk."
+   },
+   "ruling": "You can't prove it, and they can't say it. Go sit on the rug with them."
+  },
+  {
+   "id": "toast",
+   "q": "Is it toast if it didn't turn brown?",
+   "a": {
+    "side": "Yes",
+    "best": "Hold it out by one corner and it doesn't bend. Bread can't do that.",
+    "limp": "It went in the toaster and came out warm. That's how I like mine.",
+    "straw": "One second in there, but you heard the pop. That's toast.",
+    "why": "You can pop it right back up while the bread's still cold."
+   },
+   "b": {
+    "side": "No",
+    "best": "Dad's looking down both slots for his toast and it's right there on his plate.",
+    "limp": "If it comes out as pale as it went in, you turn the dial up and put it back down.",
+    "straw": "Keep going. The more I have to scrape off, the better the toast.",
+    "why": "A little brown will do. They'd like to eat that part."
+   },
+   "ruling": "Send it back down. Stay with it."
+  },
+  {
+   "id": "hide-and-seek",
+   "q": "Can you move in hide-and-seek?",
+   "a": {
+    "side": "Yes",
+    "best": "He's checked every room twice and you're still tiptoeing along right behind him.",
+    "limp": "When I hear footsteps on the stairs, I like to try a different spot downstairs.",
+    "straw": "I've used up the closets in our house. The folks next door have a nice deep one under the stairs.",
+    "why": "You can switch spots and stay where they know to look."
+   },
+   "b": {
+    "side": "No",
+    "best": "I already looked under that bed. There was one slipper. Now you're under there wearing it.",
+    "limp": "When the counting stops, you stay in the spot you picked until somebody finds you.",
+    "straw": "You stayed behind the curtain, but I saw it jump when you sneezed. That counts as a move.",
+    "why": "A sneeze doesn't get you a new hiding place."
+   },
+   "ruling": "One move. I'm checking that hamper twice, tops."
+  },
+  {
+   "id": "syrup",
+   "q": "Can the syrup touch the eggs?",
+   "a": {
+    "side": "Yes",
+    "best": "You're chasing the last drop of syrup around the plate with a forkful of egg.",
+    "limp": "I put the eggs right next to the pancakes and pour the syrup like I always do.",
+    "straw": "That syrup did wonders for my eggs. Pass me your juice. I'll do yours.",
+    "why": "Liking sweet eggs says very little about the juice."
+   },
+   "b": {
+    "side": "No",
+    "best": "She's built a dam out of potatoes and she's got one finger on the leak.",
+    "limp": "When we have pancakes, I ask for my eggs on a little plate of their own.",
+    "straw": "I kept the syrup off my eggs. Now the toast is leaning on the bacon.",
+    "why": "It's the sweetness they're keeping off the eggs."
+   },
+   "ruling": "Pass the syrup. I'll do my own pouring."
+  },
+  {
+   "id": "backyard",
+   "q": "Is it still camping in your own backyard?",
+   "a": {
+    "side": "Yes",
+    "best": "At two in the morning something sniffs the tent right where your ear is.",
+    "limp": "We get the tent up before dark and roll out our sleeping bags on the grass, same as at the lake.",
+    "straw": "I spent the night zipped up in a sleeping bag. That counts even on the bus.",
+    "why": "They slept outside. The bag is only part of it."
+   },
+   "b": {
+    "side": "No",
+    "best": "Your mother leans out the kitchen window and tucks you in.",
+    "limp": "I like to pack up the car and get away from home.",
+    "straw": "We were all camping until my brother went in for a pillow. That ruled out the whole tent.",
+    "why": "One trip for a pillow doesn't put everybody back in bed."
+   },
+   "ruling": "It counts. Whatever's sniffing the tent thinks so too."
+  },
+  {
+   "id": "front-seat",
+   "q": "Is the front seat still yours coming back?",
+   "a": {
+    "side": "Yes",
+    "best": "My lemonade's in the cup holder with the little bendy straw still pointing at me.",
+    "limp": "We stop for lunch, get back in the car and sit in the same seats we had on the way there.",
+    "straw": "I called the front seat last summer on the way to the lake. It's still the same car.",
+    "why": "The trip you called it for ended last summer."
+   },
+   "b": {
+    "side": "No",
+    "best": "I've just seen eighty miles of mountains through the gap between your ear and the window.",
+    "limp": "We switch at the halfway point so each of us gets a turn sitting up front.",
+    "straw": "I spent eighty miles in the back seat. If we get home in seventy-nine, we're going around the block.",
+    "why": "A fair turn up front can end in the driveway."
+   },
+   "ruling": "Switch. I want a second opinion on those mountains."
+  },
+  {
+   "id": "brownie",
+   "q": "Is a corner brownie better than a middle one?",
+   "a": {
+    "side": "Yes",
+    "best": "There's half a pan left, but the man at the bake sale sees four empty corners and puts the foil back.",
+    "limp": "He cuts a square from the corner of the pan. That's the one he likes with his milk.",
+    "straw": "The best corners are the ones you have to pry loose. A perfect one wouldn't come out at all.",
+    "why": "They like a crisp edge. They'd still like to eat it."
+   },
+   "b": {
+    "side": "No",
+    "best": "You need a second spatula to help the middle one make it to the plate.",
+    "limp": "She cuts a piece out of the middle because that's where the brownies are usually softest.",
+    "straw": "I like the middle soft. That cut ought to close right up behind the knife.",
+    "why": "A soft brownie can still hold its shape."
+   },
+   "ruling": "Take a corner. I brought a spoon."
+  },
+  {
+   "id": "birthday-song",
+   "q": "Should the birthday kid sing along?",
+   "a": {
+    "side": "Yes",
+    "best": "The song gets to the name and one little voice sails up over everybody else with \"DEAR ME.\"",
+    "limp": "She likes to sing. When the whole family starts in, she usually sings along.",
+    "straw": "The invitation said EVERYBODY sings. I didn't hear the birthday girl. Let's try it again.",
+    "why": "She's welcome to sing. She can listen, too."
+   },
+   "b": {
+    "side": "No",
+    "best": "She sits between her two grandmas, turning from one to the other, getting it in stereo.",
+    "limp": "She gets to pick the cake and sit at the head of the table. The singing's our part.",
+    "straw": "We'll have to sing it again. She helped with the last two words, so we still owe her a whole song.",
+    "why": "A gift still counts when the kid joins in."
+   },
+   "ruling": "Sit between the grandmas. Trust me."
+  },
+  {
+   "id": "best-bite",
+   "q": "Do you save the best bite for last?",
+   "a": {
+    "side": "Yes",
+    "best": "You've eaten all the way around a cinnamon roll and there sits the little warm heart of it.",
+    "limp": "She sets a strawberry to one side of the plate so she can finish with it.",
+    "straw": "First you sort the fries. I'd hate to eat the third-best one fourth.",
+    "why": "You only have to pick out one fry to save."
+   },
+   "b": {
+    "side": "No",
+    "best": "You saved the longest french fry and now you can tie it in a knot.",
+    "limp": "If there's a piece I like on my plate, I usually go ahead and eat that first.",
+    "straw": "I eat the cherries first. Both sundaes, if you're still finding us a table.",
+    "why": "You can go first and leave the other cherry alone."
+   },
+   "ruling": "Eat the fry. The cinnamon roll can wait."
+  },
+  {
+   "id": "tag-back",
+   "q": "Can you tag somebody back right away?",
+   "a": {
+    "side": "Yes",
+    "best": "He tags you and then leans on you to catch his breath.",
+    "limp": "On our playground, whoever's It can tag anybody within reach.",
+    "straw": "You tagged me twice. I get two back, even after the bell.",
+    "why": "You get a turn. You can't save up tags."
+   },
+   "b": {
+    "side": "No",
+    "best": "The whole playground's gone home except for two boys under a tree poking each other.",
+    "limp": "At our school we give the person who tagged us a few steps before we tag back.",
+    "straw": "You can't tag me till my head start's over. I'll let you know. I'm going to walk this part.",
+    "why": "A few free steps can turn into a whole recess."
+   },
+   "ruling": "Give him three steps. He has to take them."
+  },
+  {
+   "id": "puzzle-piece",
+   "q": "Do you save somebody the last puzzle piece?",
+   "a": {
+    "side": "Yes",
+    "best": "She comes home from school and there's the last little piece of the moon on the saucer with her cookie.",
+    "limp": "He sets one piece aside for his sister so she'll have a turn when she gets home.",
+    "straw": "Let her put in that last piece of sky. Then when we frame it, only her name goes at the bottom.",
+    "why": "She finished the puzzle. Lots of hands put it together."
+   },
+   "b": {
+    "side": "No",
+    "best": "He's done nine hundred pieces of ocean by himself and now he's staring at a hole in the boat till Tuesday.",
+    "limp": "The last piece is right there on the table. It's nice to put it in and see the whole picture.",
+    "straw": "I was saving you the chimney, but you got up to shut the window. I figured it was my turn.",
+    "why": "You can finish today and still wait ten seconds."
+   },
+   "ruling": "Save her the last piece of moon. You did the ocean."
+  },
+  {
+   "id": "last-cookie",
+   "q": "Is it polite to leave one cookie?",
+   "a": {
+    "side": "Yes",
+    "best": "Everybody goes home and the woman who baked four dozen finally sits down with one.",
+    "limp": "You look around the table and leave the last one in case somebody else would like it.",
+    "straw": "Count the cookies left on the plate and I'll tell you how polite that family is.",
+    "why": "A polite guest might take the last one if the cook offers."
+   },
+   "b": {
+    "side": "No",
+    "best": "By midnight two guests are trying to split a chocolate chip with the edge of a spoon.",
+    "limp": "When the plate comes around, it's fine to take the last one if you'd like it.",
+    "straw": "Finish that last cookie. If we leave so much as a crumb she'll think we didn't like them.",
+    "why": "You can thank the cook with a crumb still on the plate."
+   },
+   "ruling": "Leave one for the cook. Then go home."
+  },
+  {
+   "id": "rematch",
+   "q": "Does the winner owe you a rematch?",
+   "a": {
+    "side": "Yes",
+    "best": "Six wins in my column and the minute you get one you're folding up the board.",
+    "limp": "It's good sportsmanship to set up the board and give the other player another chance.",
+    "straw": "Set it up again. It's still my rematch till I win it.",
+    "why": "One more try can turn into playing until you win."
+   },
+   "b": {
+    "side": "No",
+    "best": "For the first time in nine summers the little brother gets to sleep in the paper crown.",
+    "limp": "When we finish a game, we usually shake hands and put the pieces back in the box.",
+    "straw": "He won. Those pieces stay right where he left them, even if we have to eat supper on our laps.",
+    "why": "He can stop playing and let everybody have the table back."
+   },
+   "ruling": "Rematch tomorrow. Let the winner sleep in the crown."
+  },
+  {
+   "id": "cake-mix",
+   "q": "Is a cake from a mix homemade?",
+   "a": {
+    "side": "Yes",
+    "best": "The cake says DAD with one D backwards and the boy carrying it has chocolate up to both elbows.",
+    "limp": "We mixed it in our kitchen and baked it in our oven. That's homemade to me.",
+    "straw": "We put the candles in ourselves, right here in this kitchen. That's a homemade cake.",
+    "why": "A mix leaves you the baking. Candles go on a finished cake."
+   },
+   "b": {
+    "side": "No",
+    "best": "You ask for her secret recipe and she tears off the end of the box.",
+    "limp": "The flour and sugar were measured out before the box went on the shelf.",
+    "straw": "All the credit goes to the mix. I just loaned it a bowl.",
+    "why": "The mix saves work. Somebody still had to bake it."
+   },
+   "ruling": "Homemade. The box didn't write DAD in icing."
+  },
+  {
+   "id": "presents",
+   "q": "Do you open presents while everybody watches?",
+   "a": {
+    "side": "Yes",
+    "best": "You see the skates, and way back by the door your aunt is making the exact same face.",
+    "limp": "You sit up front so the folks in the back can see what you got.",
+    "straw": "I went to three stores for those skates. One store gets me a smile. Three ought to get me a gasp.",
+    "why": "You can hope for a grin. The kid gets to choose."
+   },
+   "b": {
+    "side": "No",
+    "best": "She's unwrapping her third identical doll and trying to find a third different happy face.",
+    "limp": "Some kids like to carry the presents home and open them with the family after everybody's gone.",
+    "straw": "Open it alone in your room. That way nobody's disappointed, even if it's socks again.",
+    "why": "The kid who got the socks is still in the room."
+   },
+   "ruling": "Open it with the one who wrapped it."
+  },
+  {
+   "id": "tell-mom",
+   "q": "Is it still a secret if you tell Mom?",
+   "a": {
+    "side": "Yes",
+    "best": "Twenty years later Mom still cups a hand around my ear to say his name, even when we're alone.",
+    "limp": "I wait till it's just Mom and me doing the dishes before I tell her anything private.",
+    "straw": "I can tell Mom, she can tell her mom, and it's still a secret all the way up the family tree.",
+    "why": "Trusting Mom doesn't give everybody a turn."
+   },
+   "b": {
+    "side": "No",
+    "best": "Your best friend's mother whispers \"I won't tell a soul\" about something you only told your best friend.",
+    "limp": "I count Mom the same as anybody else. That's one more person who knows.",
+    "straw": "Whisper it to Mom and you've told the whole school. Might as well pick a time for the announcement.",
+    "why": "One more person can know and still keep it quiet."
+   },
+   "ruling": "Mothers count as people. I checked."
+  },
+  {
+   "id": "pasghetti",
+   "q": "Do you correct a kid who says \"pasghetti\"?",
+   "a": {
+    "side": "Yes",
+    "best": "He practices \"spaghetti\" twice into his napkin and then orders for the whole table.",
+    "limp": "I say \"spaghetti\" back to him. That's the word we use at our table.",
+    "straw": "I've got the fork all wound up. One good \"spaghetti\" and it's his.",
+    "why": "He can practice with a full plate."
+   },
+   "b": {
+    "side": "No",
+    "best": "He finally gets it right on Tuesday and on Wednesday Dad asks him to pass the pasghetti.",
+    "limp": "We know what she means when she points at the noodles, so we just pass her the bowl.",
+    "straw": "He said \"spaghetti\" at supper. I had to remind him that in this house we say \"pasghetti.\"",
+    "why": "You can miss the old word and let him use the new one."
+   },
+   "ruling": "Teach him both. One's for home."
+  },
+  {
+   "id": "dibs",
+   "q": "Can you call dibs for somebody else?",
+   "a": {
+    "side": "Yes",
+    "best": "There's one chair left by the window and my sister's coming through the lunchroom carrying both our trays.",
+    "limp": "We put a jacket on the chair next to us if we know somebody's coming to sit there.",
+    "straw": "I'm saving those seats for my sister. All six, till she gets here and picks one.",
+    "why": "One sister only needs one seat."
+   },
+   "b": {
+    "side": "No",
+    "best": "I'm the first kid out the door and every swing's got somebody's sweater on it.",
+    "limp": "At our playground, you wait your turn in line and take the first swing that comes free.",
+    "straw": "You can't save that seat for your sister. She stood up to let me by and I was next.",
+    "why": "She was making room for you to pass."
+   },
+   "ruling": "Save her a seat. The sweaters on the swings can stand."
+  },
+  {
+   "id": "pinky",
+   "q": "Is a pinky promise stronger than a promise?",
+   "a": {
+    "side": "Yes",
+    "best": "You say \"I promise\" and she's still standing there with her little finger out.",
+    "limp": "You hook little fingers when you want to show that you really mean what you say.",
+    "straw": "Why would I need a rain date for the picnic? We hooked pinkies.",
+    "why": "The two of you promised. The weather didn't."
+   },
+   "b": {
+    "side": "No",
+    "best": "Dad's at the dock at five with two fishing poles and all he said last night was \"Sure.\"",
+    "limp": "Around here, if you say \"I'll be there,\" you keep your word whether you hook pinkies or not.",
+    "straw": "He came back to add \"pinky.\" Even he had doubts about that first promise.",
+    "why": "He might just want you to see how much he means it."
+   },
+   "ruling": "Same promise. Give her your pinky anyway."
+  },
+  {
+   "id": "sorry",
+   "q": "Does \"sorry\" count if somebody made you say it?",
+   "a": {
+    "side": "Yes",
+    "best": "As he mumbles \"sorry\" into his shirt, one muddy sneaker rolls the ball back to the other boy.",
+    "limp": "We ask the kids to say they're sorry when they've done something that hurt somebody.",
+    "straw": "He said \"I'm sorry\" exactly the way I told him to. There, now everybody feels better.",
+    "why": "Saying sorry can help before the hurt goes away."
+   },
+   "b": {
+    "side": "No",
+    "best": "He says it beautifully, looking straight at the teacher.",
+    "limp": "I'd like him to say it on his own, in his own words.",
+    "straw": "Mom made him say it once. A week later it's still Mom talking.",
+    "why": "A week gives him time to find his own words."
+   },
+   "ruling": "It's a start. Now look at the kid."
+  },
+  {
+   "id": "good-plates",
+   "q": "Do you save the good plates for company?",
+   "a": {
+    "side": "Yes",
+    "best": "Dad spots the blue plates on the table on a Tuesday and runs upstairs to change his shirt.",
+    "limp": "We get the good dishes down from the top shelf when we've got guests coming to dinner.",
+    "straw": "The blue plates are for company. Write down who came so we don't use them twice on the same people.",
+    "why": "You still count as company on your second visit."
+   },
+   "b": {
+    "side": "No",
+    "best": "My little girl puts on her best dress, rings our own doorbell and asks if she can eat off the roses.",
+    "limp": "The plates with the flowers are the ones we like best, so we use them for family dinners.",
+    "straw": "We eat here every day. If plates go by attendance, the guests get paper.",
+    "why": "There's room for guests to eat off the roses, too."
+   },
+   "ruling": "Get the plates. Company lives here."
+  },
+  {
+   "id": "old-bedroom",
+   "q": "Is your old bedroom still yours?",
+   "a": {
+    "side": "Yes",
+    "best": "In the dark you can still reach straight up and touch the one star that doesn't glow anymore.",
+    "limp": "Your name's still on the door and some of your books are still on the shelf.",
+    "straw": "My little brother can sleep in there. He'll need my okay before he moves that lamp.",
+    "why": "You can feel at home and let him move the lamp."
+   },
+   "b": {
+    "side": "No",
+    "best": "Your little brother's put a sign on the door that says KNOCK, and you do.",
+    "limp": "Somebody else keeps socks in that top drawer and sleeps in that bed now.",
+    "straw": "The night my brother moved in, those pencil marks up the doorframe became his, too.",
+    "why": "The room can change hands. That's still your height at six."
+   },
+   "ruling": "You can call it yours. Knock."
+  },
+  {
+   "id": "same-story",
+   "q": "Do you tell somebody you've heard the story before?",
+   "a": {
+    "side": "Yes",
+    "best": "I get all the way to the good part and you're moving your lips right along with me.",
+    "limp": "I usually tell them early so they can decide whether to go on.",
+    "straw": "Raise a finger at the first word you recognize. I'd hate to waste the second.",
+    "why": "You need a few words to know which story it is."
+   },
+   "b": {
+    "side": "No",
+    "best": "The fish gets bigger every year and this time he needs my left hand for the tail.",
+    "limp": "Sometimes people enjoy telling a favorite story again and it's nice to hear them out.",
+    "straw": "We go over his bear story in the car so we'll all gasp in the right place.",
+    "why": "You can let him tell it without rehearsing the surprise."
+   },
+   "ruling": "Let him tell it. I want this year's fish."
+  },
+  {
+   "id": "postcard",
+   "q": "Do you mail the postcard once you're home?",
+   "a": {
+    "side": "Yes",
+    "best": "On a wet Wednesday in October a little rectangle of July comes through the mail slot.",
+    "limp": "You've written the address on the back and there's room in the corner for a stamp.",
+    "straw": "Once she gets that picture of the beach, it'll be just as good as if she'd come along.",
+    "why": "It's a lovely bit of beach. You can't get your feet wet."
+   },
+   "b": {
+    "side": "No",
+    "best": "You're right here on my porch and I can point to the exact window on the card where the gull got in.",
+    "limp": "I bring the postcards home in my suitcase and hand them out the next time we're all together.",
+    "straw": "The minute I got home, \"I wish you were here\" became a lie. I can't put a stamp on that.",
+    "why": "It was true when you wrote it."
+   },
+   "ruling": "Tell me how the gull got in. Then mail it."
+  },
+  {
+   "id": "first-steps",
+   "q": "Do you film your kid's first steps?",
+   "a": {
+    "side": "Yes",
+    "best": "Her dad sits on the stairs in his work boots and hits replay. There she goes across those three tiles again.",
+    "limp": "You can save the little video with the rest of the baby pictures and watch it together later on.",
+    "straw": "The camera missed the two steps in the hall. Let's put down the three in the kitchen as her first.",
+    "why": "The camera missed two. They still count."
+   },
+   "b": {
+    "side": "No",
+    "best": "She gets all the way to you and puts both hands on the back of a phone.",
+    "limp": "When she starts to walk I'd like to put the phone away and see it for myself.",
+    "straw": "We need both hands free to catch her. That includes Grandpa filming from the far end of the hall.",
+    "why": "Grandpa can film from there and leave your hands free."
+   },
+   "ruling": "Somebody else get the phone. Open your arms."
+  },
+  {
+   "id": "birthday-card",
+   "q": "Can you throw away a handmade birthday card?",
+   "a": {
+    "side": "Yes",
+    "best": "The box in the attic says BIRTHDAYS and by now it's mostly loose macaroni.",
+    "limp": "Once in a while we go through the box of old cards to make a little more room.",
+    "straw": "I keep the card the whole birthday. At midnight it goes out with the napkins.",
+    "why": "You can let a card go without setting a deadline."
+   },
+   "b": {
+    "side": "No",
+    "best": "On the back, where the price would go, he's printed KEEP.",
+    "limp": "I keep the handmade ones in the hall drawer with the baby pictures.",
+    "straw": "One year on the fridge per star. He glued on forty.",
+    "why": "The work matters. You get to choose how long to keep it."
+   },
+   "ruling": "Keep the one marked KEEP. He asked."
+  },
+  {
+   "id": "empty-house",
+   "q": "Do you say goodbye to an empty house?",
+   "a": {
+    "side": "Yes",
+    "best": "On the last trip out Dad goes from room to room touching every doorframe with the flat of his hand.",
+    "limp": "On the way out for the last time, we stop at the door and say a quiet goodbye.",
+    "straw": "I said goodbye in the hall, but the closet door was shut. I'll have to go back.",
+    "why": "You can say goodbye to the whole place in one breath."
+   },
+   "b": {
+    "side": "No",
+    "best": "Everybody I mean when I say \"home\" is in the car making faces at me.",
+    "limp": "Once we've carried the last box out, I just lock the door and go.",
+    "straw": "Thirty years I've said good morning to that house without a word back. It can go first this time.",
+    "why": "A goodbye can be for the person saying it."
+   },
+   "ruling": "Go ahead. I'll wait in the car."
+  },
+  {
+   "id": "long-way",
+   "q": "Do you take the long way home?",
+   "a": {
+    "side": "Yes",
+    "best": "The kid in the back seat hasn't said a word all day and three houses from home he starts to talk.",
+    "limp": "Sometimes after supper we take the road along the river instead of turning at the light.",
+    "straw": "Two miles got him talking about Monday. By the time we hit the bridge he owes me the whole week.",
+    "why": "You can give him time. He gets to choose how much to say."
+   },
+   "b": {
+    "side": "No",
+    "best": "Somebody's wiped a little circle in the front window four times now, looking for your headlights.",
+    "limp": "We usually take the main road straight home so the folks there know when to expect us.",
+    "straw": "I beat you home by six minutes. I guess we know who missed who more.",
+    "why": "Somebody can miss you all the way down the long road."
+   },
+   "ruling": "Once around the block. Turn the radio off."
+  }
+ ],
+ "limp_says": [
+  "True. I have that on a tea towel.",
+  "That's the headline. Where's the story?",
+  "You got a nod. I wanted the fork to stop.",
+  "I'll file that under \"Well, yes.\"",
+  "That'll do for the minutes. We have seconds.",
+  "Correct. I'm still on my side of the table.",
+  "I'd read that on the air. After the weather.",
+  "That's where I'd start the interview.",
+  "I'll allow it. I can't award it.",
+  "I hear the words. I can't quite hear the person."
+ ],
+ "straw_says": [
+  "Here! I knew you'd recognize me.",
+  "Present! Wait till I tell the crows.",
+  "Here! That's me down to the last stalk.",
+  "Here! Is my hat on straight?",
+  "Present! I came as soon as I rustled.",
+  "Here! Oh, I do love roll call.",
+  "Present! I saved you a fence post.",
+  "Here! Can you see me waving?"
+ ],
+ "verdicts": {
+  "barb": {
+   "title": "Barb takes the night off",
+   "line": "You made seven people feel heard. You didn't have to change your mind once.",
+   "says": "My chair goes up another inch. Coffee's fresh. You're on in ten."
+  },
+  "kernel": {
+   "title": "Kernel, for the record",
+   "line": "You can lose an argument on Tuesday and quote the best part of it on Friday.",
+   "says": "I filed the ones you missed under \"Next time.\" Shall I open that folder?"
+  },
+  "clyde": {
+   "title": "Clyde, against his will",
+   "line": "You set out to prove a point and caught yourself helping the other side make theirs.",
+   "says": "I had you beat till you said that. Hold my jacket. I'm going to help you say it better."
+  },
+  "zib": {
+   "title": "Zib requests a replay",
+   "line": "You take people at their word. The fun starts when you ask what they meant.",
+   "says": "Zib got zero on the first try! How did you get past it? Zib would like to watch again."
+  },
+  "strawman": {
+   "title": "Strawman's new best friend",
+   "line": "You know a good line when you hear one. Next time, pick the one the other side would sign.",
+   "says": "Let's go again. This time I'll keep my hand down. Oh. There it goes."
+  }
+ }
+}

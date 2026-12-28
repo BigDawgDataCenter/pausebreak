@@ -38,6 +38,8 @@ SHOWS_PATH = ROOT / "data" / "shows.json"
 EPISODES_PATH = ROOT / "data" / "episodes.json"
 STREAM_PATH = ROOT / "data" / "stream.json"  # the live channel on Twitch, and this week's board
 LINEUP_PATH = ROOT / "data" / "lineup.json"  # THE line-up: site schedule, Twitch schedule, Master Control
+FAIR_GAME_PATH = ROOT / "data" / "fair-game.json"  # Fair Game: arguments, reactions, verdicts
+PLAY_ASSETS = SRC / "assets" / "play"
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 ARCHIVE_VISIBLE = 12  # rows shown before "Show all"
@@ -49,7 +51,7 @@ PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 # If site.js never starts, the page goes back to its plain form: menu links and every archive row on show.
 FALLBACK = ('addEventListener("load",function(){var d=document.documentElement;'
             'if(!d.hasAttribute("data-ready"))d.removeAttribute("data-js")});')
-RAW = {"MODE_SCRIPT", "DATA", "CSP", "LIVE_DATA"}  # filled in last, never checked for leftover braces
+RAW = {"MODE_SCRIPT", "DATA", "CSP", "LIVE_DATA", "GAME_DATA"}  # filled in last, never checked for leftover braces
 
 # images: name -> (file stem, widths, intrinsic size of the largest, sizes)
 IMAGES = {
@@ -144,6 +146,7 @@ class Site:
         self.lineup_cfg = load_lineup()
         self.now = now or datetime.now(self.tz)
         self.board = self.load_board()
+        self.fair_game = self.load_fair_game()
 
     # ---- small helpers ----
     def asset(self, path: str) -> str:
@@ -248,20 +251,23 @@ class Site:
                   .replace("PRELOAD", json.dumps(preload, separators=(",", ":"))))
 
     @staticmethod
-    def csp(script: str, live: bool = False, control: str = "", sockets: bool = False) -> str:
+    def csp(script: str, live: bool = False, control: str = "", sockets: bool = False,
+            media: bool = False, own_only: bool = False) -> str:
         """live=True is the live page: it may ask decapi.me whether the channel is on air,
         and it may show the Twitch player (only after a press, see assets/js/live.js).
         control is the points server's https origin. Pages that draw the episode list may
         ask it for anything newer. The redeem page, the argument form and the overlay also
-        get its wss twin."""
+        get its wss twin. media=True lets a page play sounds from this site. own_only keeps
+        connect-src to this site, for a page that asks nobody else."""
         digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
         connect = ["'self'"]
-        if live:
-            connect.append("https://decapi.me")
-        if control:
-            connect.append(control)
-            if sockets:
-                connect.append(control.replace("https://", "wss://", 1))
+        if not own_only:
+            if live:
+                connect.append("https://decapi.me")
+            if control:
+                connect.append(control)
+                if sockets:
+                    connect.append(control.replace("https://", "wss://", 1))
         return "; ".join([
             "default-src 'self'",
             f"script-src 'self' 'sha256-{digest}'",
@@ -269,8 +275,8 @@ class Site:
             "img-src 'self' data:",
             "font-src 'self'",
             "connect-src " + " ".join(connect),
-            "frame-src https://www.youtube-nocookie.com https://player.twitch.tv" if live else "frame-src https://www.youtube-nocookie.com",
-            "media-src 'none'",
+            "frame-src 'none'" if own_only else ("frame-src https://www.youtube-nocookie.com https://player.twitch.tv" if live else "frame-src https://www.youtube-nocookie.com"),
+            "media-src 'self'" if media else "media-src 'none'",
             "object-src 'none'",
             "base-uri 'none'",
             "form-action 'none'",
@@ -350,6 +356,83 @@ class Site:
                 raise BuildError(f"{row} is a Twitch night, so it needs minutes")
             rows.append({**item, "to": last.isoformat()})
         return rows
+
+    def load_fair_game(self) -> dict:
+        """Reads data/fair-game.json. A missing field would leave a hole in the game, so the build stops."""
+        try:
+            data = json.loads(FAIR_GAME_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise BuildError(f"data/fair-game.json: {exc}")
+        args = data.get("arguments")
+        if not isinstance(args, list) or len(args) < 7:
+            raise BuildError("data/fair-game.json: needs at least seven arguments")
+        seen = set()
+        for item in args:
+            ident = str(item.get("id") or "")
+            if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", ident) or ident in seen:
+                raise BuildError(f"data/fair-game.json: id {ident!r} must be unique and usable as an address")
+            seen.add(ident)
+            if not item.get("q") or not item.get("ruling"):
+                raise BuildError(f"data/fair-game.json: {ident} needs a question and a ruling")
+            for side in ("a", "b"):
+                block = item.get(side) or {}
+                for key in ("side", "best", "limp", "straw", "why"):
+                    if not str(block.get(key) or "").strip():
+                        raise BuildError(f"data/fair-game.json: {ident}.{side} needs {key}")
+        for key in ("limp_says", "straw_says"):
+            if not isinstance(data.get(key), list) or not data[key]:
+                raise BuildError(f"data/fair-game.json: needs {key}")
+        verdicts = data.get("verdicts") or {}
+        for host in ("barb", "kernel", "clyde", "zib", "strawman"):
+            card = verdicts.get(host) or {}
+            if not all(str(card.get(k) or "").strip() for k in ("title", "line", "says")):
+                raise BuildError(f"data/fair-game.json: verdict {host} is incomplete")
+        return data
+
+    def _play_json(self, name: str) -> dict:
+        path = PLAY_ASSETS / name
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise BuildError(f"src/assets/play/{name}: {exc}")
+
+    def game_list(self) -> str:
+        """The no-JavaScript page: every question, both best cases, the ruling. Wrong answers stay out."""
+        rows = []
+        for item in self.fair_game["arguments"]:
+            ident = esc(item["id"])
+            rows.append(
+                f'<article class="fg-case" id="{ident}">'
+                f'<h2>{esc(item["q"])}</h2>'
+                f'<p><b>{esc(item["a"]["side"])}.</b> {esc(item["a"]["best"])}</p>'
+                f'<p><b>{esc(item["b"]["side"])}.</b> {esc(item["b"]["best"])}</p>'
+                f'<p class="fg-case__ruling"><b>Barb\'s ruling.</b> {esc(item["ruling"])}</p>'
+                f"</article>"
+            )
+        return "\n".join(rows)
+
+    def game_json(self) -> str:
+        pictures = self._play_json("pictures/pictures.json")
+        sounds = self._play_json("sound/sounds.json")
+        voices = self._play_json("voice/voices.json")
+        payload = {
+            "v": self.v,
+            "base": self.base,
+            "next": self.next_steelman_when(),
+            "arguments": self.fair_game["arguments"],
+            "limp_says": self.fair_game["limp_says"],
+            "straw_says": self.fair_game["straw_says"],
+            "verdicts": self.fair_game["verdicts"],
+            "pictures": pictures,
+            "sounds": sounds,
+            "voices": voices,
+        }
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        return text.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+    def next_steelman_when(self) -> str:
+        up = self._coming(lambda item: item.get("where") == "Twitch" and "Steelman" in str(item.get("title") or ""))
+        return self.when_text(up[1]) if up else ""
 
     def _board_url(self, item: dict) -> str:
         kind = str(item.get("href") or "")
@@ -649,7 +732,8 @@ class Site:
         mode = meta.get("mode", "clock")
         preload = {"day": self.preload("logo-day", "key-up"), "night": self.preload("logo-night", "cart")} if meta.get("hero") == "home" else {}
         script = self.mode_script(mode, preload)
-        if meta.get("path") != "/overlay/":  # the overlay has no site.js
+        play_page = meta.get("path") == "/play/"
+        if meta.get("path") not in ("/overlay/", "/play/"):  # those two have no site.js
             script += FALLBACK
         blk = self.cfg["block"]
         net = self.cfg["network"]
@@ -657,6 +741,7 @@ class Site:
         up = self.up_next()
         coming = up[0] if up else self.stream["next"]
         when = self.when_text(up[1]) if up else "Date coming soon"
+        steelman = self.next_steelman_when()
         return {
             "V": self.v,
             "BASE": self.base,
@@ -669,7 +754,9 @@ class Site:
             "HTML_MODE": "" if mode == "clock" else f' data-mode="{esc(mode)}"',
             "MODE_SCRIPT": script,
             "CSP": self.csp(script, live=meta.get("csp") == "live",
-                            control=self.control(), sockets=meta.get("csp") == "control"),
+                            control="" if play_page else self.control(),
+                            sockets=meta.get("csp") == "control",
+                            media=play_page, own_only=play_page),
             "CONTROL": esc(self.control()),
             "DATA": self.data_json(mug_only=mug_page),
             "YOUTUBE": esc(net["youtube"]),
@@ -705,6 +792,9 @@ class Site:
             "NEXT_TITLE": esc(coming["title"]),
             "NEXT_LINE": esc(coming.get("line", "")),
             "NEXT_WHEN": esc(when),
+            "NEXT_STEELMAN": esc(steelman or "The next Steelman night goes up on the board first."),
+            "GAME": self.game_list(),
+            "GAME_DATA": self.game_json(),
             "NEXT_ABOUT": esc(f"ABOUT {self.length_text(up[0]['minutes'])} · {when}" if up else when),
             "NO_RUNDOWN": " hidden" if up and up[0].get("rundown") else "",
             "RUNDOWNS": self.rundowns(),

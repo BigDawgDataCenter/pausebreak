@@ -1,0 +1,180 @@
+{
+ "start-tall": {
+  "file": "start-tall.webp",
+  "w": 1080,
+  "h": 1350,
+  "alt": "Barb Gavel at her podium at three in the morning, gavel up, one eyebrow asking"
+ },
+ "start-wide": {
+  "file": "start-wide.webp",
+  "w": 1600,
+  "h": 900,
+  "alt": "The empty Steelman studio at 3:00, Barb alone at her podium"
+ },
+ "card-barb": {
+  "file": "card-barb.webp",
+  "w": 722,
+  "h": 896,
+  "alt": "Barb with her gavel up and her stopwatch out, smiling with one eyebrow"
+ },
+ "card-kernel": {
+  "file": "card-kernel.webp",
+  "w": 776,
+  "h": 909,
+  "alt": "Kernel, one finger up and a can of Fizz in the other hand, delighted to correct you"
+ },
+ "card-clyde": {
+  "file": "card-clyde.webp",
+  "w": 792,
+  "h": 908,
+  "alt": "Clyde the possum in his suit, both paws in the air: fine, you got him"
+ },
+ "card-zib": {
+  "file": "card-zib.webp",
+  "w": 683,
+  "h": 932,
+  "alt": "Zib waving with the report in the other hand, thrilled"
+ },
+ "card-strawman": {
+  "file": "card-strawman.webp",
+  "w": 1089,
+  "h": 901,
+  "alt": "Strawman with both arms straight out, as if somebody had just put him in a field, beaming"
+ },
+ "barb-dry": {
+  "file": "barb-dry.webp",
+  "w": 426,
+  "h": 678,
+  "alt": "Barb with heavy lids and a very small smile"
+ },
+ "barb-asleep": {
+  "file": "barb-asleep.webp",
+  "w": 507,
+  "h": 663,
+  "alt": "Barb asleep on her stopwatch, eyes crossed out"
+ },
+ "here": {
+  "file": "here.webp",
+  "frame": [
+   376,
+   433
+  ],
+  "cols": 6,
+  "rows": 4,
+  "count": 23,
+  "ms": [
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67,
+   67
+  ],
+  "loop": [
+   11,
+   22
+  ],
+  "says": 2,
+  "alt": "Strawman throwing his hand up and waving"
+ },
+ "gavel": {
+  "file": "gavel.webp",
+  "frame": [
+   331,
+   386
+  ],
+  "cols": 5,
+  "rows": 3,
+  "count": 15,
+  "ms": [
+   90,
+   120,
+   90,
+   80,
+   70,
+   50,
+   40,
+   34,
+   34,
+   40,
+   50,
+   60,
+   90,
+   140,
+   0
+  ],
+  "hit": 9,
+  "alt": "Barb bringing her gavel down"
+ },
+ "straw-1": {
+  "file": "straw-1.webp",
+  "w": 112,
+  "h": 110,
+  "alt": ""
+ },
+ "straw-2": {
+  "file": "straw-2.webp",
+  "w": 128,
+  "h": 73,
+  "alt": ""
+ },
+ "straw-3": {
+  "file": "straw-3.webp",
+  "w": 107,
+  "h": 86,
+  "alt": ""
+ },
+ "straw-4": {
+  "file": "straw-4.webp",
+  "w": 69,
+  "h": 137,
+  "alt": ""
+ },
+ "straw-5": {
+  "file": "straw-5.webp",
+  "w": 148,
+  "h": 84,
+  "alt": ""
+ },
+ "straw-6": {
+  "file": "straw-6.webp",
+  "w": 117,
+  "h": 109,
+  "alt": ""
+ },
+ "straw-7": {
+  "file": "straw-7.webp",
+  "w": 173,
+  "h": 66,
+  "alt": ""
+ },
+ "straw-8": {
+  "file": "straw-8.webp",
+  "w": 92,
+  "h": 114,
+  "alt": ""
+ },
+ "straw-heap": {
+  "file": "straw-heap.webp",
+  "w": 764,
+  "h": 140,
+  "alt": ""
+ }
+}

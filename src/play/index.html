@@ -1,0 +1,155 @@
+<!--
+title: How fair are you? · Fair Game · Pause Break
+desc: Seven small arguments, two minutes. Pick your side, then find the best thing the other side could say.
+path: /play/
+mode: night
+share: share-play
+share_alt: Barb Gavel at her podium at three in the morning, next to the words How fair are you?
+-->
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#060814">
+<meta name="color-scheme" content="dark">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<link rel="canonical" href="{{URL}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pause Break">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:url" content="{{URL}}">
+<meta property="og:image" content="{{OG_IMAGE}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{OG_ALT}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@PauseBreakTV">
+<link rel="icon" href="{{BASE}}/favicon.ico" sizes="any">
+<link rel="icon" href="{{BASE}}/assets/img/icons/icon-32.png?v={{V}}" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{{BASE}}/assets/img/icons/icon-180.png?v={{V}}">
+<link rel="preload" href="{{BASE}}/assets/fonts/archivo-black-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{BASE}}/assets/play/pictures/start-tall.webp?v={{V}}" as="image" type="image/webp" media="(max-width: 799px)">
+<link rel="stylesheet" href="{{BASE}}/assets/css/site.css?v={{V}}">
+<link rel="stylesheet" href="{{BASE}}/assets/css/play.css?v={{V}}">
+<script id="pb-mode">{{MODE_SCRIPT}}</script>
+<script src="{{BASE}}/assets/js/play.js?v={{V}}" defer></script>
+</head>
+<body data-page="play" data-fixed-mode>
+<a class="skip" href="#main">Skip to the page</a>
+
+<div class="fg-plain no-js" id="main">
+  <header class="fg-plain__top">
+    <a class="brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    <p class="kicker">STEELMAN · FAIR GAME</p>
+    <h1>How fair are you?</h1>
+    <p>Seven small arguments, two minutes. Pick your side, then find the best thing the other side could say.</p>
+    <p class="fg-plain__note">The game needs JavaScript. Every case is listed here, with both best cases and Barb's ruling.</p>
+  </header>
+  <div class="fg-plain__list">
+{{GAME}}
+  </div>
+  <p class="fg-plain__argue"><a href="{{BASE}}/argue/">Got a better argument? Hand it to them.</a></p>
+</div>
+
+<div class="fg needs-js" id="fg">
+  <header class="fg-bar">
+    <a class="brand fg-bar__brand" href="{{BASE}}/">PAUSE <span>BREAK</span></a>
+    <p class="fg-bar__score" data-score hidden>0 of 7 fair</p>
+    <button class="fg-send" type="button" data-send-round hidden>Send it</button>
+    <button class="fg-sound" type="button" data-sound aria-pressed="false">Sound off</button>
+  </header>
+
+  <section class="fg-screen fg-start" data-screen="start" aria-labelledby="fg-title">
+    <div class="fg-start__art">
+      <picture>
+        <source media="(min-width: 800px)" srcset="{{BASE}}/assets/play/pictures/start-wide.webp?v={{V}}">
+        <img src="{{BASE}}/assets/play/pictures/start-tall.webp?v={{V}}" width="1080" height="1350" alt="Barb Gavel at her podium at three in the morning, gavel up, one eyebrow asking" decoding="async" fetchpriority="high">
+      </picture>
+    </div>
+    <div class="fg-start__copy">
+      <p class="kicker">STEELMAN · FAIR GAME</p>
+      <h1 id="fg-title" tabindex="-1">How fair are you?</h1>
+      <p class="fg-start__line">Seven small arguments, two minutes. Pick your side, then find the best thing the other side could say.</p>
+      <button class="btn btn--go fg-start__go" type="button" data-first>First case</button>
+      <button class="fg-quiet" type="button" data-loud>Play it out loud, with people</button>
+    </div>
+  </section>
+
+  <section class="fg-screen fg-desk" data-screen="case" hidden>
+    <div class="fg-slip" data-case-slip>
+      <p class="fg-slip__head"><span data-case-head>CASE 1 OF 7</span><span class="fg-slip__stamp" data-side-stamp hidden></span></p>
+      <h2 class="fg-slip__q" data-question tabindex="-1"></h2>
+      <div class="fg-sides" data-sides></div>
+    </div>
+  </section>
+
+  <section class="fg-screen fg-desk" data-screen="fair" hidden>
+    <div class="fg-slip fg-slip--small" data-mini-slip>
+      <p class="fg-slip__head"><span data-mini-head>CASE 1 OF 7</span><span class="fg-slip__stamp" data-mini-stamp></span></p>
+      <p class="fg-slip__miniq" data-mini-q></p>
+    </div>
+    <h2 class="fg-fair__ask" data-fair-ask tabindex="-1">Now be fair.</h2>
+    <div class="fg-picks" data-picks></div>
+    <div class="fg-result" data-result hidden>
+      <p class="fg-result__who" data-result-who></p>
+      <p class="fg-result__line" data-result-line></p>
+      <p class="fg-result__why" data-result-why hidden></p>
+      <p class="fg-result__best" data-result-best></p>
+      <button class="btn btn--go" type="button" data-to-ruling>Barb's ruling</button>
+    </div>
+  </section>
+
+  <section class="fg-screen fg-desk" data-screen="ruling" hidden>
+    <canvas class="fg-gavel" data-gavel width="331" height="386" aria-hidden="true"></canvas>
+    <div class="fg-slip" data-ruling-slip>
+      <p class="fg-slip__head">BARB'S RULING</p>
+      <h2 class="fg-slip__q" data-ruling tabindex="-1"></h2>
+      <button class="btn btn--go" type="button" data-next>Next case</button>
+    </div>
+  </section>
+
+  <section class="fg-screen fg-verdict" data-screen="verdict" hidden>
+    <img class="fg-verdict__card" data-verdict-card alt="" width="722" height="896">
+    <h2 class="fg-verdict__who" data-verdict-who tabindex="-1"></h2>
+    <p class="fg-verdict__score" data-verdict-score></p>
+    <p class="fg-verdict__line" data-verdict-line></p>
+    <p class="fg-verdict__says" data-verdict-says></p>
+    <div class="btn-row fg-verdict__acts">
+      <button class="btn btn--go" type="button" data-send>Send it</button>
+      <button class="btn btn--line" type="button" data-save>Save the card</button>
+      <button class="btn btn--line" type="button" data-more>Seven more</button>
+    </div>
+    <p class="fg-verdict__air">The panel does this for real: <span data-air>{{NEXT_STEELMAN}}</span></p>
+    <p class="fg-verdict__argue"><a href="{{BASE}}/argue/">Got a better argument? Hand it to them.</a></p>
+  </section>
+
+  <section class="fg-screen fg-loud" data-screen="loud" hidden>
+    <p class="fg-loud__scores"><span data-left-score>0</span><span data-right-score>0</span></p>
+    <h2 class="fg-loud__q" data-loud-q tabindex="-1"></h2>
+    <p class="fg-loud__say" data-loud-say></p>
+    <div class="fg-loud__ring" data-ring hidden><span data-ring-num>30</span></div>
+    <div class="fg-loud__halves" data-halves hidden>
+      <button class="fg-half fg-half--fair" type="button" data-fair-hit>THAT'S FAIR</button>
+      <button class="fg-half fg-half--straw" type="button" data-straw-hit>THAT'S A STRAWMAN</button>
+    </div>
+    <div class="fg-loud__acts" data-loud-acts></div>
+    <p class="fg-loud__best" data-loud-best hidden></p>
+  </section>
+
+  <div class="fg-stage" data-stage aria-hidden="true">
+    <canvas class="fg-straw" data-straw></canvas>
+    <canvas class="fg-host" data-host></canvas>
+    <img class="fg-still" data-still alt="" hidden>
+    <p class="fg-bubble" data-bubble hidden></p>
+  </div>
+</div>
+
+<p class="sr-only" id="announce" aria-live="polite"></p>
+<script type="application/json" id="fg-data">{{GAME_DATA}}</script>
+</body>
+</html>
