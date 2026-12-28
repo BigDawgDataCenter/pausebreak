@@ -151,9 +151,9 @@
     if (!incoming.length) return false;
     incoming.sort((a, b) => a.t - b.t);
     for (const ep of incoming) {
-      if (!Number.isInteger(ep.ep) || ep.ep < 1) {
-        ep.ep = Math.max(0, ...EPS.filter((e) => e.show === ep.show).map((e) => e.ep || 0)) + 1;
-      }
+      // The server counts only what YouTube's feed still shows, so its number can be one we already have.
+      const used = EPS.filter((e) => e.show === ep.show).map((e) => e.ep || 0);
+      if (!Number.isInteger(ep.ep) || ep.ep < 1 || used.includes(ep.ep)) ep.ep = Math.max(0, ...used) + 1;
       EPS.push(ep);
       BY_ID[ep.id] = ep;
     }
@@ -234,7 +234,10 @@
       if (el.tagName === 'A' && EPS[0]) el.href = watchUrl(EPS[0]);
     }
   }
+  let askedAt = 0;
+  const ASK_EVERY = 10 * 60000; // an open tab asks again, so it gets the 6 PM drop too
   async function loadNewer() {
+    askedAt = Date.now();
     const api = String(DATA.control || '').replace(/\/$/, '');
     if (!api) return;
     try {
@@ -923,6 +926,7 @@
       return;
     }
     const minute = Math.floor(now / 60000);
+    if (now - askedAt >= ASK_EVERY && !document.hidden && !(tv && tv.open)) loadNewer();
     if (minute !== lastMinute) {
       lastMinute = minute;
       render(now);

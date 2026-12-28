@@ -171,3 +171,17 @@ test('the last good copy never drops an episode the pages already drew', () => {
   for (const ep of previous) assert.ok(got.some((e) => e.id === ep.id));
   assert.ok(got.some((e) => e.id === 'NEW00000002'));
 });
+
+test('a slow YouTube: the saved copy goes out at once and the read finishes behind it', async () => {
+  const kv = new Map([['episodes_cache', { checked: 1, updated: 'x', episodes: [{ id: 'aaaaaaaaaaa', show: 'top10', ep: 1, title: 'Old', published: '2026-12-01T23:00:00Z' }] }]]);
+  const store = { get: (k, d) => kv.get(k) ?? d, set: (k, v) => kv.set(k, v) };
+  let open;
+  const gate = new Promise((r) => { open = r; });
+  const eps = new Episodes(store, { now: () => 9e12, wait: 20, fetch: async () => { await gate; return { ok: false }; } });
+  assert.equal((await eps.list()).episodes[0].title, 'Old');
+  assert.ok(eps.busy);
+  open();
+  await eps.busy;
+  assert.equal(kv.get('episodes_cache').checked, 9e12);
+  assert.equal(kv.get('episodes_cache').episodes.length, 1);
+});

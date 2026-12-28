@@ -4,6 +4,9 @@ import SHOWS from '../../data/shows.json' with { type: 'json' };
 
 export const FEED_URL = 'https://www.youtube.com/feeds/videos.xml?{kind}={id}';
 export const EVERY = 2 * 60 * 1000;
+// The page waits 4 seconds for an answer. When YouTube is slower than this, the saved copy goes out
+// and the read finishes behind it.
+export const WAIT = 2500;
 export const FEED_LIMIT = 15;
 export const USER_AGENT = 'pausebreak-site/1.0 (+https://pausebreak.live)';
 const STORE = 'episodes_cache';
@@ -160,11 +163,12 @@ export function mergeFound(cfg, previous, found) {
 }
 
 export class Episodes {
-  constructor(store, { now = () => Date.now(), fetch: fetcher = fetch, cfg = SHOWS } = {}) {
+  constructor(store, { now = () => Date.now(), fetch: fetcher = fetch, cfg = SHOWS, wait = WAIT } = {}) {
     this.store = store;
     this.now = now;
     this.fetch = fetcher;
     this.cfg = cfg;
+    this.wait = wait;
     this.busy = null;
   }
 
@@ -233,8 +237,12 @@ export class Episodes {
   async list() {
     const row = this.saved();
     if (row.checked && this.now() - row.checked < EVERY) return this.payload(row);
-    if (this.busy) return this.payload(await this.busy);
-    this.busy = this.refresh().finally(() => { this.busy = null; });
-    return this.payload(await this.busy);
+    if (!this.busy) this.busy = this.refresh().finally(() => { this.busy = null; });
+    const reading = this.busy;
+    if (!row.episodes.length) return this.payload(await reading);
+    reading.catch(() => {}); // it may fail after the saved copy went out
+    let timer;
+    const late = new Promise((done) => { timer = setTimeout(() => done(row), this.wait); });
+    try { return this.payload(await Promise.race([reading, late])); } finally { clearTimeout(timer); }
   }
 }
