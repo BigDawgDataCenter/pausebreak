@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"{{HTML_MODE}}>
+<head>
+{{> head}}
+</head>
+<body data-page="episode" data-fixed-mode>
+{{> plain-top}}
+
+<main id="main">
+  <section aria-labelledby="ep-title">
+    <div class="wrap ep-hero">
+      <div class="ep-hero__head">
+        <p class="bhero__tags">
+          <span class="pill pill--on">{{EP_CH}}</span>
+          <span class="kicker">{{EP_CODE}} · {{EP_SHOW}} · EP {{EP_NUM}}</span>
+        </p>
+        <h1 id="ep-title" tabindex="-1">{{EP_TITLE}}</h1>
+        <p class="lede">{{EP_LINE}}</p>
+        <p class="chips">
+          <span class="chip">Show: <b>{{EP_SHOW}}</b></span>
+          <span class="chip">Host: <b>{{EP_HOST}}</b></span>
+          <span class="chip">Aired: <b><time datetime="{{EP_ISO}}">{{EP_DATE}}</time></b></span>
+        </p>
+      </div>
+
+      <div class="ep-stage">
+        <div class="frame ep-frame" id="ep-player">
+          {{EP_IMG}}
+          <span class="frame__osd" aria-hidden="true">{{EP_CH}}</span>
+          <span class="frame__bug" aria-hidden="true">PAUSE BREAK</span>
+          <a class="frame__play ep-frame__play" href="{{EP_WATCH}}" data-ep-play="{{EP_ID}}" data-ep-label="{{EP_SHOW}}, episode {{EP_NUM}}: {{EP_TITLE}}" aria-label="Play {{EP_TITLE}}, {{EP_SHOW}} episode {{EP_NUM}}">
+            <span class="ep-frame__btn" aria-hidden="true">{{> icon-play}}Tap to play</span>
+          </a>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn--go" href="{{EP_WATCH}}" data-ep-play="{{EP_ID}}" data-ep-label="{{EP_SHOW}}, episode {{EP_NUM}}: {{EP_TITLE}}">{{> icon-play}}Play episode</a>
+          <a class="btn btn--line" href="{{EP_WATCH}}" target="_blank" rel="noopener">Watch on YouTube</a>
+          <a class="btn btn--line" href="{{EP_PLAYLIST}}" target="_blank" rel="noopener">All {{EP_SHOW}} episodes</a>
+          <a class="btn btn--line" href="{{BASE}}/mug-network/">The Mug Network</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-label="More episodes">
+    <div class="wrap section">
+      <nav class="ep-nav" aria-label="Episode navigation">
+        {{EP_PREV}}
+        {{EP_NEXT}}
+      </nav>
+    </div>
+  </section>
+</main>
+
+{{> foot}}
+{{> tv}}
+<script type="application/json" id="pb-data">{{DATA}}</script>
+</body>
+</html>

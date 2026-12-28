@@ -681,6 +681,23 @@
   /* ---------- wiring ---------- */
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const epPlay = e.target.closest('[data-ep-play]');
+    if (epPlay) {
+      const box = $('#ep-player');
+      const id = epPlay.dataset.epPlay;
+      if (box && id) {
+        e.preventDefault();
+        if (!$('iframe', box)) {
+          box.replaceChildren(h('iframe', {
+            src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&playsinline=1`,
+            title: epPlay.dataset.epLabel || 'Episode player',
+            allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+            referrerpolicy: 'strict-origin-when-cross-origin'
+          }));
+        }
+        return;
+      }
+    }
     const el = e.target.closest('[data-play],[data-action],[data-tv]');
     if (!el) return;
     if (el.dataset.play) {

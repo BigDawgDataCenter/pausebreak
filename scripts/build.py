@@ -561,7 +561,7 @@ class Site:
             extra = ' class="is-extra"' if i >= ARCHIVE_VISIBLE else ""
             rows.append(
                 f'<tr{extra}><td class="archive__code">{self.inc_code(ep)}</td>'
-                f'<td class="archive__title">{esc(ep["title"])}</td>'
+                f'<td class="archive__title"><a class="archive__link" href="{self.base}/episodes/{esc(ep["id"])}/">{esc(ep["title"])}</a></td>'
                 f'<td class="archive__show">{esc(s["name"])}</td>'
                 f'<td class="archive__date"><time datetime="{esc(ep["published"])}">{self.aired(ep)}</time></td>'
                 f'<td><a class="play-btn" href="{self.watch(ep)}" data-play="{esc(ep["id"])}" '
@@ -695,6 +695,77 @@ class Site:
             raise BuildError(f"{path.relative_to(SRC)}: something is left over near line {line}")
         return re.sub(r"\x00([A-Z_]+)\x00", lambda m: values[m.group(1)], text)
 
+    def _ep_nav_card(self, ep: dict | None, label: str, cls: str) -> str:
+        if not ep:
+            return f'<div class="ep-nav__card ep-nav__card--empty {cls}" aria-hidden="true"></div>'
+        s = self.show[ep["show"]]
+        return (
+            f'<a class="ep-nav__card {cls}" href="{self.base}/episodes/{esc(ep["id"])}/">'
+            f'<span class="ep-nav__dir">{esc(label)}</span>'
+            f'<span class="ep-nav__meta">{esc(s["name"])} · EP {int(ep.get("ep") or 0)}</span>'
+            f'<span class="ep-nav__title">{esc(ep["title"])}</span></a>'
+        )
+
+    def render_episode(self, index: int) -> str:
+        ep = self.eps[index]
+        s = self.show[ep["show"]]
+        ep_num = int(ep.get("ep") or 0)
+        aired = self.aired(ep)
+        meta = {
+            "title": f"{ep['title']} · {s['name']} Ep. {ep_num} · Pause Break",
+            "desc": f"{s['name']}, Ep. {ep_num} ({aired}). {s['line']}",
+            "path": f"/episodes/{ep['id']}/",
+            "mode": "night",
+        }
+        text = (PARTIALS / "episode-page.html").read_text(encoding="utf-8")
+
+        def include(match: re.Match) -> str:
+            part = PARTIALS / f"{match.group(1)}.html"
+            if not part.exists():
+                raise BuildError(f"episodes/{ep['id']}: no partial named {match.group(1)}")
+            return part.read_text(encoding="utf-8").rstrip("\n")
+
+        for _ in range(3):
+            text = INCLUDE_RE.sub(include, text)
+
+        values = self.values(meta)
+        prev_ep = self.eps[index + 1] if index + 1 < len(self.eps) else None
+        next_ep = self.eps[index - 1] if index - 1 >= 0 else None
+        values.update({
+            "EP_CODE": esc(self.inc_code(ep)),
+            "EP_CH": esc(self.ch(s)),
+            "EP_SHOW": esc(s["name"]),
+            "EP_HOST": esc(s["host"]),
+            "EP_LINE": esc(s["line"]),
+            "EP_NUM": str(ep_num),
+            "EP_TITLE": esc(ep["title"]),
+            "EP_DATE": esc(aired),
+            "EP_ISO": esc(ep["published"]),
+            "EP_ID": esc(ep["id"]),
+            "EP_WATCH": self.watch(ep),
+            "EP_PLAYLIST": self.playlist(s["playlist"]),
+            "EP_IMG": (
+                f'<img src="{self.asset(f"img/show-{s["key"]}-1600.webp")}" '
+                f'srcset="{self.srcset("show-" + s["key"], (800, 1600))}" '
+                f'sizes="(max-width: 980px) 94vw, 960px" width="1600" height="900" '
+                f'alt="{esc(s["alt"])}" fetchpriority="high" decoding="async">'
+            ),
+            "EP_PREV": self._ep_nav_card(prev_ep, "Previous episode", "ep-nav__card--prev"),
+            "EP_NEXT": self._ep_nav_card(next_ep, "Next episode", "ep-nav__card--next"),
+        })
+
+        def fill(match: re.Match) -> str:
+            key = match.group(1)
+            if key not in values:
+                raise BuildError(f"episodes/{ep['id']}: unknown placeholder {{{{{key}}}}}")
+            return f"\x00{key}\x00" if key in RAW else values[key]
+
+        text = PLACEHOLDER_RE.sub(fill, text)
+        if "{{" in text or "}}" in text:
+            line = text[: text.find("{{") if "{{" in text else text.find("}}")].count("\n") + 1
+            raise BuildError(f"episodes/{ep['id']}: something is left over near line {line}")
+        return re.sub(r"\x00([A-Z_]+)\x00", lambda m: values[m.group(1)], text)
+
 
 def build(out: Path, version: str, base: str = "") -> list[str]:
     site = Site(version, base)
@@ -713,6 +784,19 @@ def build(out: Path, version: str, base: str = "") -> list[str]:
             written.append(str(rel))
         else:
             shutil.copy2(path, dest)
+    for i, ep in enumerate(site.eps):
+        rel = Path("episodes") / ep["id"] / "index.html"
+        dest = out / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(site.render_episode(i), encoding="utf-8")
+        written.append(str(rel))
+    sitemap = out / "sitemap.xml"
+    if sitemap.is_file():
+        sm_text = sitemap.read_text(encoding="utf-8")
+        net_url = site.cfg["network"]["url"].rstrip("/")
+        ep_urls = "\n".join(f"  <url><loc>{esc(net_url)}/episodes/{esc(ep['id'])}/</loc></url>" for ep in site.eps)
+        if "</urlset>" in sm_text and ep_urls:
+            sitemap.write_text(sm_text.replace("</urlset>", ep_urls + "\n</urlset>"), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     # The line-up, published as is: Master Control on Sappey reads it from here.
     (out / "data").mkdir(exist_ok=True)
