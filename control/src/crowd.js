@@ -11,7 +11,9 @@
 //                    so the same ad gets caught under its next name. 90 days, like his own log. Whoever sold
 //                    viewers or followers stays for good: the same sellers come back for years.
 //   bots             known bots that sat in the chat list. 90 days after they were last there.
-// Someone who opted out (ledger.js keeps that list) never gets a row here.
+//   reports          somebody who threatened to send the police to the house: who, when, the words, and the report
+//                    goober wrote for Twitch. 90 days. The one thing that opting out doesn't take back.
+// Someone who opted out (ledger.js keeps that list) never gets a row in any of the others.
 import { cleanUser } from './ledger.js';
 
 const HOUR = 3600000;
@@ -44,6 +46,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS bots (
      user_id TEXT PRIMARY KEY, login TEXT NOT NULL, name TEXT NOT NULL, first_seen INTEGER NOT NULL,
      last_seen INTEGER NOT NULL, nights INTEGER NOT NULL DEFAULT 0, night TEXT, minutes INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS reports (
+     at INTEGER NOT NULL, user_id TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL,
+     text TEXT NOT NULL, report TEXT NOT NULL, did TEXT NOT NULL, PRIMARY KEY (at, user_id))`,
   `CREATE TABLE IF NOT EXISTS nights (
      night TEXT PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER NOT NULL, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, night TEXT NOT NULL, v TEXT NOT NULL)`,
@@ -63,6 +68,7 @@ const num = (v, max = 1e6) => {
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
 };
 const str = (v, max) => [...String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join('');
+const lines = (v, max) => [...String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join(''); // str() for more than one line
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const date = (v) => { const t = typeof v === 'number' ? Math.trunc(v) : Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; }; // Twitch's text or our milliseconds
 const add = (into, more, size) => Array.from({ length: size }, (_, i) => {
@@ -204,6 +210,7 @@ export class Crowd {
     }
     for (const p of list(b.between, 2000)) this.person(p, at); // chatted while we were off air
     this.pitches(list(b.pitches, 300), t);
+    for (const r of list(b.reports, 50)) this.case(r, t);
     for (const f of list(b.facts, 200)) this.fact(f, t);
     for (const o of list(b.owners, 200)) this.owner(o, t);
     if (id) this.ledger.set('crowd_batch', id);
@@ -319,6 +326,20 @@ export class Crowd {
       if (p.kind === 'scam' && row && !row.msgs && row.nights <= 1) this.drop(u.login);
     }
     if (newest > last) this.ledger.set('crowd_pitch', newest);
+  }
+
+  // "im sending the cops to your house": goober has banned him and kept the proof. What Twitch should read about it stands
+  // here, because only a person can file a report with them. He sends the open ones again whenever he starts.
+  case(r, t) {
+    const u = cleanUser(r);
+    const at = date(r?.at);
+    const text = str(r?.text, 500);
+    if (!u || !text || at <= t - KEEP.away || at > t + 60000) return;
+    this.db.run(
+      `INSERT INTO reports (at, user_id, login, name, text, report, did) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(at, user_id) DO UPDATE SET report = excluded.report, did = excluded.did`,
+      at, u.user_id, u.login, u.display_name, text, lines(r.report, 2000), r.did === 'ban' ? 'ban' : 'ban_failed',
+    );
   }
 
   // Sold viewers and never said a normal word: on the list of ads, not on the leaderboard (ledger.js asks)
@@ -438,6 +459,7 @@ export class Crowd {
     this.db.run('DELETE FROM crowd WHERE last_seen <= ?', t - KEEP.away);
     this.db.run(`DELETE FROM pitches WHERE ${EXPIRES} AND at <= ?`, t - KEEP.away);
     this.db.run('DELETE FROM bots WHERE last_seen <= ?', t - KEEP.away);
+    this.db.run('DELETE FROM reports WHERE at <= ?', t - KEEP.away);
     this.db.run(`DELETE FROM facts WHERE user_id NOT IN (SELECT user_id FROM crowd UNION SELECT user_id FROM pitches UNION SELECT user_id FROM bots)`);
   }
 
@@ -450,6 +472,7 @@ export class Crowd {
       first('SELECT MIN(last_seen) AS at FROM crowd', KEEP.away),
       first(`SELECT MIN(at) AS at FROM pitches WHERE ${EXPIRES}`, KEEP.away),
       first('SELECT MIN(last_seen) AS at FROM bots', KEEP.away),
+      first('SELECT MIN(at) AS at FROM reports', KEEP.away),
     );
     return next === Infinity ? null : next;
   }
@@ -470,6 +493,7 @@ export class Crowd {
       .map((r) => ({ at: r.at, user_id: r.user_id, login: r.login, name: r.name, kind: r.kind, text: r.text, did: r.did, said: r.said, age: r.age, ...facts(r) }));
     const bots = this.db.all('SELECT b.*, f.at AS facts_at, f.v AS facts FROM bots b LEFT JOIN facts f ON f.user_id = b.user_id ORDER BY b.last_seen DESC LIMIT 200')
       .map((r) => ({ user_id: r.user_id, login: r.login, name: r.name, first_seen: r.first_seen, last_seen: r.last_seen, nights: r.nights, minutes: r.minutes, ...facts(r) }));
+    const reports = this.db.all('SELECT * FROM reports ORDER BY at DESC LIMIT 50').map((r) => ({ ...r }));
     const rows = this.db.all('SELECT * FROM nights ORDER BY night DESC LIMIT ?', nights);
     const oldest = rows[Math.min(curves, rows.length) - 1];
     const minutes = {};
@@ -483,7 +507,7 @@ export class Crowd {
     return {
       ok: true, now: this.now(), people,
       nights: rows.map((n) => ({ night: n.night, started: n.started, ended: n.ended, ...JSON.parse(n.v), minutes: minutes[n.night] || [] })),
-      fires, pitches, bots, out: this.ledger.outList().length, keep_days: KEEP.away / DAY,
+      fires, pitches, bots, reports, out: this.ledger.outList().length, keep_days: KEEP.away / DAY,
     };
   }
 
