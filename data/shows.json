@@ -33,6 +33,10 @@
       "idle": "MORE SOON",
       "also": [
         {
+          "text": "Watch Episode 1",
+          "href": "https://www.youtube.com/watch?v=-VuJgc1-b6g"
+        },
+        {
           "text": "Meet the panel",
           "href": "https://www.youtube.com/watch?v=pk_pYtzUkTM"
         },
@@ -61,6 +65,10 @@
         {
           "text": "The Level Path Dips",
           "href": "https://www.youtube.com/watch?v=qK9EXaFZYRM"
+        },
+        {
+          "text": "The One Facing Back",
+          "href": "https://www.youtube.com/watch?v=L0ULo1l00J8"
         }
       ]
     }
