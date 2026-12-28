@@ -22,6 +22,7 @@ export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30
 const LATE = 3 * DAY; // goober holds on to a report while he can't reach us: this old, it still counts for when it was written
 const PAUSE = HOUR; // a stream that dropped and is back within this is the same show
 const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (ads.py says how he sorts them)
+const DID = ['ban', 'timeout']; // what goober did about a threat to send the police. Anything else: it didn't work
 const EXPIRES = "kind != 'scam'"; // scam = viewers and followers for sale, the one kind with no end date
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
 
@@ -328,8 +329,9 @@ export class Crowd {
     if (newest > last) this.ledger.set('crowd_pitch', newest);
   }
 
-  // "im sending the cops to your house": goober has banned him and kept the proof. What Twitch should read about it stands
-  // here, because only a person can file a report with them. He sends the open ones again whenever he starts.
+  // "im sending the cops to your house": goober has banned him and kept the proof. When it may still be a joke ("i called the
+  // cops on you") it was ten minutes and Tyler decides, that's 'timeout'. What Twitch should read about it stands here, because
+  // only a person can file a report with them. He sends the open ones again whenever he starts.
   case(r, t) {
     const u = cleanUser(r);
     const at = date(r?.at);
@@ -338,7 +340,7 @@ export class Crowd {
     this.db.run(
       `INSERT INTO reports (at, user_id, login, name, text, report, did) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(at, user_id) DO UPDATE SET report = excluded.report, did = excluded.did`,
-      at, u.user_id, u.login, u.display_name, text, lines(r.report, 2000), r.did === 'ban' ? 'ban' : 'ban_failed',
+      at, u.user_id, u.login, u.display_name, text, lines(r.report, 2000), DID.includes(r.did) ? r.did : 'ban_failed',
     );
   }
 
