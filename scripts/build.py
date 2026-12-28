@@ -744,7 +744,7 @@ class Site:
             "EP_CODE": esc(self.inc_code(ep)),
             "EP_CH": esc(self.ch(s)),
             "EP_SHOW": esc(s["name"]),
-            "EP_HOST": esc(s["host"]),
+            "EP_HOST_CHIP": "" if s["host"] == s["name"] else f'          <span class="chip">Host: <b>{esc(s["host"])}</b></span>',
             "EP_LINE": esc(s["line"]),
             "EP_NUM": str(ep_num),
             "EP_TITLE": esc(ep["title"]),
