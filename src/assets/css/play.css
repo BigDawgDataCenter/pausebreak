@@ -186,3 +186,24 @@ body[data-page="play"] { background: #060814; }
   .fg-start__copy { flex: 1 1 auto; max-width: 520px; margin: auto 0 auto auto; padding: 24px 36px 36px; }
   .fg-host { height: min(52%, 433px); }
 }
+
+/* the scarecrow and Barb never stand on the words: the slips keep as much room free as the host is tall */
+@media (orientation: portrait), (min-height: 501px) {
+  .fg-desk[data-screen="fair"].has-host { padding-bottom: calc(32dvh + 10px); }
+  .fg-host { height: 32%; }
+  .fg-still { max-height: 32%; }
+}
+@media (min-width: 1180px) and (min-height: 501px) { /* a wide desk has room beside the slips */
+  .fg-desk[data-screen="fair"].has-host { padding-bottom: 12px; }
+  .fg-desk[data-screen="fair"] .fg-result { margin-top: 12px; }
+  .fg-host { left: calc(50% + 460px); height: min(52%, 433px); max-width: 376px; }
+  .fg-still { left: calc(50% + 460px); max-width: 376px; max-height: 42%; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .fg-desk[data-screen="fair"].has-host { padding-bottom: calc(27dvh + 6px); }
+  .fg-host { height: 27%; }
+  .fg-still { max-height: 27%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .fg-still { left: auto; right: 4px; max-width: 26%; max-height: 60%; transform: translateY(8%); }
+}
