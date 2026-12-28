@@ -155,7 +155,7 @@
       if (!effect) continue;
       thirdText.innerHTML = `<b>${esc(fx.by)}</b>${esc(fx.title)}${fx.test ? ' (test)' : ''}`;
       third.classList.toggle('is-note', !!xmas[fx.reward]);
-      third.classList.toggle('is-top', fx.reward === 'hint');
+      third.classList.toggle('is-hint', fx.reward === 'hint');
       third.classList.toggle('is-long', String(fx.by).length > 15);
       third.classList.add('is-on');
       try { await effect(fx); } catch (e) { if (xmas[fx.reward]) { play('confetti'); await confetti(4200); } /* a picture didn't load: still something for their points */ }
@@ -183,23 +183,29 @@
     ws.onerror = () => { try { ws.close(); } catch (e) { /* already */ } };
   }
 
-  // ---- every four minutes: a word to the viewers while we're on, a newer version of this page while we're not ----
+  // ---- every minute: a word to the viewers while we're on; every fourth: a newer version of this page while we're not ----
   let told = -Infinity;
-  let hints = 0;      // this broadcast. Once, while people are coming in, and not again in the show; a long night hears it every 45 minutes
+  let looks = 0;
+  let onAir = 0;      // looks in a row that found us on air
   async function checkIn() {
+    looks += 1;
     if (queue.length || running) return;
     const desk = await fetch(`${API}/api/rewards`).then((r) => r.json()).catch(() => null);
     if (!desk || queue.length || running) return;
     if (desk.live) {
+      // Once a show, while the countdown runs: that's when people come in, and there are no captions it could hide. The
+      // desk hears within a minute or two that we're on, and this is the second look that says so, so it comes before the
+      // five minutes are over. A long night gets it again every 45 minutes.
+      onAir += 1;
       const menu = (desk.rewards || []).map((r) => r.id);
-      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > (hints < 1 ? 420000 : 2700000)) {
+      if (onAir > 1 && xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > 2700000) {
         told = performance.now();
-        hints += 1;
         take({ type: 'fx', id: `hint${told}`, reward: 'hint', by: 'There\'s one for you', title: '!redeem present' });
       }
       return;
     }
-    hints = 0;
+    onAir = 0;
+    if (looks % 4) return;
     // Master Control keeps this page open for days, so it would miss what we ship. Off air and idle it looks for a newer
     // version of itself and starts over with that; each version is tried once, so it can never go round in circles.
     const page = await fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
@@ -229,6 +235,6 @@
     }, 1500);
   } else {
     connect();
-    if (API) setInterval(checkIn, 240000);
+    if (API) setInterval(checkIn, 60000);
   }
 })();

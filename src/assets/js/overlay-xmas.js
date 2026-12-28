@@ -379,18 +379,18 @@
       } finally { box.bmp.close(); doll.bmp.close(); }
     }
 
-    // Once a show, a small present sits in the top left corner and says how to get one (overlay.js asks for it).
+    // Once a show, during the countdown, a small present hops up next to a card that says how to get one (overlay.js asks
+    // for it). Both stay inside the empty strip under the countdown's ticker (.is-hint in overlay.css).
     async function hint() {
-      const box = await sheet('box'); const ground = Math.round(third.getBoundingClientRect().top) + 4; const secs = 9; const small = 0.62;
+      const box = await sheet('box'); const floor = Math.round(third.getBoundingClientRect().bottom); const secs = 9; const small = 0.33;
       const ctx = audio();
       if (ctx) { const t = ctx.currentTime + 0.02; const to = pan(ctx, -0.45, 1); thud(ctx, to, t + 0.95, 0.22, 170); [2.6, 2.74, 5.8, 5.94].forEach((d, i) => shake(ctx, to, t + d, 0.03, 70 + i)); }
       try {
         await film(secs, (t) => {
-          const inn = t - 0.5; if (inn < 0) return;
-          const y = inn < 0.45 ? -900 * (0.2025 - inn * inn) * 5 : -16 * Math.abs(Math.sin((inn - 0.45) * 11)) * Math.exp(-5 * (inn - 0.45));
+          const gone = t < 1 ? 1 - smooth((t - 0.5) / 0.45) : smooth((t - secs + 0.55) / 0.4); // 1: off screen on the left
+          const y = -34 * Math.sin(Math.PI * gone) - (t > 0.95 ? 9 * Math.abs(Math.sin((t - 0.95) * 11)) * Math.exp(-5 * (t - 0.95)) : 0);
           const jig = [2.6, 5.8].reduce((a, at) => a + (t > at && t < at + 0.45 ? Math.sin((t - at) * 48) * 0.06 : 0), 0);
-          const away = smooth((t - secs + 0.55) / 0.4);
-          g.save(); g.translate(158 - 420 * away, ground + y - 60 * Math.sin(Math.PI * away)); g.rotate(jig - 0.3 * away); g.scale(small, small); cell(box, 'back'); cell(box, 'front'); cell(box, 'lid'); g.restore();
+          g.save(); g.translate(117 - 260 * gone, floor + y); g.rotate(jig - 0.3 * gone); g.scale(small, small); cell(box, 'back'); cell(box, 'front'); cell(box, 'lid'); g.restore();
         });
       } finally { box.bmp.close(); }
     }
