@@ -292,6 +292,45 @@ class BuildTest(unittest.TestCase):
         self.assertIn('meta[name="color-scheme"]', home)
         self.assertIn('only light', home)
 
+    def test_every_episode_gets_its_own_page_with_share_tags_and_nav(self):
+        out = self.built()
+        site = build.Site("t3st")
+        ep_pages = sorted((out / "episodes").glob("*/index.html"))
+        self.assertEqual(len(ep_pages), len(site.eps))
+        sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+        for i, ep in enumerate(site.eps):
+            p = out / "episodes" / ep["id"] / "index.html"
+            self.assertTrue(p.is_file(), ep["id"])
+            text = p.read_text(encoding="utf-8")
+            self.assertNotIn("{{", text.split('id="pb-data"')[0], ep["id"])
+            self.assertNotIn("<iframe", text, ep["id"])  # player loads only after a tap
+            self.assertIn(f'data-ep-play="{ep["id"]}"', text, ep["id"])
+            self.assertIn(f'<link rel="canonical" href="https://pausebreak.live/episodes/{ep["id"]}/">', text)
+            self.assertIn(f'<meta property="og:url" content="https://pausebreak.live/episodes/{ep["id"]}/">', text)
+            self.assertIn(f'<meta property="og:image" content="https://pausebreak.live/assets/img/share-{ep["show"]}.jpg">', text)
+            self.assertTrue((out / "assets" / "img" / f'share-{ep["show"]}.jpg').is_file(), ep["show"])
+            self.assertIn(f'/episodes/{ep["id"]}/</loc>', sitemap)
+            # CSP matches inline script
+            scripts = re.findall(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>(.*?)</script>", text, re.S)
+            self.assertEqual(len(scripts), 1, ep["id"])
+            digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode()
+            self.assertIn(f"'sha256-{digest}'", text, ep["id"])
+            # Prev / next links
+            if i + 1 < len(site.eps):
+                self.assertIn(f'href="/episodes/{site.eps[i + 1]["id"]}/"', text)
+            if i - 1 >= 0:
+                self.assertIn(f'href="/episodes/{site.eps[i - 1]["id"]}/"', text)
+
+    def test_episode_pages_respect_base_path(self):
+        out = self.built("/pausebreak")
+        site = build.Site("t3st", "/pausebreak")
+        mid = site.eps[1]
+        text = (out / "episodes" / mid["id"] / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/pausebreak/assets/css/site.css?v=t3st"', text)
+        self.assertIn(f'href="/pausebreak/episodes/{site.eps[0]["id"]}/"', text)
+        self.assertIn(f'href="/pausebreak/episodes/{site.eps[2]["id"]}/"', text)
+        self.assertNotRegex(text, r'(?:href|src)="/(?!pausebreak/|/)')
+
 
 if __name__ == "__main__":
     unittest.main()
