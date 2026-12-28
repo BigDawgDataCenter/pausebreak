@@ -243,6 +243,17 @@
       h('span', { class: `guide__tag${on ? ' is-new' : ''}`, text: on ? 'ON TWITCH NOW' : `ON ${item.where.toUpperCase()}` }),
       item.note ? h('span', { class: 'guide__ep', text: item.note }) : null);
   }
+  /* what is on Twitch right now, if anything */
+  const onNow = (now) => boardOn(nightOf(now)).find((item) => boardState(item, now) === 'on') || null;
+  /* the red button, the menu's Watch and the cart TV open the show that is on, or else a cartoon */
+  function renderWatch(now) {
+    const live = onNow(now);
+    for (const el of $$('[data-play="tonight"]')) {
+      if (el.tagName === 'A') el.href = live ? live.url : watchUrl(resolvePlay('tonight'));
+      else el.setAttribute('aria-label', live ? `Watch ${live.title} on Twitch` : "Play tonight's block on the cart TV");
+    }
+    setText('#watch-label', live ? 'Watch on Twitch' : "Watch tonight's block");
+  }
   function nextRow(next, now) {
     if (!next && !SOMEDAY) return null;
     return h('div', { class: 'guide__row guide__row--next' },
@@ -266,6 +277,7 @@
         nextRow(g.next, now)
       ].filter(Boolean));
     }
+    renderWatch(now);
     const resume = $('#hero-resume');
     if (resume) {
       const btn = h('button', { class: 'linklike', type: 'button', 'data-action': 'resume' }, forced ? 'Put it back' : 'resume them now');
@@ -701,6 +713,12 @@
     const el = e.target.closest('[data-play],[data-action],[data-tv]');
     if (!el) return;
     if (el.dataset.play) {
+      const live = el.dataset.play === 'tonight' && onNow(Date.now());
+      if (live) {
+        e.preventDefault();
+        location.assign(live.url);
+        return;
+      }
       const ep = resolvePlay(el.dataset.play);
       if (ep && openTV(ep, el)) e.preventDefault();
     } else if (el.dataset.action === 'break') {
