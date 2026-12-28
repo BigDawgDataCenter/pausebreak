@@ -124,15 +124,20 @@ class Site:
         self.tz = ZoneInfo(self.cfg["air"]["tz"])
         self.shows = sorted(self.cfg["shows"], key=lambda s: s["ch"])
         self.show = {s["key"]: s for s in self.shows}
+        self.mug_shows = [s for s in self.shows if (s.get("block") or "mug_network") == "mug_network"]
+        self.mug_keys = {s["key"] for s in self.mug_shows}
         eps = [e for e in archive["episodes"] if e.get("show") in self.show]
         for e in eps:
             e["_t"] = datetime.fromisoformat(e["published"].replace("Z", "+00:00"))
         self.eps = sorted(eps, key=lambda e: e["_t"], reverse=True)
+        self.mug_eps = [e for e in self.eps if e["show"] in self.mug_keys]
         self.latest: dict[str, dict] = {}
         for e in self.eps:
             self.latest.setdefault(e["show"], e)
         if not self.eps:
             raise BuildError("data/episodes.json has no episodes for the shows in data/shows.json")
+        if not self.mug_eps:
+            raise BuildError("data/episodes.json has no Mug Network episodes")
         self.lineup_cfg = load_lineup()
         self.now = now or datetime.now(self.tz)
         self.board = self.load_board()
@@ -248,8 +253,10 @@ class Site:
             "upgrade-insecure-requests",
         ])
 
-    def data_json(self) -> str:
+    def data_json(self, mug_only: bool = False) -> str:
         keep = ("key", "ch", "code", "name", "host", "line", "playlist")
+        shows = self.mug_shows if mug_only else self.shows
+        eps = self.mug_eps if mug_only else self.eps
         payload = {
             "v": self.v,
             "base": self.base,
@@ -258,8 +265,8 @@ class Site:
                        "where": b["where"], "title": b["title"], "note": b.get("note", ""),
                        "shows": b.get("shows", []), "blocks": self._board_blocks(b), "url": self._board_url(b)}
                       for b in self.board],
-            "shows": [{k: s[k] for k in keep} for s in self.shows],
-            "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in self.eps],
+            "shows": [{k: s[k] for k in keep} for s in shows],
+            "episodes": [{k: e[k] for k in ("id", "show", "ep", "title", "published")} for e in eps],
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         return text.replace("</", "<\\/").replace("<!--", "<\\!--")
@@ -324,7 +331,7 @@ class Site:
             return self.stream["url"]
         if kind == "mug":  # Link to the published Mug Network playlist.
             return self.playlist(self.cfg["block"]["playlist"])
-        if kind.startswith("show:") and kind[5:] in self.show:
+        if kind.startswith("show:") and kind[5:] in self.show and self.show[kind[5:]].get("playlist"):
             return self.playlist(self.show[kind[5:]]["playlist"])
         return ""
 
@@ -530,9 +537,9 @@ class Site:
 
     def showrows(self) -> str:
         rows = []
-        for s in self.shows:
+        for s in self.mug_shows:
             ep = self.latest.get(s["key"])
-            count = sum(1 for e in self.eps if e["show"] == s["key"])
+            count = sum(1 for e in self.mug_eps if e["show"] == s["key"])
             pic = (f'<img src="{self.asset(f"img/show-{s["key"]}-480.webp")}" '
                    f'srcset="{self.srcset("show-" + s["key"], (480, 800))}" sizes="144px" width="480" height="270" '
                    f'alt="{esc(s["alt"])}" loading="lazy" decoding="async">')
@@ -556,7 +563,7 @@ class Site:
 
     def archive_rows(self) -> str:
         rows = []
-        for i, ep in enumerate(self.eps):
+        for i, ep in enumerate(self.mug_eps):
             s = self.show[ep["show"]]
             extra = ' class="is-extra"' if i >= ARCHIVE_VISIBLE else ""
             rows.append(
@@ -570,7 +577,7 @@ class Site:
         return "\n".join(rows)
 
     def mug_frame(self) -> str:
-        ep = self.eps[0]
+        ep = self.mug_eps[0]
         s = self.show[ep["show"]]
         return (
             f'<div class="frame"><img src="{self.asset(f"img/show-{s["key"]}-1600.webp")}" '
@@ -599,7 +606,7 @@ class Site:
         script = self.mode_script(mode, preload)
         blk = self.cfg["block"]
         net = self.cfg["network"]
-        eps = len(self.eps)
+        mug_page = meta.get("path") == "/mug-network/"
         up = self.up_next()
         coming = up[0] if up else self.stream["next"]
         when = self.when_text(up[1]) if up else "Date coming soon"
@@ -617,13 +624,13 @@ class Site:
             "CSP": self.csp(script, live=meta.get("csp") == "live",
                             control=self.control() if meta.get("csp") == "control" else ""),
             "CONTROL": esc(self.control()),
-            "DATA": self.data_json(),
+            "DATA": self.data_json(mug_only=mug_page),
             "YOUTUBE": esc(net["youtube"]),
             "X": esc(net["x"]),
             "BLOCK_PLAYLIST": self.playlist(blk["playlist"]),
             "BLOCK_CHANNEL": esc(blk["channelUrl"]),
             "BLOCK_CHANNEL_NAME": esc(blk["channelName"]),
-            "PLAY_TONIGHT_HREF": self.watch(self.eps[0]),
+            "PLAY_TONIGHT_HREF": self.watch((self.mug_eps if mug_page else self.eps)[0]),
             "GUIDE": self.guide_static(),
             "INCIDENTS": self.incidents(),
             "LINEUP": self.lineup(),
@@ -633,9 +640,9 @@ class Site:
             "CAST": self.cast(),
             "SHOWROWS": self.showrows(),
             "ARCHIVE_ROWS": self.archive_rows(),
-            "ARCHIVE_COUNT": str(eps),
+            "ARCHIVE_COUNT": str(len(self.mug_eps)),
             "MUG_FRAME": self.mug_frame(),
-            "SHOW_COUNT": str(len(self.shows)),
+            "SHOW_COUNT": str(len(self.mug_shows)),
             "CAST_COUNT": str(len(self.cfg.get("cast", []))),
             "IMG_LOGO_NIGHT": self.img("logo-night", "logo__img", "Pause Break"),
             "IMG_LOGO_DAY": self.img("logo-day", "logo__img", "Pause Break"),
@@ -737,7 +744,7 @@ class Site:
             "EP_CODE": esc(self.inc_code(ep)),
             "EP_CH": esc(self.ch(s)),
             "EP_SHOW": esc(s["name"]),
-            "EP_HOST": esc(s["host"]),
+            "EP_HOST_CHIP": "" if s["host"] == s["name"] else f'          <span class="chip">Host: <b>{esc(s["host"])}</b></span>',
             "EP_LINE": esc(s["line"]),
             "EP_NUM": str(ep_num),
             "EP_TITLE": esc(ep["title"]),
@@ -746,6 +753,8 @@ class Site:
             "EP_ID": esc(ep["id"]),
             "EP_WATCH": self.watch(ep),
             "EP_PLAYLIST": self.playlist(s["playlist"]),
+            "EP_BACK": "The Mug Network" if (s.get("block") or "mug_network") == "mug_network" else "Pause Break",
+            "EP_BACK_HREF": f"{self.base}/mug-network/" if (s.get("block") or "mug_network") == "mug_network" else f"{self.base}/",
             "EP_IMG": (
                 f'<img src="{self.asset(f"img/show-{s["key"]}-1600.webp")}" '
                 f'srcset="{self.srcset("show-" + s["key"], (800, 1600))}" '

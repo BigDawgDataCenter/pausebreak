@@ -23,6 +23,11 @@
     "channelName": "CoffeeZoomer Clips",
     "channelUrl": "https://www.youtube.com/channel/UC6GuTWuNv_yDzPG2I785A4A"
   },
+  "own": {
+    "channelId": "UCBsQXf3rlLH1EAJZtI6WZpg",
+    "channelName": "PauseBreak Network",
+    "channelUrl": "https://www.youtube.com/@PauseBreakTV"
+  },
   "rack": [
     {
       "key": "steelman",
@@ -188,6 +193,38 @@
       "match": [
         "weekly top 10",
         "top 10"
+      ]
+    },
+    {
+      "key": "steelman",
+      "ch": 9,
+      "code": "SM",
+      "name": "Steelman",
+      "long": "Steelman with Barb Gavel",
+      "host": "Barb Gavel",
+      "line": "The 3 AM debate show. To score, you argue the other side's best case first. Barb keeps order. Mostly.",
+      "playlist": "PLKRW3sZHSkVY",
+      "alt": "Strawman and Zib at the Steelman desk at 3 AM",
+      "block": "steelman",
+      "match": [
+        "steelman"
+      ]
+    },
+    {
+      "key": "happy_accidents",
+      "ch": 10,
+      "code": "HA",
+      "name": "Happy Accidents",
+      "long": "Happy Accidents",
+      "host": "Happy Accidents",
+      "line": "Half-minute cartoons where the mistake turns out to be the good part. Every one gets its own art style.",
+      "playlist": "PLRRuCKqLLaqI",
+      "alt": "A paper-cut cloud, a rubber duck, pancakes and a sprout on a craft-table hill",
+      "block": "happy_accidents",
+      "videos": [
+        "cmNrWVaoyao",
+        "qK9EXaFZYRM",
+        "L0ULo1l00J8"
       ]
     }
   ],
