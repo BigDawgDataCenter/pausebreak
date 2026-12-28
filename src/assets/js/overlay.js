@@ -155,6 +155,7 @@
       if (!effect) continue;
       thirdText.innerHTML = `<b>${esc(fx.by)}</b>${esc(fx.title)}${fx.test ? ' (test)' : ''}`;
       third.classList.toggle('is-note', !!xmas[fx.reward]);
+      third.classList.toggle('is-top', fx.reward === 'hint');
       third.classList.toggle('is-long', String(fx.by).length > 15);
       third.classList.add('is-on');
       try { await effect(fx); } catch (e) { if (xmas[fx.reward]) { play('confetti'); await confetti(4200); } /* a picture didn't load: still something for their points */ }
@@ -182,16 +183,16 @@
     ws.onerror = () => { try { ws.close(); } catch (e) { /* already */ } };
   }
 
-  // ---- every four minutes: a word to the viewers while we're on (every second time), a newer version of this page while we're not ----
+  // ---- every four minutes: a word to the viewers while we're on, a newer version of this page while we're not ----
   let told = -Infinity;
-  let hints = 0;      // this broadcast; after two, a long night only hears it every 45 minutes
+  let hints = 0;      // this broadcast. Once, while people are coming in, and not again in the show; a long night hears it every 45 minutes
   async function checkIn() {
     if (queue.length || running) return;
     const desk = await fetch(`${API}/api/rewards`).then((r) => r.json()).catch(() => null);
     if (!desk || queue.length || running) return;
     if (desk.live) {
       const menu = (desk.rewards || []).map((r) => r.id);
-      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > (hints < 2 ? 420000 : 2700000)) {
+      if (xmas.hint && !desk.paused && menu.includes('present') && performance.now() - told > (hints < 1 ? 420000 : 2700000)) {
         told = performance.now();
         hints += 1;
         take({ type: 'fx', id: `hint${told}`, reward: 'hint', by: 'There\'s one for you', title: '!redeem present' });

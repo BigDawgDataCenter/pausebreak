@@ -20,6 +20,9 @@ body { font-family: "Archivo Black", system-ui, sans-serif; color: #ece6d6; }
 .third.is-note .third__text { flex-direction: column; align-items: flex-start; justify-content: center; border-left: 3px solid #d83a26; border-radius: 14px; font-size: 29px; line-height: 1.2; padding: 10px 24px 12px; min-width: 330px; max-width: 420px; }
 .third.is-note .third__text b { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .third.is-note.is-long .third__text b { font-size: 21px; line-height: 1.65; }
+/* The reminder comes by itself, so it must not hide a word: up in the left corner, away from the captions (a wide one
+   starts at x 288) and from the show's name on the right. */
+.third.is-top { top: 214px; bottom: auto; }
 
 /* the clay key */
 .fx-key { position: absolute; left: 50%; top: 50%; width: 560px; transform: translate(-50%, -160%) rotate(-8deg); animation: key-drop 2.8s cubic-bezier(.3,1.4,.5,1) forwards; }

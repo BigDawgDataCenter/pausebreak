@@ -379,7 +379,7 @@
       } finally { box.bmp.close(); doll.bmp.close(); }
     }
 
-    // Every few minutes on air, a small present sits in the corner and says how to get one (overlay.js asks for it).
+    // Once a show, a small present sits in the top left corner and says how to get one (overlay.js asks for it).
     async function hint() {
       const box = await sheet('box'); const ground = Math.round(third.getBoundingClientRect().top) + 4; const secs = 9; const small = 0.62;
       const ctx = audio();
