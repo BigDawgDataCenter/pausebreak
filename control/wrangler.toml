@@ -16,7 +16,7 @@ BOT_KEY_SHA256 = "7d2e7d3035a3b669bbf7da6b8d04e27f3e972e746c1f55a13b8afdc8fb3c74
 # SHA-256 (hex) of Canis's key, for GET /api/crowd; the key itself stays on the Canis server, which writes the hash
 # into canis-inbox snapshot/state.json ("audience"). Empty = nobody can read who watches.
 CROWD_KEY_SHA256 = "3f218a09ced745c015963c8f30338daf022c0a17b7a0484ea050644dd2eb842a"
-ALLOWED_ORIGINS = "https://pausebreak.live,https://www.pausebreak.live,https://pausebreak.bigdaddydatacenter.com,https://bigdawgdatacenter.github.io,http://localhost:8000"
+ALLOWED_ORIGINS = "https://pausebreak.live,https://www.pausebreak.live,https://pausebreak.bigdaddydatacenter.com,https://bigdawgdatacenter.github.io"
 
 [[durable_objects.bindings]]
 name = "STATION"
@@ -25,6 +25,18 @@ class_name = "Station"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Station"]
+
+# How many calls a minute one address gets (src/door.js). A viewer's points desk makes about 16 a minute per tab.
+[[ratelimits]]
+name = "OPEN_LIMIT"
+namespace_id = "1001"
+simple = { limit = 300, period = 60 }
+
+# logging in, and opening an overlay
+[[ratelimits]]
+name = "SLOW_LIMIT"
+namespace_id = "1002"
+simple = { limit = 40, period = 60 }
 
 # No Worker secrets are needed: Twitch login uses PKCE and goober's key is checked by its hash.
 # (TWITCH_CLIENT_SECRET is optional and only for a Confidential app; then live checks use Helix.)

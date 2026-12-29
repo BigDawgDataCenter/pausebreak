@@ -53,6 +53,12 @@ export class Ledger {
     this.db.run('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v));
   }
   del(k) { this.db.run('DELETE FROM kv WHERE k = ?', k); }
+  // Logins somebody started and never finished: gone after `ms`, and never more than `most` waiting.
+  sweepLogins(most, ms) {
+    this.db.run("DELETE FROM kv WHERE k >= 'oauth:' AND k < 'oauth;' AND json_extract(v, '$.at') < ?", this.now() - ms);
+    this.db.run(`DELETE FROM kv WHERE k IN (SELECT k FROM kv WHERE k >= 'oauth:' AND k < 'oauth;'
+      ORDER BY json_extract(v, '$.at') DESC LIMIT -1 OFFSET ?)`, most - 1);
+  }
 
   // ---- viewers ----
   viewer(user_id) {
