@@ -41,7 +41,8 @@ export const REWARDS = [
   { id: 'pausebreak', title: 'Pause Break!', blurb: 'Freezes the whole broadcast for a break. The big one.', cost: 500, cooldown: 180 },
 ];
 
-export const BY_ID = Object.fromEntries(REWARDS.map((r) => [r.id, r]));
+// no prototype: a reward called "constructor" is no reward
+export const BY_ID = Object.assign(Object.create(null), Object.fromEntries(REWARDS.map((r) => [r.id, r])));
 
 // How points are earned. The bot reports activity; the Worker decides.
 export const EARN = {

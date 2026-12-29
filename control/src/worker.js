@@ -21,7 +21,7 @@ import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 import { Episodes } from './episodes.js';
-import { door, visitor, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
+import { door, visitor, makeRoom, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
 
 export default {
   async fetch(request, env) {
@@ -64,6 +64,10 @@ function safeEqual(a, b) {
   let x = 0;
   for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
+}
+// What somebody sent, always an object: nonsense is an empty one, and every call says itself what is missing.
+async function said(request) {
+  try { const b = await request.json(); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; } catch (e) { return {}; }
 }
 function bearer(request) {
   const h = request.headers.get('authorization') || '';
@@ -192,9 +196,9 @@ export class Station extends DurableObject {
     return !!u && this.admins().includes(u.login);
   }
 
-  // ---- letting go of things on time (crowd.js and docket.js say what goes when) ----
+  // ---- letting go of things on time (crowd.js, docket.js and ledger.js say what goes when) ----
   async arm() {
-    const all = [this.crowd.due(), this.docket.due()].filter((at) => at !== null);
+    const all = [this.crowd.due(), this.docket.due(), this.ledger.due()].filter((at) => at !== null);
     if (!all.length) return;
     const due = Math.min(...all);
     const set = await this.ctx.storage.getAlarm();
@@ -203,6 +207,7 @@ export class Station extends DurableObject {
   async alarm() {
     this.crowd.sweep();
     this.docket.sweep();
+    this.ledger.sweep();
     await this.arm();
   }
 
@@ -219,7 +224,7 @@ export class Station extends DurableObject {
       const key = String(b.key || '');
       return this.json(request, { ok: /^[0-9a-f]{32}$/.test(key) && this.docket.takeBack(b.no, await sha256(key)) });
     }
-    const who = await sha256(this.salt + (request.headers.get('cf-connecting-ip') || ''));
+    const who = await sha256(this.salt + visitor(request));
     const key = randomToken(16);
     const r = this.docket.file(b, who, await sha256(key));
     if (r.ok) await this.arm();
@@ -261,13 +266,15 @@ export class Station extends DurableObject {
   }
 
   // Anybody may open the overlay, so one address gets a few and closes its own oldest with the next. The address is only
-  // kept scrambled, with a salt that is new every day, and only as long as the socket is open.
+  // kept scrambled, with a salt that is new every day, and for a day after at most.
   async overlayTags(request) {
     const day = Math.floor(Date.now() / 86400000);
     let s = this.ledger.get('door_salt');
-    if (s?.day !== day) this.ledger.set('door_salt', s = { day, salt: randomToken(16) });
-    const mine = `a:${(await sha256(s.salt + visitor(request))).slice(0, 32)}`;
-    const open = this.ctx.getWebSockets(mine);
+    if (s?.day !== day) this.ledger.set('door_salt', s = { day, salt: randomToken(16), old: s?.day === day - 1 ? s.salt : null });
+    const tag = async (salt) => `a:${(await sha256(salt + visitor(request))).slice(0, 32)}`;
+    const mine = await tag(s.salt);
+    // yesterday's count too, or everybody gets a second set at midnight
+    const open = [...(s.old ? this.ctx.getWebSockets(await tag(s.old)) : []), ...this.ctx.getWebSockets(mine)];
     for (const ws of open.slice(0, Math.max(0, open.length - PER_ADDRESS + 1))) {
       try { ws.close(1013, 'too many from here'); } catch (e) { /* gone */ }
     }
@@ -279,7 +286,8 @@ export class Station extends DurableObject {
     let tags = [tag];
     if (tag === 'overlay') {
       tags = await this.overlayTags(request);
-      if (this.ctx.getWebSockets('overlay').length >= OVERLAYS) return new Response('full house', { status: 503 });
+      const open = this.ctx.getWebSockets('overlay').filter((ws) => ws.readyState === 1);
+      if (open.length >= OVERLAYS) try { open[makeRoom(open.map((ws) => this.ctx.getTags(ws)))].close(1013, 'full house'); } catch (e) { /* gone */ }
     }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], tags);
@@ -313,7 +321,8 @@ export class Station extends DurableObject {
   goodReturn(ret) {
     try {
       const u = new URL(ret);
-      return this.origins().includes(u.origin) ? u.origin + u.pathname : null;
+      // only the desk reads what a login brings back, so nobody is ever sent anywhere else with it
+      return this.origins().includes(u.origin) && /^\/redeem\/(?:index\.html)?$/.test(u.pathname) ? u.origin + u.pathname : null;
     } catch (e) { return null; }
   }
 
@@ -446,7 +455,7 @@ export class Station extends DurableObject {
         if (!(await this.botOk(request, url))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
         if (p === '/ws/bot') return this.socket(request, 'bot');
         if (p === '/api/bot/activity' && m === 'POST') {
-          const b = await request.json();
+          const b = await said(request);
           if (typeof b.live === 'boolean') this.ledger.set('bot_live', { live: b.live, at: Date.now() });
           const l = await this.live();
           const found = [];
@@ -459,7 +468,7 @@ export class Station extends DurableObject {
           return this.json(request, row ? { points: row.points, rank: this.ledger.rank(row.user_id) } : { points: 0, rank: null });
         }
         if (p === '/api/bot/redeem' && m === 'POST') {
-          const b = await request.json();
+          const b = await said(request);
           const u = cleanUser(b);
           if (!u) return this.json(request, { ok: false, error: 'bad_user' }, 400);
           const l = await this.live();
@@ -468,14 +477,15 @@ export class Station extends DurableObject {
           return this.json(request, r.ok ? { ok: true, points: r.points } : r);
         }
         if (p === '/api/bot/crowd' && m === 'POST') {
-          const answer = this.crowd.report(await request.json());
+          const answer = this.crowd.report(await said(request));
           await this.arm();
           return this.json(request, answer);
         }
         if (p === '/api/bot/out' && m === 'POST') {
-          const b = await request.json();
+          const b = await said(request);
           if (!/^[0-9]{1,20}$/.test(String(b.user_id ?? '')) || typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_user' }, 400);
           this.setOut(String(b.user_id), b.out);
+          await this.arm();
           return this.json(request, { ok: true, out: b.out });
         }
         return this.json(request, { ok: false, error: 'not_found' }, 404);
@@ -494,16 +504,17 @@ export class Station extends DurableObject {
         const u = await this.viewerFrom(request);
         if (!u) return this.json(request, { ok: false, error: 'login' }, 401);
         if (p === '/api/me' && m === 'GET') return this.json(request, await this.me(request, u));
-        if (p === '/api/me' && m === 'DELETE') { this.forget(u.user_id); return this.json(request, { ok: true }); }
+        if (p === '/api/me' && m === 'DELETE') { this.forget(u.user_id); await this.arm(); return this.json(request, { ok: true }); }
         if (p === '/api/out' && m === 'POST') {
-          const b = await request.json();
+          const b = await said(request);
           if (typeof b.out !== 'boolean') return this.json(request, { ok: false, error: 'bad_request' }, 400);
           this.setOut(u.user_id, b.out);
+          await this.arm();
           return this.json(request, { ok: true, out: b.out });
         }
         if (p === '/api/logout' && m === 'POST') { this.ledger.dropSession(await sha256(bearer(request))); return this.json(request, { ok: true }); }
         if (p === '/api/redeem' && m === 'POST') {
-          const b = await request.json();
+          const b = await said(request);
           const l = await this.live();
           const r = this.ledger.redeem(u, b.reward, b.input, { live: l.live, source: 'site' });
           if (r.ok) this.announce(r.fx, 'site');
@@ -515,7 +526,7 @@ export class Station extends DurableObject {
         }
         if (p === '/api/admin' && m === 'POST') {
           if (!this.isAdmin(u)) return this.json(request, { ok: false, error: 'not_admin' }, 403);
-          const b = await request.json();
+          const b = await said(request);
           if (b.action === 'pause') this.ledger.set('paused', true);
           else if (b.action === 'resume') this.ledger.set('paused', false);
           else if (b.action === 'live') {

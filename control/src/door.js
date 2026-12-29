@@ -25,7 +25,17 @@ export function visitor(request) {
 // goober and Canis count apart from the viewers, so a full house at one address never silences them.
 export function group(path) {
   return path.startsWith('/api/bot/') || path === '/ws/bot' || path === '/api/crowd' ? 'staff'
-    : path.startsWith('/auth/') || path.startsWith('/ws/') ? 'slow' : 'open';
+    : path.startsWith('/api/docket') ? 'docket' : path.startsWith('/auth/') || path.startsWith('/ws/') ? 'slow' : 'open';
+}
+
+// The overlays are full: whose oldest one makes room? The address that has the most open, so a crowd from a few addresses
+// never locks out OBS, which has one. `tags` is one list of tags per open socket, oldest first. Returns its place in it.
+export function makeRoom(tags) {
+  const who = tags.map((t) => t.find((x) => x.startsWith('a:')) || '');
+  const n = {};
+  for (const w of who) n[w] = (n[w] || 0) + 1;
+  const most = Math.max(...Object.values(n));
+  return who.findIndex((w) => n[w] === most);
 }
 
 // The whole body, or null when it is bigger than `max`. A body can come without saying how big it is.
@@ -50,7 +60,7 @@ export async function readBody(request, max = BODY) {
 // The request to hand on, or the Response that turns it away.
 export async function door(request, env) {
   const which = group(new URL(request.url).pathname);
-  const limit = which === 'slow' ? env.SLOW_LIMIT : env.OPEN_LIMIT;
+  const limit = which === 'slow' || which === 'docket' ? env.SLOW_LIMIT : env.OPEN_LIMIT;
   if (limit) {
     let ok = true;
     try { ok = (await limit.limit({ key: `${which}:${visitor(request)}` })).success; } catch (e) { /* no counter: let them in */ }

@@ -16,7 +16,7 @@ BOT_KEY_SHA256 = "7d2e7d3035a3b669bbf7da6b8d04e27f3e972e746c1f55a13b8afdc8fb3c74
 # SHA-256 (hex) of Canis's key, for GET /api/crowd; the key itself stays on the Canis server, which writes the hash
 # into canis-inbox snapshot/state.json ("audience"). Empty = nobody can read who watches.
 CROWD_KEY_SHA256 = "3f218a09ced745c015963c8f30338daf022c0a17b7a0484ea050644dd2eb842a"
-ALLOWED_ORIGINS = "https://pausebreak.live,https://www.pausebreak.live,https://pausebreak.bigdaddydatacenter.com,https://bigdawgdatacenter.github.io"
+ALLOWED_ORIGINS = "https://pausebreak.live,https://www.pausebreak.live,https://pausebreak.bigdaddydatacenter.com"
 
 [[durable_objects.bindings]]
 name = "STATION"
