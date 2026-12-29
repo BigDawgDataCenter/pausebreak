@@ -475,6 +475,38 @@ class BuildTest(unittest.TestCase):
         self.assertIn(f'href="/pausebreak/episodes/{site.eps[2]["id"]}/"', text)
         self.assertNotRegex(text, r'(?:href|src)="/(?!pausebreak/|/)')
 
+    def test_every_local_file_the_pages_ask_for_is_there(self):
+        out = self.built()
+        missing = []
+        attr = re.compile(r"""\b(?:href|src|poster)=["']([^"']+)["']""")
+        srcset = re.compile(r"""\bsrcset=["']([^"']+)["']""")
+        css_url = re.compile(r"""url\((["']?)([^"')]+)\1\)""")
+        for html in out.rglob("*.html"):
+            text = html.read_text(encoding="utf-8")
+            refs = [m.group(1) for m in attr.finditer(text)]
+            for m in srcset.finditer(text):
+                refs.extend(part.strip().split()[0] for part in m.group(1).split(",") if part.strip())
+            for ref in refs:
+                if ref.startswith(("http://", "https://", "mailto:", "data:", "javascript:", "#")):
+                    continue
+                path = ref.split("?")[0].split("#")[0]
+                if not path:
+                    continue
+                target = (out / path.lstrip("/")) if path.startswith("/") else (html.parent / path)
+                if path.endswith("/") or target.is_dir():
+                    target = target / "index.html"
+                if not target.exists():
+                    missing.append(f"{html.relative_to(out)} -> {ref}")
+        for css in out.rglob("*.css"):
+            for m in css_url.finditer(css.read_text(encoding="utf-8")):
+                ref = m.group(2)
+                if ref.startswith("data:"):
+                    continue
+                target = (css.parent / ref.split("?")[0]).resolve()
+                if not target.exists():
+                    missing.append(f"{css.relative_to(out)} -> {ref}")
+        self.assertEqual(missing, [])
+
 
 if __name__ == "__main__":
     unittest.main()
