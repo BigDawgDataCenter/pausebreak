@@ -14,7 +14,7 @@ A Cloudflare Worker with one SQLite Durable Object, on Cloudflare's free plan.
   It takes nothing until the owner opens it on the points desk. Same rule: what is kept is written there and on the privacy page.
 - `src/episodes.js`: the public episode list. Same title rules as `scripts/refresh_episodes.py`. Shorts and trailers stay out.
 - Tests: `npm test` (node's own SQLite stands in for the Durable Object).
-- Run locally: put `BOT_KEY=<32+ chars>` and `DEV_LOGIN=1` in `.dev.vars`, then `npx wrangler dev`.
+- Run locally: put `BOT_KEY=<32+ chars>`, `DEV_LOGIN=1` and `ALLOWED_ORIGINS=http://localhost:8000` in `.dev.vars`, then `npx wrangler dev`.
   `TWITCH_ID_URL`, `TWITCH_API_URL` and `DECAPI_URL` point it at a fake Twitch for tests.
   `DEV_LOGIN=1` opens `/auth/dev?login=name&return=<page>`; never set it on the real Worker.
 - Deploy: `.github/workflows/control.yml` on every push to main that touches `control/`.
