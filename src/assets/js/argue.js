@@ -1,4 +1,4 @@
-/* Pause Break: hand us your dumb argument (/argue/).
+/* Pause Break: hand us your mundane hot take (/argue/).
 
    One form, one rule: nobody files a case without saying the other side's best case. What gets typed goes to the
    points server named in data-control (control/src/docket.js), and only while the docket is open. While it is shut,
