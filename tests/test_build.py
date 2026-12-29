@@ -203,7 +203,11 @@ class BuildTest(unittest.TestCase):
         worker = (ROOT / "control" / "src" / "worker.js").read_text(encoding="utf-8")
         self.assertIn("KEEP = 90 * DAY", server)
         self.assertIn("get('docket_open', false)", server)  # shut until the owner opens it
-        self.assertEqual(worker.count("cf-connecting-ip"), 1)  # scrambled on the spot, never stored
+        # one place reads the address (door.js), and the worker only ever takes it scrambled, never as it is
+        door = (ROOT / "control" / "src" / "door.js").read_text(encoding="utf-8")
+        self.assertEqual((door.count("cf-connecting-ip"), worker.count("cf-connecting-ip")), (1, 0))
+        self.assertGreater(worker.count("visitor(request)"), 0)
+        self.assertEqual(len(re.findall(r"sha256\([\w.]+ \+ visitor\(request\)\)", worker)), worker.count("visitor(request)"))
         out = self.built()
         privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
         for promise in ('id="docket"', "We delete it after 90 days, or sooner", "it is never saved", "we show you a number to call and keep nothing"):
