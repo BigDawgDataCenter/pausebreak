@@ -19,7 +19,14 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   // people who asked not to be counted: the ID so we can leave them alone, and when. Nothing else.
   `CREATE TABLE IF NOT EXISTS optout (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+  // who had their welcome points (and their stocking) and then erased everything: without it, erasing yourself again
+  // and again was free points for ever. Gone after HAD. src/privacy/index.html tells people the same: change both.
+  `CREATE TABLE IF NOT EXISTS had (user_id TEXT PRIMARY KEY, stocking INTEGER NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires)`,
+  `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id, expires DESC)`,
 ];
+export const HAD = 90 * 86400000;
+export const SESSIONS = 10; // logins one viewer keeps open; the oldest goes when there is one more
 
 const LOGIN_RE = /^[a-z0-9_]{1,25}$/;
 const ID_RE = /^[0-9]{1,20}$/;
@@ -70,9 +77,12 @@ export class Ledger {
     const t = this.now();
     const row = this.viewer(u.user_id);
     if (!row) {
+      const back = this.had(u.user_id); // welcome back: no second welcome, and no points for coming back quickly
+      const start = back ? 0 : EARN.welcome;
+      const from = back ? t : 0;
       this.db.run(
-        'INSERT INTO viewers (user_id, login, display_name, points, lifetime, created) VALUES (?, ?, ?, ?, ?, ?)',
-        u.user_id, u.login, u.display_name, EARN.welcome, EARN.welcome, t,
+        'INSERT INTO viewers (user_id, login, display_name, points, lifetime, last_chat, last_present, last_redeem, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        u.user_id, u.login, u.display_name, start, start, from, from, from, t,
       );
     } else if (row.login !== u.login || row.display_name !== u.display_name) {
       this.db.run('UPDATE viewers SET login = ?, display_name = ? WHERE user_id = ?', u.login, u.display_name, u.user_id);
@@ -85,12 +95,18 @@ export class Ledger {
   }
 
   // The Christmas stocking (rewards.js). Returns the points it held, 0 when they had it already or it isn't Christmas.
-  // The mark that says you had yours is erased with the rest of you (forget).
   stocking(user_id) {
-    if (!inSeason(STOCKING, this.now()) || this.get(`stocking:${user_id}`)) return 0;
+    if (!inSeason(STOCKING, this.now()) || this.get(`stocking:${user_id}`) || this.had(user_id)?.stocking) return 0;
     this.set(`stocking:${user_id}`, this.now());
     this.add(user_id, STOCKING.points);
     return STOCKING.points;
+  }
+
+  had(user_id) { return this.db.one('SELECT stocking FROM had WHERE user_id = ? AND at > ?', String(user_id), this.now() - HAD); }
+  sweep() { this.db.run('DELETE FROM had WHERE at <= ?', this.now() - HAD); }
+  due() {
+    const first = this.db.one('SELECT MIN(at) AS at FROM had').at;
+    return first === null ? null : first + HAD;
   }
 
   // ---- opting out: erase the person, then ignore them until they ask to come back ----
@@ -199,6 +215,10 @@ export class Ledger {
   }
 
   forget(user_id) {
+    if (this.viewer(user_id)) {
+      const stocking = this.get(`stocking:${user_id}`) || this.had(user_id)?.stocking ? 1 : 0;
+      this.db.run('INSERT INTO had (user_id, stocking, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET stocking = excluded.stocking, at = excluded.at', String(user_id), stocking, this.now());
+    }
     this.db.run('DELETE FROM viewers WHERE user_id = ?', user_id);
     this.db.run('DELETE FROM redemptions WHERE user_id = ?', user_id);
     this.db.run('DELETE FROM sessions WHERE user_id = ?', user_id);
@@ -208,6 +228,7 @@ export class Ledger {
   // ---- website sessions (token hashes only) ----
   saveSession(hash, u, days = 30) {
     this.db.run('DELETE FROM sessions WHERE expires < ?', this.now());
+    this.db.run('DELETE FROM sessions WHERE hash IN (SELECT hash FROM sessions WHERE user_id = ? ORDER BY expires DESC LIMIT -1 OFFSET ?)', u.user_id, SESSIONS - 1);
     this.db.run(
       'INSERT INTO sessions (hash, user_id, login, display_name, expires) VALUES (?, ?, ?, ?, ?)',
       hash, u.user_id, u.login, u.display_name, this.now() + days * 86400000,

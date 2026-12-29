@@ -96,6 +96,8 @@ test('erasing somebody erases the mark of their stocking', () => {
   assert.equal(L.stocking('111'), STOCKING.points);
   L.forget('111');
   assert.equal(db.all("SELECT k FROM kv WHERE k LIKE '%111%'").length, 0);
+  L.touch(ann);
+  assert.equal(L.stocking('111'), 0, 'one stocking each, also for who erased everything');
   L.optOut('111');
   assert.equal(L.activity([{ ...ann, kind: 'chat' }], true), 0, 'opted out: no stocking either');
 });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { Ledger, cleanUser } from '../src/ledger.js';
+import { HAD, Ledger, SESSIONS, cleanUser } from '../src/ledger.js';
 import { EARN, REWARDS } from '../src/rewards.js';
 
 function fresh() {
@@ -125,4 +125,35 @@ test('sessions expire', () => {
   assert.equal(L.session('h').login, 'ann');
   clock.tick(86_400_001);
   assert.equal(L.session('h'), null);
+});
+
+test('erasing yourself and coming back is no second welcome, for 90 days', () => {
+  const { L, clock } = fresh();
+  L.touch(ann);
+  for (let i = 0; i < 3; i++) {
+    if (i % 2) { L.optOut('111'); L.optIn('111'); } else L.forget('111');
+    L.activity([{ ...ann, kind: 'chat' }, { ...ann, kind: 'present' }], true);
+    assert.equal(L.viewer('111').points, 0, 'and no points for coming back quickly');
+  }
+  L.touch(bob);
+  assert.equal(L.viewer('222').points, EARN.welcome);
+  L.forget('111');
+  assert.equal(L.due(), clock.now() + HAD);
+  clock.tick(HAD);
+  L.sweep();
+  assert.equal(L.due(), null, 'the note is gone');
+  assert.equal(L.touch(ann).points, EARN.welcome);
+});
+
+test('a reward that is only a word JavaScript knows is no reward', () => {
+  const { L } = fresh();
+  for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) assert.equal(L.redeem(ann, id, 1, { live: true }).error, 'unknown_reward');
+});
+
+test('one viewer keeps ten logins open, the newest', () => {
+  const { L, clock } = fresh();
+  for (let i = 0; i < SESSIONS + 3; i++) { L.saveSession(`h${i}`, ann); clock.tick(1); }
+  L.saveSession('bob', bob);
+  assert.equal(L.db.one('SELECT COUNT(*) AS n FROM sessions').n, SESSIONS + 1);
+  assert.ok(!L.session('h2') && L.session('h3') && L.session('bob'));
 });

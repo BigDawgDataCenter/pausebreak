@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { BODY, door, group, readBody, visitor } from '../src/door.js';
+import { BODY, door, group, makeRoom, readBody, visitor } from '../src/door.js';
 import { Ledger } from '../src/ledger.js';
 
 const from = (ip, path = '/api/status', init = {}) => new Request(`https://desk.test${path}`, { ...init, headers: { 'cf-connecting-ip': ip, ...init.headers } });
@@ -20,7 +20,7 @@ test('too many calls from one address stop at the door, and the staff counts apa
   assert.equal(r.status, 429);
   assert.ok(await door(from('203.0.113.9', '/api/bot/activity'), env) instanceof Request);
   assert.deepEqual(seen, ['open:203.0.113.9', 'staff:203.0.113.9']);
-  assert.deepEqual(['/auth/login', '/ws/overlay', '/ws/bot', '/api/crowd', '/api/rewards'].map(group), ['slow', 'slow', 'staff', 'staff', 'open']);
+  assert.deepEqual(['/auth/login', '/ws/overlay', '/ws/bot', '/api/crowd', '/api/rewards', '/api/docket/back'].map(group), ['slow', 'slow', 'staff', 'staff', 'open', 'docket']);
   assert.ok(await door(from('1.2.3.4'), { OPEN_LIMIT: { limit: async () => { throw new Error('down'); } } }) instanceof Request);
 });
 
@@ -45,4 +45,8 @@ test('unfinished logins go after ten minutes and never pile up', () => {
   l.sweepLogins(5, 600000);
   assert.deepEqual(db.all("SELECT k FROM kv WHERE k LIKE 'oauth:%' ORDER BY k").map((r) => r.k), ['oauth:16', 'oauth:17', 'oauth:18', 'oauth:19']);
   assert.equal(l.get('paused'), true);
+});
+
+test('a full house makes room at the address that has the most open, never at OBS', () => {
+  assert.equal(makeRoom([['overlay', 'a:obs'], ['overlay', 'a:x'], ['overlay', 'a:y'], ['overlay', 'a:x']]), 1);
 });
