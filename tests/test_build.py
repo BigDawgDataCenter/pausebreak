@@ -384,7 +384,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("8 SERVICES · ALL RECURRING", mug)
         self.assertIn('href="/#blocks">Pick a show</a>', missing)
         self.assertIn("ASSIGNED TO: NOBODY", missing)
-        self.assertIn("No signal. Even the backup feed needs internet.", home)
+        self.assertIn("We got the part where you pressed Play. Try the Watch on YouTube link.", home)
         self.assertIn("Try again", home)
         self.assertIn("html:not([data-js]) .needs-js", css)
         self.assertIn("html[data-js] .archive.is-collapsed tr.is-extra", css)
@@ -506,6 +506,71 @@ class BuildTest(unittest.TestCase):
                 if not target.exists():
                     missing.append(f"{css.relative_to(out)} -> {ref}")
         self.assertEqual(missing, [])
+
+    def test_quiet_moments_copy_and_rules(self):
+        out = self.built()
+        home = (out / "index.html").read_text(encoding="utf-8")
+        live = (out / "live" / "index.html").read_text(encoding="utf-8")
+        missing = (out / "404.html").read_text(encoding="utf-8")
+        overlay = (out / "overlay" / "index.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        site_js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        live_js = (out / "assets" / "js" / "live.js").read_text(encoding="utf-8")
+
+        # 1. Live, off the air (reserved in layout, gated on state === 'off' and !nearListedShow)
+        self.assertIn("Off air. Please don't stand by on our account.", live)
+        self.assertIn("data-pgm-quiet", live)
+        self.assertIn("nearListedShow", live_js)
+        self.assertIn("state === 'off' && !nearListedShow(now)", live_js)
+        self.assertIn(".pgm__quiet", css)
+
+        # 2. Schedule really empty ("soon" rows do not count as dated)
+        self.assertIn("We have a time zone. That's as far as we got.", site_js)
+        empty_site = build.Site("t3st")
+        empty_site.board = [{"where": "Twitch", "href": "twitch", "title": "More soon"}]
+        self.assertFalse(empty_site.has_dated_board())
+        vals = empty_site.values({"path": "/"})
+        self.assertEqual(vals["HOME_BOARD_LINE"], "We have a time zone. That's as far as we got.")
+        self.assertEqual(vals["LIVE_BOARD_LINE"], "We have a time zone. That's as far as we got.")
+
+        # 3. TV no-picture screen names the real Watch link
+        self.assertIn("We got the part where you pressed Play. Try the Watch on YouTube link.", home)
+        self.assertIn(">Watch on YouTube<", home)
+
+        # 4. Missing page keeps ticket line and both buttons
+        self.assertIn("<h1>Page missing.</h1>", missing)
+        self.assertIn("<p>There's a clean rectangle in the dust where it goes.</p>", missing)
+        self.assertIn("INC-404 · STATUS: NOT FOUND · ASSIGNED TO: NOBODY", missing)
+        self.assertIn('href="/#blocks">Pick a show</a>', missing)
+        self.assertIn('href="/mug-network/">The Mug Network</a>', missing)
+
+        # 5. Very end of home page only
+        self.assertIn("That's it. The rest is floor.", home)
+        self.assertNotIn("That's it. The rest is floor.", live)
+        self.assertNotIn("That's it. The rest is floor.", missing)
+        self.assertNotIn("That's it. The rest is floor.", overlay)
+
+        # 6. Big key lines (in memory only, no storage, announced once via #announce)
+        for line in (
+            "So that's what it does.",
+            "And that's how you put it back.",
+            "I'll get a pencil.",
+            "I like the fifth one. It goes across the other four.",
+            "Ten. I'm just counting the slashes now.",
+            "You can rest your hand. I'll rest mine.",
+            "I'll turn the paper over.",
+            "A hundred. I put us both down for the shift.",
+        ):
+            self.assertIn(line, site_js)
+        for call in ("localStorage", "sessionStorage", "document.cookie"):
+            self.assertNotIn(call, site_js)
+        self.assertIn('id="day-quiet" aria-hidden="true"', home)
+        self.assertIn('id="night-quiet" aria-hidden="true"', home)
+        self.assertIn(".quiet-note", css)
+
+        # 7. 4:00 to 4:59 AM Eastern on the night page
+        self.assertIn("It's four. The chair without the squeak is yours.", site_js)
+        self.assertIn("et(now).h === 4", site_js)
 
 
 if __name__ == "__main__":

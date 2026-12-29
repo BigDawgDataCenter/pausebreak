@@ -60,6 +60,7 @@ hero: home
 {{GUIDE}}
         </div>
         <p class="hero__resume needs-js" id="hero-resume"></p>
+        <p class="quiet-note needs-js" id="night-quiet" aria-hidden="true"></p>
       </div>
       <div class="hero__cart">
         <div class="cart">
@@ -90,6 +91,7 @@ hero: home
           <span class="sr-only">Press Pause/Break</span>
         </button>
         <p class="key__hint" id="key-hint">Do not press. (Press it.)<small>Or wait. It presses itself at 6 PM ET.</small></p>
+        <p class="quiet-note quiet-note--day needs-js" id="day-quiet" aria-hidden="true"></p>
       </div>
     </div>
   </section>
@@ -99,7 +101,7 @@ hero: home
       <div class="stack">
         <p class="label">MAINTENANCE WINDOW · ALL EASTERN</p>
         <h2 id="schedule-title">The schedule</h2>
-        <p data-board-line>This week's board. The Mug Network posts each show as soon as it is finished, so a late one still belongs to its night.</p>
+        <p data-board-line>{{HOME_BOARD_LINE}}</p>
         <ul class="lineup">
 {{LINEUP}}
         </ul>

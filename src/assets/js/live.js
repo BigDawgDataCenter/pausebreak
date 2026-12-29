@@ -28,6 +28,7 @@
   const onCard = $('[data-slate="on"]');
   const powerBtn = $('[data-power]');
   const statusEl = $('[data-pgm-status]');
+  const quietEl = $('[data-pgm-quiet]');
   const labelEl = $('[data-pgm-label]');
   const stripEl = $('[data-live-text]');
   const titleEl = $('[data-live-title]');
@@ -76,6 +77,18 @@
       }
     }
     return best;
+  }
+  function nearListedShow(now) {
+    for (const item of LIVE.board || []) {
+      const [h, mi] = item.time.split(':').map(Number);
+      for (let date = item.from; date <= item.to; date = addDays(date, 1)) {
+        const [y, mo, d] = date.split('-').map(Number);
+        const at = utcFor(y, mo, d, h, mi);
+        const end = at + item.minutes * 60000;
+        if (now >= at - 3600000 && now < end) return true;
+      }
+    }
+    return false;
   }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -195,6 +208,12 @@
     else if (state === 'off') setText(statusEl, `OFF AIR · NEXT: ${upTitle.toUpperCase()}`);
     else if (state === 'unknown') setText(statusEl, 'The signal check is down. Twitch always knows.');
     else setText(statusEl, 'Checking the signal…');
+
+    if (quietEl) {
+      const showQuiet = state === 'off' && !nearListedShow(now);
+      quietEl.classList.toggle('is-on', showQuiet);
+      quietEl.setAttribute('aria-hidden', showQuiet ? 'false' : 'true');
+    }
 
     const follow = $('[data-follow]');
     const tuneLabel = $('[data-tune-label]');
