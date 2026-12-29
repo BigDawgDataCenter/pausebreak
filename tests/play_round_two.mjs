@@ -12,7 +12,8 @@ const chrome = spawn(CHROME, [
 ], { stdio: 'ignore' });
 
 async function waitPort() {
-  for (let i = 0; i < 50; i++) {
+  // A cold machine can need well over six seconds for Chrome's first start.
+  for (const until = Date.now() + 45000; Date.now() < until && chrome.exitCode === null;) {
     try { const r = await fetch(`http://127.0.0.1:${PORT}/json/version`); if (r.ok) return; } catch {}
     await sleep(120);
   }

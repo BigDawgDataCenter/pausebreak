@@ -67,7 +67,10 @@ csp: live
             </div>
           </div>
           <div class="pgm__info">
-            <p class="pgm__status" data-pgm-status><span class="no-js">Live status needs JavaScript. Twitch always knows.</span><span class="needs-js">Checking the signal…</span></p>
+            <div class="pgm__state">
+              <p class="pgm__status" data-pgm-status><span class="no-js">Live status needs JavaScript. Twitch always knows.</span><span class="needs-js">Checking the signal…</span></p>
+              <p class="pgm__quiet" data-pgm-quiet aria-hidden="true">Off air. Please don't stand by on our account.</p>
+            </div>
             <div class="btn-row">
               <button class="btn btn--line" type="button" data-power hidden>Power off the player</button>
               <a class="btn btn--go" href="{{TWITCH}}" data-follow>Follow on Twitch</a>
@@ -118,7 +121,7 @@ csp: live
         <h2 id="schedule-title">Schedule</h2>
         <p class="label">THIS WEEK · ALL EASTERN</p>
       </div>
-      <p class="rundown__line" data-board-line>Twitch nights start at 8 PM Eastern. The Mug Network posts on YouTube at 6 PM Eastern, each show as soon as it is finished. Follow on Twitch and it pings you when we start.</p>
+      <p class="rundown__line" data-board-line>{{LIVE_BOARD_LINE}}</p>
       <ol class="sched">
 {{SCHEDULE}}
       </ol>

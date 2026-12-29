@@ -338,6 +338,19 @@
   let busy = false;
   let lastClock = clockMode(Date.now());
   let lastMinute = -1;
+  // Counted while the page is open, nothing stored.
+  const KEY_LINES = {
+    1: "So that's what it does.",
+    2: "And that's how you put it back.",
+    3: "I'll get a pencil.",
+    5: "I like the fifth one. It goes across the other four.",
+    10: "Ten. I'm just counting the slashes now.",
+    50: "You can rest your hand. I'll rest mine.",
+    51: "I'll turn the paper over.",
+    100: "A hundred. I put us both down for the shift.",
+  };
+  const FOUR_LINE = "It's four. The chair without the squeak is yours.";
+  let keyPresses = 0;
   const themeMeta = $('meta[name="theme-color"]');
   const isForced = (now) => mode !== clockMode(now);
 
@@ -430,6 +443,13 @@
       resume.replaceChildren(...(forced
         ? ['You paused the data center by hand. ', btn, '.']
         : [`The servers come back at ${ENDS_AT}. Or `, btn, '.']));
+    }
+    const nightQuiet = $('#night-quiet');
+    if (nightQuiet) {
+      const four = et(now).h === 4;
+      setText(nightQuiet, four ? FOUR_LINE : '');
+      nightQuiet.classList.toggle('is-on', four);
+      nightQuiet.setAttribute('aria-hidden', four ? 'false' : 'true');
     }
     setText('#strip-night-state', forced ? 'ALL SERVERS PAUSED BY HAND' : `ALL SERVERS PAUSED SINCE ${AIR_AT_LONG}`);
     setText('#strip-night-feed', forced ? 'CARTOONS: EARLY' : g.fresh ? 'CARTOONS: ON AIR' : 'CARTOONS: RERUNS');
@@ -553,7 +573,7 @@
       fillSchedShows(row, item);
     }
     if (DATED.every((item) => boardState(item, now) === 'done')) {
-      setText('[data-board-line]', 'That was the last board. The next one goes up here first.');
+      setText('[data-board-line]', "We have a time zone. That's as far as we got.");
     }
   }
   /* the rack: a block is on air, new tonight, next on at some hour, or it has nothing on the board */
@@ -752,24 +772,38 @@
     busy = true;
     const byHand = !opts.auto;
     const toNight = target === 'night';
+    let keyLine = '';
+    if (byHand && PAGE === 'home') {
+      keyPresses += 1;
+      keyLine = KEY_LINES[keyPresses] || '';
+    }
+    // Under the headline, where the eye lands after a press. It changes together with the page, so nothing jumps.
+    const swapWithLine = () => {
+      swap(target, byHand);
+      for (const el of $$('[data-key-line]')) {
+        el.textContent = keyLine;
+        el.hidden = !keyLine;
+      }
+    };
     try {
       if (!crt || reduceMotion.matches || typeof crt.animate !== 'function') {
         if (crt && crtEls.fade.animate) await fadeOut();
-        swap(target, byHand);
+        swapWithLine();
         if (crt && crtEls.fade.animate) await fadeIn();
       } else {
         if (toNight && mode === 'day' && PAGE === 'home') await pressKey();
         await crtOff();
-        swap(target, byHand);
+        swapWithLine();
         await crtOn(toNight ? 'CH 01  BACKUP FEED' : 'CH 00  STATUS PAGE');
       }
     } finally {
       busy = false;
       render(Date.now());
     }
-    announce(toNight
+    const base = toNight
       ? 'Pause Break pressed. The servers are on break and the cartoons are on.'
-      : 'The servers are back. Everything is working, suspiciously well.');
+      : 'The servers are back. Everything is working, suspiciously well.';
+    announce(keyLine ? `${base} ${keyLine}` : base);
     if (byHand) {
       const title = $(toNight ? '#night-title' : '#day-title') || $('h1');
       if (title) title.focus({ preventScroll: true });

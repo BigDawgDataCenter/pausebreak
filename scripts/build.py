@@ -494,6 +494,23 @@ class Site:
         """The next Twitch night. live.js checks it again every minute."""
         return self._coming(lambda item: item["where"] == "Twitch")
 
+    def has_dated_board(self) -> bool:
+        """Whether any dated row on the board is still left as of this build. 'Soon' rows don't count."""
+        night = self._night_date(self.now)
+        for item in self.board:
+            if not item.get("from"):
+                continue
+            last = date.fromisoformat(item["to"])
+            if item["where"] != "Twitch":
+                if night <= last:
+                    return True
+            else:
+                h, m = map(int, item["time"].split(":"))
+                end = datetime(last.year, last.month, last.day, h, m, tzinfo=self.tz) + timedelta(minutes=int(item.get("minutes") or 0))
+                if self.now < end:
+                    return True
+        return False
+
     @staticmethod
     def length_text(minutes: int) -> str:
         """live.js writes it the same way."""
@@ -825,6 +842,17 @@ class Site:
             "STATION_LOG": self.station_log(),
             "VTR_MONITOR": self.vtr_monitor(),
             "IMG_TESTCARD_KEY": self.img("key-up", "testcard__key", ""),
+            "HOME_FLOOR": '  <p class="wrap foot__floor">That\'s it. The rest is floor.</p>\n' if meta.get("path") == "/" else "",
+            "HOME_BOARD_LINE": (
+                "This week's board. The Mug Network posts each show as soon as it is finished, so a late one still belongs to its night."
+                if self.has_dated_board()
+                else "We have a time zone. That's as far as we got."
+            ),
+            "LIVE_BOARD_LINE": (
+                "Twitch nights start at 8 PM Eastern. The Mug Network posts on YouTube at 6 PM Eastern, each show as soon as it is finished. Follow on Twitch and it pings you when we start."
+                if self.has_dated_board()
+                else "We have a time zone. That's as far as we got."
+            ),
         }
 
     def render(self, path: Path) -> str:

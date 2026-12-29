@@ -257,6 +257,13 @@ button.guide__row, a.guide__row { cursor: pointer; text-decoration: none; }
 .guide__ep { grid-column: 2 / -1; font-size: 21px; color: var(--muted); min-width: 0; }
 .guide__play { display: inline-block; width: 0; height: 0; border-left: 11px solid #6dffa8; border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-left: 6px; vertical-align: 2px; }
 .hero__resume { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.quiet-note {
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: var(--muted);
+  min-height: 2.9em; visibility: hidden; opacity: 0; transition: opacity .2s ease;
+}
+.key-line { font-family: var(--font-mono); font-size: 16px; line-height: 1.45; }
+.key-line[hidden] { display: none; }
+.quiet-note.is-on { visibility: visible; opacity: 1; }
 .linklike { display: inline-flex; align-items: center; min-height: 44px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 @media (hover: hover) { .linklike:hover { color: var(--ink); } }
 
@@ -357,6 +364,7 @@ html[data-season="christmas"] .notices { grid-template-columns: repeat(auto-fit,
 .foot__about { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.55; color: var(--ink-2); max-width: 620px; }
 .foot__about .brand { font-size: 20px; }
 .foot__small { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.foot__floor { font-family: var(--font-mono); font-size: 12px; color: var(--muted); padding-bottom: 24px; }
 .foot__links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-family: var(--font-mono); font-size: 14px; }
 .foot__links a { text-decoration: none; }
 @media (hover: hover) { .foot__links a:hover { text-decoration: underline; } }
@@ -810,7 +818,13 @@ body[data-live="on"] .testcard { filter: saturate(0.4) brightness(0.35); }
 .oncard__game:empty { display: none; }
 
 .pgm__info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.pgm__state { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pgm__status { font-family: var(--font-mono); font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pgm__quiet {
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: var(--muted);
+  visibility: hidden; opacity: 0; transition: opacity .2s ease;
+}
+.pgm__quiet.is-on { visibility: visible; opacity: 1; }
 body[data-live="on"] .pgm__status { color: #ff8a78; }
 .pgm .btn { min-height: 48px; padding: 0 20px; font-size: 16px; }
 
