@@ -6,6 +6,8 @@
 .ar-tips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
 .ar-tips li { padding-left: 18px; border-left: 4px solid var(--red); color: var(--ink-2); line-height: 1.5; }
 .ar-tips b { color: var(--ink); }
+.ar-play { margin: 4px 0 0; }
+.ar-play a { color: var(--ink); }
 
 /* Barb looks over the top of the slip */
 .ar-stand { position: relative; padding-top: 132px; }

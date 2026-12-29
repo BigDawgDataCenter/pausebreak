@@ -618,7 +618,7 @@ html[data-mode="day"] .roll { display: none; }
   .hero__logo, .day-hero__logo { margin-left: -4px; }
   .lede { font-size: 16px; }
   .kicker { font-size: 11px; letter-spacing: 0.1em; }
-  .btn-row .btn { flex: 1 1 100%; }
+  .btn-row .btn { flex: 1 1 100%; text-align: center; }
   #tonight .btn-row .btn--line { flex: 1 1 0; padding: 0 8px; }
   .guide { font-size: 22px; padding: 6px; }
   .guide__row { grid-template-columns: 64px minmax(0, 1fr); padding: 8px 10px; }

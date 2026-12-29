@@ -1,0 +1,536 @@
+{
+ "q-straw": {
+  "file": "q-straw.mp3",
+  "seconds": 1.96,
+  "who": "barb",
+  "text": "How many holes does a straw have?"
+ },
+ "r-straw": {
+  "file": "r-straw.mp3",
+  "seconds": 2.56,
+  "who": "barb",
+  "text": "Math says one. Your mouth says two."
+ },
+ "q-cart": {
+  "file": "q-cart.mp3",
+  "seconds": 2.29,
+  "who": "barb",
+  "text": "Do you have to walk the shopping cart back?"
+ },
+ "r-cart": {
+  "file": "r-cart.mp3",
+  "seconds": 4.97,
+  "who": "barb",
+  "text": "Put it back when you can. When you can't, somebody else will. Be the somebody else."
+ },
+ "q-ship": {
+  "file": "q-ship.mp3",
+  "seconds": 3.15,
+  "who": "barb",
+  "text": "You replaced every plank. Is it still the same ship?"
+ },
+ "r-ship": {
+  "file": "r-ship.mp3",
+  "seconds": 3.26,
+  "who": "barb",
+  "text": "Same ship, as long as somebody at the dock still knows it."
+ },
+ "q-cup": {
+  "file": "q-cup.mp3",
+  "seconds": 3.75,
+  "who": "barb",
+  "text": "Your cat pushes your cup off the table. Rude, or science?"
+ },
+ "r-cup": {
+  "file": "r-cup.mp3",
+  "seconds": 2.64,
+  "who": "barb",
+  "text": "Move the tea. Then go play with your cat."
+ },
+ "q-dog-bed": {
+  "file": "q-dog-bed.mp3",
+  "seconds": 1.72,
+  "who": "barb",
+  "text": "Should the dog sleep in your bed?"
+ },
+ "r-dog-bed": {
+  "file": "r-dog-bed.mp3",
+  "seconds": 4.61,
+  "who": "barb",
+  "text": "Your bed, your dog, your house. Just agree on it before anybody is horizontal."
+ },
+ "q-do-they-know": {
+  "file": "q-do-they-know.mp3",
+  "seconds": 1.71,
+  "who": "barb",
+  "text": "Do our pets know we love them?"
+ },
+ "r-do-they-know": {
+  "file": "r-do-they-know.mp3",
+  "seconds": 3.92,
+  "who": "barb",
+  "text": "You can't prove it, and they can't say it. Go sit on the rug with them."
+ },
+ "q-toast": {
+  "file": "q-toast.mp3",
+  "seconds": 2.03,
+  "who": "barb",
+  "text": "Is it toast if it didn't turn brown?"
+ },
+ "r-toast": {
+  "file": "r-toast.mp3",
+  "seconds": 2.46,
+  "who": "barb",
+  "text": "Send it back down. Stay with it."
+ },
+ "q-hide-and-seek": {
+  "file": "q-hide-and-seek.mp3",
+  "seconds": 1.69,
+  "who": "barb",
+  "text": "Can you move in hide-and-seek?"
+ },
+ "r-hide-and-seek": {
+  "file": "r-hide-and-seek.mp3",
+  "seconds": 3.16,
+  "who": "barb",
+  "text": "One move. I'm checking that hamper twice, tops."
+ },
+ "q-syrup": {
+  "file": "q-syrup.mp3",
+  "seconds": 1.77,
+  "who": "barb",
+  "text": "Can the syrup touch the eggs?"
+ },
+ "r-syrup": {
+  "file": "r-syrup.mp3",
+  "seconds": 2.54,
+  "who": "barb",
+  "text": "Pass the syrup. I'll do my own pouring."
+ },
+ "q-backyard": {
+  "file": "q-backyard.mp3",
+  "seconds": 2.21,
+  "who": "barb",
+  "text": "Is it still camping in your own backyard?"
+ },
+ "r-backyard": {
+  "file": "r-backyard.mp3",
+  "seconds": 3.16,
+  "who": "barb",
+  "text": "It counts. Whatever's sniffing the tent thinks so too."
+ },
+ "q-front-seat": {
+  "file": "q-front-seat.mp3",
+  "seconds": 2.3,
+  "who": "barb",
+  "text": "Is the front seat still yours coming back?"
+ },
+ "r-front-seat": {
+  "file": "r-front-seat.mp3",
+  "seconds": 3.27,
+  "who": "barb",
+  "text": "Switch. I want a second opinion on those mountains."
+ },
+ "q-brownie": {
+  "file": "q-brownie.mp3",
+  "seconds": 2.34,
+  "who": "barb",
+  "text": "Is a corner brownie better than a middle one?"
+ },
+ "r-brownie": {
+  "file": "r-brownie.mp3",
+  "seconds": 2.26,
+  "who": "barb",
+  "text": "Take a corner. I brought a spoon."
+ },
+ "q-birthday-song": {
+  "file": "q-birthday-song.mp3",
+  "seconds": 1.9,
+  "who": "barb",
+  "text": "Should the birthday kid sing along?"
+ },
+ "r-birthday-song": {
+  "file": "r-birthday-song.mp3",
+  "seconds": 2.64,
+  "who": "barb",
+  "text": "Sit between the grandmas. Trust me."
+ },
+ "q-best-bite": {
+  "file": "q-best-bite.mp3",
+  "seconds": 2.08,
+  "who": "barb",
+  "text": "Do you save the best bite for last?"
+ },
+ "r-best-bite": {
+  "file": "r-best-bite.mp3",
+  "seconds": 2.77,
+  "who": "barb",
+  "text": "Eat the fry. The cinnamon roll can wait."
+ },
+ "q-tag-back": {
+  "file": "q-tag-back.mp3",
+  "seconds": 2.13,
+  "who": "barb",
+  "text": "Can you tag somebody back right away?"
+ },
+ "r-tag-back": {
+  "file": "r-tag-back.mp3",
+  "seconds": 2.76,
+  "who": "barb",
+  "text": "Give him three steps. He has to take them."
+ },
+ "q-puzzle-piece": {
+  "file": "q-puzzle-piece.mp3",
+  "seconds": 2.62,
+  "who": "barb",
+  "text": "Do you save somebody the last puzzle piece?"
+ },
+ "r-puzzle-piece": {
+  "file": "r-puzzle-piece.mp3",
+  "seconds": 3.07,
+  "who": "barb",
+  "text": "Save her the last piece of moon. You did the ocean."
+ },
+ "q-last-cookie": {
+  "file": "q-last-cookie.mp3",
+  "seconds": 1.97,
+  "who": "barb",
+  "text": "Is it polite to leave one cookie?"
+ },
+ "r-last-cookie": {
+  "file": "r-last-cookie.mp3",
+  "seconds": 2.52,
+  "who": "barb",
+  "text": "Leave one for the cook. Then go home."
+ },
+ "q-rematch": {
+  "file": "q-rematch.mp3",
+  "seconds": 1.87,
+  "who": "barb",
+  "text": "Does the winner owe you a rematch?"
+ },
+ "r-rematch": {
+  "file": "r-rematch.mp3",
+  "seconds": 3.09,
+  "who": "barb",
+  "text": "Rematch tomorrow. Let the winner sleep in the crown."
+ },
+ "q-cake-mix": {
+  "file": "q-cake-mix.mp3",
+  "seconds": 1.85,
+  "who": "barb",
+  "text": "Is a cake from a mix homemade?"
+ },
+ "r-cake-mix": {
+  "file": "r-cake-mix.mp3",
+  "seconds": 3.01,
+  "who": "barb",
+  "text": "Homemade. The box didn't write DAD in icing."
+ },
+ "q-presents": {
+  "file": "q-presents.mp3",
+  "seconds": 2.79,
+  "who": "barb",
+  "text": "Do you open presents while everybody watches?"
+ },
+ "r-presents": {
+  "file": "r-presents.mp3",
+  "seconds": 1.95,
+  "who": "barb",
+  "text": "Open it with the one who wrapped it."
+ },
+ "q-tell-mom": {
+  "file": "q-tell-mom.mp3",
+  "seconds": 2.25,
+  "who": "barb",
+  "text": "Is it still a secret if you tell Mom?"
+ },
+ "r-tell-mom": {
+  "file": "r-tell-mom.mp3",
+  "seconds": 2.53,
+  "who": "barb",
+  "text": "Mothers count as people. I checked."
+ },
+ "q-pasghetti": {
+  "file": "q-pasghetti.mp3",
+  "seconds": 2.2,
+  "who": "barb",
+  "text": "Do you correct a kid who says \"pasghetti\"?"
+ },
+ "r-pasghetti": {
+  "file": "r-pasghetti.mp3",
+  "seconds": 2.27,
+  "who": "barb",
+  "text": "Teach him both. One's for home."
+ },
+ "q-dibs": {
+  "file": "q-dibs.mp3",
+  "seconds": 2.06,
+  "who": "barb",
+  "text": "Can you call dibs for somebody else?"
+ },
+ "r-dibs": {
+  "file": "r-dibs.mp3",
+  "seconds": 3.31,
+  "who": "barb",
+  "text": "Save her a seat. The sweaters on the swings can stand."
+ },
+ "q-pinky": {
+  "file": "q-pinky.mp3",
+  "seconds": 2.42,
+  "who": "barb",
+  "text": "Is a pinky promise stronger than a promise?"
+ },
+ "r-pinky": {
+  "file": "r-pinky.mp3",
+  "seconds": 2.75,
+  "who": "barb",
+  "text": "Same promise. Give her your pinky anyway."
+ },
+ "q-sorry": {
+  "file": "q-sorry.mp3",
+  "seconds": 2.66,
+  "who": "barb",
+  "text": "Does \"sorry\" count if somebody made you say it?"
+ },
+ "r-sorry": {
+  "file": "r-sorry.mp3",
+  "seconds": 2.42,
+  "who": "barb",
+  "text": "It's a start. Now look at the kid."
+ },
+ "q-good-plates": {
+  "file": "q-good-plates.mp3",
+  "seconds": 2.18,
+  "who": "barb",
+  "text": "Do you save the good plates for company?"
+ },
+ "r-good-plates": {
+  "file": "r-good-plates.mp3",
+  "seconds": 2.4,
+  "who": "barb",
+  "text": "Get the plates. Company lives here."
+ },
+ "q-old-bedroom": {
+  "file": "q-old-bedroom.mp3",
+  "seconds": 1.97,
+  "who": "barb",
+  "text": "Is your old bedroom still yours?"
+ },
+ "r-old-bedroom": {
+  "file": "r-old-bedroom.mp3",
+  "seconds": 2.21,
+  "who": "barb",
+  "text": "You can call it yours. Knock."
+ },
+ "q-same-story": {
+  "file": "q-same-story.mp3",
+  "seconds": 2.7,
+  "who": "barb",
+  "text": "Do you tell somebody you've heard the story before?"
+ },
+ "r-same-story": {
+  "file": "r-same-story.mp3",
+  "seconds": 2.6,
+  "who": "barb",
+  "text": "Let him tell it. I want this year's fish."
+ },
+ "q-postcard": {
+  "file": "q-postcard.mp3",
+  "seconds": 2.14,
+  "who": "barb",
+  "text": "Do you mail the postcard once you're home?"
+ },
+ "r-postcard": {
+  "file": "r-postcard.mp3",
+  "seconds": 2.74,
+  "who": "barb",
+  "text": "Tell me how the gull got in. Then mail it."
+ },
+ "q-first-steps": {
+  "file": "q-first-steps.mp3",
+  "seconds": 1.92,
+  "who": "barb",
+  "text": "Do you film your kid's first steps?"
+ },
+ "r-first-steps": {
+  "file": "r-first-steps.mp3",
+  "seconds": 2.86,
+  "who": "barb",
+  "text": "Somebody else get the phone. Open your arms."
+ },
+ "q-birthday-card": {
+  "file": "q-birthday-card.mp3",
+  "seconds": 2.67,
+  "who": "barb",
+  "text": "Can you throw away a handmade birthday card?"
+ },
+ "r-birthday-card": {
+  "file": "r-birthday-card.mp3",
+  "seconds": 2.49,
+  "who": "barb",
+  "text": "Keep the one marked KEEP. He asked."
+ },
+ "q-empty-house": {
+  "file": "q-empty-house.mp3",
+  "seconds": 2.19,
+  "who": "barb",
+  "text": "Do you say goodbye to an empty house?"
+ },
+ "r-empty-house": {
+  "file": "r-empty-house.mp3",
+  "seconds": 1.96,
+  "who": "barb",
+  "text": "Go ahead. I'll wait in the car."
+ },
+ "q-long-way": {
+  "file": "q-long-way.mp3",
+  "seconds": 1.79,
+  "who": "barb",
+  "text": "Do you take the long way home?"
+ },
+ "r-long-way": {
+  "file": "r-long-way.mp3",
+  "seconds": 2.86,
+  "who": "barb",
+  "text": "Once around the block. Turn the radio off."
+ },
+ "limp-1": {
+  "file": "limp-1.mp3",
+  "seconds": 2.4,
+  "who": "barb",
+  "text": "True. I have that on a tea towel."
+ },
+ "limp-2": {
+  "file": "limp-2.mp3",
+  "seconds": 2.35,
+  "who": "barb",
+  "text": "That's the headline. Where's the story?"
+ },
+ "limp-3": {
+  "file": "limp-3.mp3",
+  "seconds": 2.7,
+  "who": "barb",
+  "text": "You got a nod. I wanted the fork to stop."
+ },
+ "limp-4": {
+  "file": "limp-4.mp3",
+  "seconds": 1.85,
+  "who": "barb",
+  "text": "I'll file that under \"Well, yes.\""
+ },
+ "limp-5": {
+  "file": "limp-5.mp3",
+  "seconds": 2.56,
+  "who": "barb",
+  "text": "That'll do for the minutes. We have seconds."
+ },
+ "limp-6": {
+  "file": "limp-6.mp3",
+  "seconds": 2.67,
+  "who": "barb",
+  "text": "Correct. I'm still on my side of the table."
+ },
+ "limp-7": {
+  "file": "limp-7.mp3",
+  "seconds": 2.6,
+  "who": "barb",
+  "text": "I'd read that on the air. After the weather."
+ },
+ "limp-8": {
+  "file": "limp-8.mp3",
+  "seconds": 1.8,
+  "who": "barb",
+  "text": "That's where I'd start the interview."
+ },
+ "limp-9": {
+  "file": "limp-9.mp3",
+  "seconds": 2.24,
+  "who": "barb",
+  "text": "I'll allow it. I can't award it."
+ },
+ "limp-10": {
+  "file": "limp-10.mp3",
+  "seconds": 2.91,
+  "who": "barb",
+  "text": "I hear the words. I can't quite hear the person."
+ },
+ "here-1": {
+  "file": "here-1.mp3",
+  "seconds": 2.0,
+  "who": "strawman",
+  "text": "Here! I knew you'd recognize me."
+ },
+ "here-2": {
+  "file": "here-2.mp3",
+  "seconds": 2.48,
+  "who": "strawman",
+  "text": "Present! Wait till I tell the crows."
+ },
+ "here-3": {
+  "file": "here-3.mp3",
+  "seconds": 2.1,
+  "who": "strawman",
+  "text": "Here! That's me down to the last stalk."
+ },
+ "here-4": {
+  "file": "here-4.mp3",
+  "seconds": 1.83,
+  "who": "strawman",
+  "text": "Here! Is my hat on straight?"
+ },
+ "here-5": {
+  "file": "here-5.mp3",
+  "seconds": 2.42,
+  "who": "strawman",
+  "text": "Present! I came as soon as I rustled."
+ },
+ "here-6": {
+  "file": "here-6.mp3",
+  "seconds": 1.94,
+  "who": "strawman",
+  "text": "Here! Oh, I do love roll call."
+ },
+ "here-7": {
+  "file": "here-7.mp3",
+  "seconds": 2.47,
+  "who": "strawman",
+  "text": "Present! I saved you a fence post."
+ },
+ "here-8": {
+  "file": "here-8.mp3",
+  "seconds": 1.84,
+  "who": "strawman",
+  "text": "Here! Can you see me waving?"
+ },
+ "verdict-barb": {
+  "file": "verdict-barb.mp3",
+  "seconds": 4.22,
+  "who": "barb",
+  "text": "My chair goes up another inch. Coffee's fresh. You're on in ten."
+ },
+ "verdict-kernel": {
+  "file": "verdict-kernel.mp3",
+  "seconds": 6.13,
+  "who": "kernel",
+  "text": "I filed the ones you missed under \"Next time.\" Shall I open that folder?"
+ },
+ "verdict-clyde": {
+  "file": "verdict-clyde.mp3",
+  "seconds": 5.66,
+  "who": "clyde",
+  "text": "I had you beat till you said that. Hold my jacket. I'm going to help you say it better."
+ },
+ "verdict-zib": {
+  "file": "verdict-zib.mp3",
+  "seconds": 5.54,
+  "who": "zib",
+  "text": "Zib got zero on the first try! How did you get past it? Zib would like to watch again."
+ },
+ "verdict-strawman": {
+  "file": "verdict-strawman.mp3",
+  "seconds": 4.05,
+  "who": "strawman",
+  "text": "Let's go again. This time I'll keep my hand down. Oh. There it goes."
+ }
+}
