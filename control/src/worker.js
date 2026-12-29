@@ -21,11 +21,14 @@ import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 import { Episodes } from './episodes.js';
+import { door, visitor, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
 
 export default {
   async fetch(request, env) {
+    const inside = await door(request, env);
+    if (inside instanceof Response) return inside;
     const stub = env.STATION.get(env.STATION.idFromName('station'));
-    return stub.fetch(request);
+    return stub.fetch(inside);
   },
 };
 
@@ -85,6 +88,7 @@ export class Station extends DurableObject {
     });
     this.salt = randomToken(16); // for the docket's daily limit: new on every start, kept nowhere
     this.liveCache = { at: 0, live: false, title: '', game: '' };
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking us
   }
 
   // Twitch and decapi addresses; the overrides exist only for local tests against a fake Twitch
@@ -250,15 +254,35 @@ export class Station extends DurableObject {
 
   webSocketMessage(ws, message) {
     if (message === 'ping') ws.send('pong');
+    else if (this.ctx.getTags(ws).includes('overlay')) ws.close(1008, 'read only'); // an overlay only listens
   }
   webSocketClose(ws, code) {
     try { ws.close(code, 'bye'); } catch (e) { /* already closed */ }
   }
 
-  socket(request, tag) {
+  // Anybody may open the overlay, so one address gets a few and closes its own oldest with the next. The address is only
+  // kept scrambled, with a salt that is new every day, and only as long as the socket is open.
+  async overlayTags(request) {
+    const day = Math.floor(Date.now() / 86400000);
+    let s = this.ledger.get('door_salt');
+    if (s?.day !== day) this.ledger.set('door_salt', s = { day, salt: randomToken(16) });
+    const mine = `a:${(await sha256(s.salt + visitor(request))).slice(0, 32)}`;
+    const open = this.ctx.getWebSockets(mine);
+    for (const ws of open.slice(0, Math.max(0, open.length - PER_ADDRESS + 1))) {
+      try { ws.close(1013, 'too many from here'); } catch (e) { /* gone */ }
+    }
+    return ['overlay', mine];
+  }
+
+  async socket(request, tag) {
     if (request.headers.get('upgrade') !== 'websocket') return new Response('expected a websocket', { status: 426 });
+    let tags = [tag];
+    if (tag === 'overlay') {
+      tags = await this.overlayTags(request);
+      if (this.ctx.getWebSockets('overlay').length >= OVERLAYS) return new Response('full house', { status: 503 });
+    }
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1], [tag]);
+    this.ctx.acceptWebSocket(pair[1], tags);
     pair[1].send(JSON.stringify({ type: 'hello', role: tag }));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -297,6 +321,7 @@ export class Station extends DurableObject {
     const ret = this.goodReturn(url.searchParams.get('return') || '');
     if (!ret) return new Response('Unknown return page', { status: 400 });
     if (!this.env.TWITCH_CLIENT_ID) return new Response('Twitch login is not set up yet', { status: 503 });
+    this.ledger.sweepLogins(LOGINS, LOGIN_MS);
     const state = randomToken(16);
     // PKCE: the app is a Twitch "Public" client, so there is no client secret anywhere
     const { verifier, challenge } = await pkcePair();
@@ -317,7 +342,7 @@ export class Station extends DurableObject {
     const state = url.searchParams.get('state') || '';
     const saved = /^[0-9a-f]{32}$/.test(state) ? this.ledger.get(`oauth:${state}`) : null;
     if (saved) this.ledger.del(`oauth:${state}`);
-    if (!saved || Date.now() - saved.at > 600000) {
+    if (!saved || Date.now() - saved.at > LOGIN_MS) {
       // a consent screen left open too long: back to the desk with a note instead of a bare error page
       const back = saved?.ret || this.deskUrl;
       if (back) return Response.redirect(`${back}#pb_error=expired`, 302);
@@ -518,7 +543,8 @@ export class Station extends DurableObject {
       }
       return this.json(request, { ok: false, error: 'not_found' }, 404);
     } catch (e) {
-      return this.json(request, { ok: false, error: 'server', detail: String(e && e.message || e).slice(0, 200) }, 500);
+      console.error(p, e && e.stack || e); // for us, in the Worker's log; a stranger only hears that it failed
+      return this.json(request, { ok: false, error: 'server' }, 500);
     }
   }
 }
