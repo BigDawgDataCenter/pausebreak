@@ -384,7 +384,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("8 SERVICES · ALL RECURRING", mug)
         self.assertIn('href="/#blocks">Pick a show</a>', missing)
         self.assertIn("ASSIGNED TO: NOBODY", missing)
-        self.assertIn("We got the part where you pressed Play. Try the Watch on YouTube link.", home)
+        self.assertIn("No signal. Even the backup feed needs internet.", home)
         self.assertIn("Try again", home)
         self.assertIn("html:not([data-js]) .needs-js", css)
         self.assertIn("html[data-js] .archive.is-collapsed tr.is-extra", css)
@@ -533,9 +533,8 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(vals["HOME_BOARD_LINE"], "We have a time zone. That's as far as we got.")
         self.assertEqual(vals["LIVE_BOARD_LINE"], "We have a time zone. That's as far as we got.")
 
-        # 3. TV no-picture screen names the real Watch link
-        self.assertIn("We got the part where you pressed Play. Try the Watch on YouTube link.", home)
-        self.assertIn(">Watch on YouTube<", home)
+        # 3. The TV's no-picture note only shows when the visitor is offline, so it never sends them to YouTube
+        self.assertIn("No signal. Even the backup feed needs internet.", home)
 
         # 4. Missing page keeps ticket line and both buttons
         self.assertIn("<h1>Page missing.</h1>", missing)
@@ -564,7 +563,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn(line, site_js)
         for call in ("localStorage", "sessionStorage", "document.cookie"):
             self.assertNotIn(call, site_js)
-        self.assertIn('id="day-quiet" aria-hidden="true"', home)
+        self.assertEqual(home.count('data-key-line aria-hidden="true" hidden'), 2)
         self.assertIn('id="night-quiet" aria-hidden="true"', home)
         self.assertIn(".quiet-note", css)
 

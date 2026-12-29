@@ -49,6 +49,7 @@ hero: home
         <div class="logo hero__logo">{{IMG_LOGO_NIGHT}}{{HAT_NIGHT}}</div>
         <p class="kicker" id="night-kicker">CHANNEL 01 · BACKUP FEED · LATE CARTOONS</p>
         <h1 id="night-title" tabindex="-1">The servers are on break. The cartoons are on.</h1>
+        <p class="key-line" data-key-line aria-hidden="true" hidden></p>
         <p class="lede">Somebody hits Pause/Break at 6 PM ET. New cartoons land on YouTube. Twitch nights start at 8 PM ET.</p>
         <div class="btn-row">
           <a class="btn btn--go" href="{{PLAY_TONIGHT_HREF}}" data-play="tonight">{{> icon-play}}<span id="watch-label">Watch tonight's block</span></a>
@@ -78,6 +79,7 @@ hero: home
         <div class="logo day-hero__logo">{{IMG_LOGO_DAY}}{{HAT_DAY}}</div>
         <p class="kicker" id="day-kicker">STATUS: OPERATIONAL · NOTHING TO SEE HERE</p>
         <h1 id="day-title" tabindex="-1">Everything is working. Suspiciously well.</h1>
+        <p class="key-line" data-key-line aria-hidden="true" hidden></p>
         <p class="lede">This is the BigDaddy Data Center status page. Every night at 6 PM ET somebody presses the key over there, the servers pause, and the cartoons take over.</p>
         <div class="count needs-js">
           <p class="count__top"><span class="count__label" id="count-label">BREAK STARTS IN</span><span class="count__clock" id="count-clock" role="timer" aria-atomic="true">--:--:--</span></p>
@@ -91,7 +93,6 @@ hero: home
           <span class="sr-only">Press Pause/Break</span>
         </button>
         <p class="key__hint" id="key-hint">Do not press. (Press it.)<small>Or wait. It presses itself at 6 PM ET.</small></p>
-        <p class="quiet-note quiet-note--day needs-js" id="day-quiet" aria-hidden="true"></p>
       </div>
     </div>
   </section>

@@ -261,7 +261,8 @@ button.guide__row, a.guide__row { cursor: pointer; text-decoration: none; }
   font-family: var(--font-mono); font-size: 12px; line-height: 1.45; color: var(--muted);
   min-height: 2.9em; visibility: hidden; opacity: 0; transition: opacity .2s ease;
 }
-.quiet-note--day { text-align: center; max-width: 36ch; margin-top: 2px; color: #5c606e; }
+.key-line { font-family: var(--font-mono); font-size: 16px; line-height: 1.45; }
+.key-line[hidden] { display: none; }
 .quiet-note.is-on { visibility: visible; opacity: 1; }
 .linklike { display: inline-flex; align-items: center; min-height: 44px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 @media (hover: hover) { .linklike:hover { color: var(--ink); } }
@@ -537,7 +538,7 @@ html[data-js] .archive.is-collapsed tr.is-extra { display: none; }
   gap: 14px; padding: 18px; text-align: center; background: rgba(6, 8, 20, 0.88); color: #ece6d6;
 }
 .tv__nosignal[hidden] { display: none !important; }
-.tv__nosignal p { max-width: 26ch; font-size: 16px; line-height: 1.4; }
+.tv__nosignal p { max-width: 22ch; font-size: 16px; line-height: 1.4; }
 .tv__retry {
   min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; cursor: pointer;
   background: #d83a26; color: #fff; font-family: var(--font-body); font-weight: 800; font-size: 16px;
