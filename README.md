@@ -99,7 +99,7 @@ second part is the whole show, so the form won't file without it.
 ## Share pictures
 
 What shows when somebody shares a page is `src/assets/img/share-<name>.jpg`, 1200x630. A page picks its own with
-`share: share-argue` in its front matter; the rest use `share-pausebreak`. `scripts/share-cards.html` draws them.
+`share: share-argue-2` in its front matter; the rest use `share-pausebreak`. `scripts/share-cards.html` draws them.
 
 ## Deploys
 

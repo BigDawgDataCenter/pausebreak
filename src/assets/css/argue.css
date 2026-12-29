@@ -1,4 +1,4 @@
-/* Pause Break: hand us your dumb argument (/argue/). Uses the site's tokens from site.css. */
+/* Pause Break: hand us your mundane hot take (/argue/). Uses the site's tokens from site.css. */
 .ar-hero { padding: 48px 0 72px; }
 .ar-hero__in { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 56px; align-items: start; }
 .ar-copy { display: flex; flex-direction: column; gap: 18px; padding-top: 56px; }
@@ -25,6 +25,10 @@
 .slip__head { display: flex; justify-content: space-between; gap: 12px; padding: 0 8px 14px; border-bottom: 2px solid var(--print); font-family: var(--font-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.1em; }
 .slip__no { font-variant-numeric: tabular-nums; }
 .slip__form { display: flex; flex-direction: column; gap: 18px; padding-top: 20px; }
+.slip__form[hidden], .slip__note[hidden] { display: none !important; }
+/* until argue.js is ready the form keeps its place, unseen, so the page doesn't jump; if it never comes, site.js sets data-form-dead and the note shows */
+html[data-js]:not([data-form-dead]) .slip__form[data-wait] { display: flex !important; visibility: hidden; }
+html[data-js]:not([data-form-dead]) [data-form-wait] { display: none; }
 .slip .field { gap: 6px; }
 .slip .field > label { color: var(--print); font-size: 17px; }
 .slip .field .opt { color: var(--print-2); }
@@ -39,7 +43,8 @@
 .ar-says b { color: #8b1d54; }
 .slip__go { align-self: stretch; justify-content: center; font-size: 19px; }
 .slip__go:disabled { opacity: 0.6; cursor: wait; }
-.slip__fine { font-size: 13.5px; line-height: 1.5; color: var(--print-2); }
+.slip__fine { font-size: 15px; line-height: 1.5; color: var(--print-2); }
+.slip .field-error { color: #96230f; font-size: 16px; }
 .slip__fine a { color: var(--print); }
 .slip__note { font-size: 16px; line-height: 1.5; color: var(--print); }
 .slip__note--shut { padding: 12px 14px; border: 2px dashed var(--print-2); border-radius: 6px; }
@@ -56,6 +61,7 @@
 .slip__foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .slip__by { flex: 1 1 0; min-width: 0; font-family: var(--font-mono); font-size: 14px; color: var(--print-2); overflow-wrap: anywhere; }
 .slip .btn--line { color: var(--print); border-color: var(--print-2); }
+.slip__done .btn { flex: 1 1 40%; justify-content: center; }
 .stamp {
   flex: none; padding: 6px 14px; border: 4px solid var(--stamp); border-radius: 8px;
   font-family: var(--font-display); font-size: 26px; line-height: 1; letter-spacing: 0.06em; color: var(--stamp);

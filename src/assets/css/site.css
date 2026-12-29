@@ -618,7 +618,7 @@ html[data-mode="day"] .roll { display: none; }
   .hero__logo, .day-hero__logo { margin-left: -4px; }
   .lede { font-size: 16px; }
   .kicker { font-size: 11px; letter-spacing: 0.1em; }
-  .btn-row .btn { flex: 1 1 100%; }
+  .btn-row .btn { flex: 1 1 100%; text-align: center; }
   #tonight .btn-row .btn--line { flex: 1 1 0; padding: 0 8px; }
   .guide { font-size: 22px; padding: 6px; }
   .guide__row { grid-template-columns: 64px minmax(0, 1fr); padding: 8px 10px; }
@@ -833,7 +833,7 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 .mon__vtr { display: grid; grid-template-columns: 120px minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 12px; align-items: center; min-height: 68px; border-radius: 8px; text-decoration: none; }
 .mon__vtr img { grid-row: 1 / span 2; width: 120px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-2); }
 .mon__ep { align-self: end; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
-.mon__title { align-self: start; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.mon__title { align-self: start; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) { .mon__vtr:hover .mon__title { text-decoration: underline; } .mon__vtr:hover img { border-color: var(--line-3); } }
 .mon__vtr:active img { transform: scale(0.98); }
 
@@ -847,6 +847,10 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 .sched__show { font-family: var(--font-display); font-size: 19px; line-height: 1.2; text-decoration: none; }
 .sched__note { font-size: 16px; color: var(--ink-2); }
 .sched a.sched__show { min-height: 44px; display: inline-flex; align-items: center; }
+.sched__show a.episode, .sched__note a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+.pvw .mon__links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.pvw .small-link { font-size: 14px; }
+.pvw .small-link::after { content: none; }
 .sched__tag { grid-column: 4 / -1; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; color: var(--green); }
 .sched__tag:empty { display: none; }
 .sched__row.is-today { background: var(--panel-2); box-shadow: inset 4px 0 0 var(--green); }
@@ -898,6 +902,7 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
   .pgm__info .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .pgm__info .btn-row .btn { width: 100%; padding: 0 12px; }
   .pgm__info .btn-row [data-power] { grid-column: 1 / -1; }
+  .pgm__info [data-follow][hidden] + a { grid-column: 1 / -1; }
   .pgm__stamp { top: 8px; left: 8px; }
   .rundown__row { grid-template-columns: 62px minmax(0, 1fr); gap: 4px 14px; padding: 14px 2px; }
   .sched__row { grid-template-columns: minmax(0, 1fr); gap: 4px 14px; padding: 14px 14px; }
@@ -912,6 +917,11 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
   .oncard { gap: 8px; padding: 12px; }
   .oncard .btn { min-height: 44px; padding: 0 18px; font-size: 15px; }
   .oncard__title { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  #ar-title { font-size: 38px; }
+  #mc-title { font-size: 40px; }
+  #rd-title { font-size: 37px; }
 }
 
 /* ---------- appeals: the ban appeal form (/appeals/) ---------- */

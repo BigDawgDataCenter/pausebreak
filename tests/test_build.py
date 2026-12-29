@@ -417,6 +417,54 @@ class BuildTest(unittest.TestCase):
         self.assertIn("Small Correction and Dead Air", site._lineup_shows(coming))
         self.assertNotIn("<a", site._lineup_shows(coming))
 
+    def test_phone_list_two_hooks(self):
+        out = self.built()
+        live = (out / "live" / "index.html").read_text(encoding="utf-8")
+        argue = (out / "argue" / "index.html").read_text(encoding="utf-8")
+        desk = (out / "redeem" / "index.html").read_text(encoding="utf-8")
+        css = (out / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+        live_js = (out / "assets" / "js" / "live.js").read_text(encoding="utf-8")
+        site_js = (out / "assets" / "js" / "site.js").read_text(encoding="utf-8")
+        argue_js = (out / "assets" / "js" / "argue.js").read_text(encoding="utf-8")
+        desk_js = (out / "assets" / "js" / "redeem.js").read_text(encoding="utf-8")
+        self.assertNotIn("LIVE ON TWITCH", live.split("<main")[0])
+        self.assertIn("CH 02 · CARTOONS ON TWITCH", live)
+        self.assertIn("Twitch nights start at 8 PM Eastern.", live)
+        self.assertIn('href="/?mode=night"', live)
+        self.assertIn("Show rundown", live)
+        self.assertIn("Full schedule", live)
+        self.assertIn("▶ Play ", live)
+        self.assertIn("SCHEDULED", site_js)
+        self.assertIn("attributeFilter: ['data-live']", site_js)
+        self.assertIn("renderBoard(Date.now())", site_js)
+        self.assertIn("a rebuild every minute would drop the keyboard's place", site_js)
+        self.assertIn("SIGNAL UNKNOWN", live_js)
+        self.assertIn("Check Twitch", live_js)
+        self.assertIn("Watch on Twitch", live_js)
+        sched = live.split('class="sched"')[1].split("</ol>")[0]
+        youtube_rows = [row for row in re.findall(r'<li class="sched__row".*?</li>', sched, re.S) if ">YouTube<" in row]
+        self.assertTrue(youtube_rows)
+        for row in youtube_rows:
+            self.assertIn('<span class="sched__show">', row)
+            self.assertNotIn("playlist?list=", row)
+        self.assertIn('data-form data-wait hidden', argue)
+        self.assertIn("removeAttribute('data-wait')", argue_js)
+        self.assertIn("formDead", site_js)
+        self.assertIn("data-form-wait", argue)
+        self.assertNotIn('class="no-js slip__note"', argue)
+        self.assertIn("Make a practice slip", argue_js)
+        self.assertIn("No answer yet. Look for a case number after you send.", argue_js)
+        self.assertIn("At least 8 characters for the argument", argue_js)
+        self.assertIn("data-login hidden", desk)
+        self.assertIn("data-login-wait", desk)
+        self.assertIn("Checking…", desk)
+        self.assertIn("Retry connection", desk_js)
+        self.assertIn("Can't reach the leaderboard.", desk_js)
+        self.assertIn("Can't get the tape.", desk_js)
+        self.assertIn("No confirmation from the desk. Please try again.", desk_js)
+        self.assertIn("@media (max-width: 380px)", css)
+        self.assertIn("#ar-title { font-size: 38px; }", css)
+
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")
         site = build.Site("t3st", "/pausebreak")
@@ -426,6 +474,38 @@ class BuildTest(unittest.TestCase):
         self.assertIn(f'href="/pausebreak/episodes/{site.eps[0]["id"]}/"', text)
         self.assertIn(f'href="/pausebreak/episodes/{site.eps[2]["id"]}/"', text)
         self.assertNotRegex(text, r'(?:href|src)="/(?!pausebreak/|/)')
+
+    def test_every_local_file_the_pages_ask_for_is_there(self):
+        out = self.built()
+        missing = []
+        attr = re.compile(r"""\b(?:href|src|poster)=["']([^"']+)["']""")
+        srcset = re.compile(r"""\bsrcset=["']([^"']+)["']""")
+        css_url = re.compile(r"""url\((["']?)([^"')]+)\1\)""")
+        for html in out.rglob("*.html"):
+            text = html.read_text(encoding="utf-8")
+            refs = [m.group(1) for m in attr.finditer(text)]
+            for m in srcset.finditer(text):
+                refs.extend(part.strip().split()[0] for part in m.group(1).split(",") if part.strip())
+            for ref in refs:
+                if ref.startswith(("http://", "https://", "mailto:", "data:", "javascript:", "#")):
+                    continue
+                path = ref.split("?")[0].split("#")[0]
+                if not path:
+                    continue
+                target = (out / path.lstrip("/")) if path.startswith("/") else (html.parent / path)
+                if path.endswith("/") or target.is_dir():
+                    target = target / "index.html"
+                if not target.exists():
+                    missing.append(f"{html.relative_to(out)} -> {ref}")
+        for css in out.rglob("*.css"):
+            for m in css_url.finditer(css.read_text(encoding="utf-8")):
+                ref = m.group(2)
+                if ref.startswith("data:"):
+                    continue
+                target = (css.parent / ref.split("?")[0]).resolve()
+                if not target.exists():
+                    missing.append(f"{css.relative_to(out)} -> {ref}")
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":

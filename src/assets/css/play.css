@@ -207,3 +207,8 @@ body[data-page="play"] { background: #060814; }
 @media (orientation: landscape) and (max-height: 500px) {
   .fg-still { left: auto; right: 4px; max-width: 26%; max-height: 60%; transform: translateY(8%); }
 }
+
+/* the straw stays on the desk, under Barb's ruling, never over its button */
+.fg:has([data-screen="ruling"]:not([hidden])) .fg-stage { z-index: 1; }
+/* once it has settled, after a wrong pick their best case stands there once, in the answer */
+.fg-desk[data-screen="fair"].has-host.has-result .fg-picks { display: none; }

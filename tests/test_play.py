@@ -190,6 +190,8 @@ class PlayTest(unittest.TestCase):
         self.assertNotIn("fetch(", js)
 
     def test_round_two_in_the_browser(self):
+        if os.environ.get("GITHUB_ACTIONS"):
+            self.skipTest("Plays the whole game for a while: run it before a merge, not in every deploy")
         chrome = shutil.which("google-chrome") or shutil.which("google-chrome-stable")
         node = shutil.which("node")
         if not chrome or not node:

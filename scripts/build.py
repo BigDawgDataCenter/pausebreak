@@ -510,8 +510,8 @@ class Site:
             f'<span class="sched__day">{esc(self._board_day(b))}</span>'
             f'<span class="sched__time">{esc(self._hour_et(b.get("time")) or "Soon")}</span>'
             f'<span class="sched__where">{esc(b["where"])}</span>'
-            f'<a class="sched__show" href="{esc(self._board_url(b))}">{esc(b["title"])}</a>'
-            f'<span class="sched__note">{esc(b.get("note", ""))}</span>'
+            f'{self._sched_show(b)}'
+            f'<span class="sched__note">{"" if b.get("where") == "YouTube" and b.get("shows") and b.get("from") else esc(b.get("note", ""))}</span>'
             f'<span class="sched__tag" data-board-tag></span></li>'
             for i, b in enumerate(self.board))
 
@@ -551,7 +551,7 @@ class Site:
             f'<img src="{self.asset(f"img/show-{s["key"]}-480.webp")}" width="480" height="270" alt="" '
             f'loading="lazy" decoding="async">'
             f'<span class="mon__ep">{esc(s["name"])} · EP {int(ep.get("ep") or 0)}</span>'
-            f'<span class="mon__title">{esc(ep["title"])}</span></a>'
+            f'<span class="mon__title">▶ Play {esc(ep["title"])}</span></a>'
         )
 
     # ---- rendered parts ----
@@ -620,6 +620,22 @@ class Site:
         else:
             joined = f'{", ".join(bits[:-1])} and {bits[-1]}'
         return f'<span class="lineup__shows">{joined}</span>'
+
+    def _sched_show(self, item: dict) -> str:
+        """Same YouTube-night names as the home page schedule. Twitch rows keep their title link."""
+        keys = item.get("shows") or []
+        if item.get("where") != "YouTube" or not keys or not item.get("from"):
+            return f'<a class="sched__show" href="{esc(self._board_url(item))}">{esc(item["title"])}</a>'
+        bits = []
+        for key in keys:
+            name = esc(self.show[key]["name"])
+            ep = self._episode_for_row(key, item)
+            if ep:
+                bits.append(f'<a class="episode" href="{self.watch(ep)}" data-play="{esc(ep["id"])}">{name}</a>')
+            else:
+                bits.append(name)
+        joined = bits[0] if len(bits) == 1 else f'{", ".join(bits[:-1])} and {bits[-1]}'
+        return f'<span class="sched__show">{joined}</span>'
 
     def lineup(self) -> str:
         """The same board on the home page."""
