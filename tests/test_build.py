@@ -240,6 +240,18 @@ class BuildTest(unittest.TestCase):
         self.assertIn('id="your-data"', desk)
         self.assertRegex(desk, r"<button[^>]*data-out[^>]*>Stop counting me</button>")
 
+    def test_the_research_notice_is_on_every_page_and_promises_what_it_should(self):
+        """The owner's words (Dec 30 2026). The notice never stands in for a school's or a platform's yes."""
+        out = self.built()
+        privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
+        for promise in ('id="research"', "Nothing you post here is private.", "No study is running", "an agreement with Twitch",
+                        "never go into a study without your yes", "under 13", "We keep no copy of your address"):
+            self.assertIn(promise, privacy)
+        for gone in ("does not track you", "no analytics"):
+            self.assertNotIn(gone, privacy)
+        for page in PAGES:
+            self.assertIn('href="/privacy/#research"', (out / page).read_text(encoding="utf-8"), page)
+
     def test_overlay_page_needs_no_css_from_obs(self):
         # OBS injects its default CSS as an inline style, which the page's CSP refuses,
         # so the overlay's own stylesheet must make the page see-through and fixed-size.
