@@ -11,18 +11,21 @@
 //                    so the same ad gets caught under its next name. 90 days, like his own log. Whoever sold
 //                    viewers or followers stays for good: the same sellers come back for years.
 //   bots             known bots that sat in the chat list. 90 days after they were last there.
-//   reports          somebody who threatened to send the police to the house: who, when, the words, and the report
-//                    goober wrote for Twitch. 90 days. The one thing that opting out doesn't take back.
+//   cases            what a person has to report to Twitch or YouTube (a threat, hate, a creep, a seller): who, when, the
+//                    words, the link, and the report goober wrote. A year, because an answer by email can take that long.
+//                    From YouTube 30 days, that's their rule for programs (developers.google.com/youtube/terms/developer-policies,
+//                    III.E.4), from anywhere else 90. The one thing that opting out doesn't take back.
 // Someone who opted out (ledger.js keeps that list) never gets a row in any of the others.
 import { cleanUser } from './ledger.js';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY };
+export const KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY, twitch: 365 * DAY, youtube: 30 * DAY, other: 90 * DAY };
 const LATE = 3 * DAY; // goober holds on to a report while he can't reach us: this old, it still counts for when it was written
 const PAUSE = HOUR; // a stream that dropped and is back within this is the same show
 const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (ads.py says how he sorts them)
-const DID = ['ban', 'timeout']; // what goober did about a threat to send the police. Anything else: it didn't work
+const DID = ['ban', 'timeout']; // what goober did about one of the cases. Anything else: it didn't work
+const CASES = ['swat', 'threat', 'hate', 'creepy', 'seller'];
 const EXPIRES = "kind != 'scam'"; // scam = viewers and followers for sale, the one kind with no end date
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
 
@@ -47,9 +50,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS bots (
      user_id TEXT PRIMARY KEY, login TEXT NOT NULL, name TEXT NOT NULL, first_seen INTEGER NOT NULL,
      last_seen INTEGER NOT NULL, nights INTEGER NOT NULL DEFAULT 0, night TEXT, minutes INTEGER NOT NULL DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS reports (
-     at INTEGER NOT NULL, user_id TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL,
-     text TEXT NOT NULL, report TEXT NOT NULL, did TEXT NOT NULL, PRIMARY KEY (at, user_id))`,
+  `CREATE TABLE IF NOT EXISTS cases (
+     at INTEGER NOT NULL, user_id TEXT NOT NULL, site TEXT NOT NULL, page TEXT NOT NULL, kind TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL,
+     link TEXT NOT NULL, text TEXT NOT NULL, report TEXT NOT NULL, did TEXT NOT NULL, PRIMARY KEY (at, user_id))`,
   `CREATE TABLE IF NOT EXISTS nights (
      night TEXT PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER NOT NULL, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, night TEXT NOT NULL, v TEXT NOT NULL)`,
@@ -70,6 +73,12 @@ const num = (v, max = 1e6) => {
 };
 const str = (v, max) => [...String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join('');
 const lines = (v, max) => [...String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').trim()].slice(0, max).join(''); // str() for more than one line
+// Where a case can come from, and where its link may lead: nowhere else, because it's there to be tapped
+const SITES = { twitch: 'twitch.tv', youtube: 'youtube.com', instagram: 'instagram.com', threads: 'threads.com', facebook: 'facebook.com', tiktok: 'tiktok.com', x: 'x.com' };
+const linkTo = (site, v) => (new RegExp(`^https://(www\\.)?${SITES[site].replace('.', '\\.')}/[\\w./?=&@%-]{0,300}$`).test(v || '') ? v : '');
+const someone = (r, site) => (site === 'youtube' ? /^UC[\w-]{22}$/ : /^[\w.-]{1,64}$/).test(r.user_id || '')
+  ? { user_id: r.user_id, login: /^[\w.-]{1,40}$/.test(r.login || '') ? r.login : '', display_name: str(r.display_name, 60) || r.user_id } : null;
+const keep = (site) => KEEP[site] || KEEP.other;
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const date = (v) => { const t = typeof v === 'number' ? Math.trunc(v) : Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; }; // Twitch's text or our milliseconds
 const add = (into, more, size) => Array.from({ length: size }, (_, i) => {
@@ -124,6 +133,11 @@ export class Crowd {
     this.ledger = ledger;
     this.now = now;
     for (const s of SCHEMA) db.run(s);
+    // until Dec 30 2026 only threats to send the police stood here, in a table of their own
+    if (db.one("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'reports'")) {
+      db.run("INSERT OR IGNORE INTO cases SELECT at, user_id, 'twitch', 'PauseBreakTV', 'swat', login, name, '', text, report, did FROM reports");
+      db.run('DROP TABLE reports');
+    }
     this.seed(skip.map((s) => s.toLowerCase()));
     this.mend();
     ledger.hidden = () => this.sellers();
@@ -329,18 +343,21 @@ export class Crowd {
     if (newest > last) this.ledger.set('crowd_pitch', newest);
   }
 
-  // "im sending the cops to your house": goober has banned him and kept the proof. When it may still be a joke ("i called the
-  // cops on you") it was ten minutes and Tyler decides, that's 'timeout'. What Twitch should read about it stands here, because
-  // only a person can file a report with them. He sends the open ones again whenever he starts.
+  // Somebody goober (Twitch) or his guard (YouTube) threw out for something the site itself wants to know about. The proof is on his
+  // disk, and what the site should read stands here, because only a person can file a report. 'timeout': it may still be a joke
+  // ("i called the cops on you"), and Tyler decides. Both of them send the open ones again whenever they start.
   case(r, t) {
-    const u = cleanUser(r);
+    const site = Object.hasOwn(SITES, r?.site ?? 'twitch') ? r?.site ?? 'twitch' : '';
+    if (!site) return;
+    const u = site === 'twitch' ? cleanUser(r) : someone(r, site);
     const at = date(r?.at);
     const text = str(r?.text, 500);
-    if (!u || !text || at <= t - KEEP.away || at > t + 60000) return;
+    if (!u || !text || at <= t - keep(site) || at > t + 60000) return;
     this.db.run(
-      `INSERT INTO reports (at, user_id, login, name, text, report, did) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO cases (at, user_id, site, page, kind, login, name, link, text, report, did) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(at, user_id) DO UPDATE SET report = excluded.report, did = excluded.did`,
-      at, u.user_id, u.login, u.display_name, text, lines(r.report, 2000), DID.includes(r.did) ? r.did : 'ban_failed',
+      at, u.user_id, site, str(r.page, 40) || 'PauseBreakTV', CASES.includes(r.kind) ? r.kind : 'swat', u.login, u.display_name,
+      linkTo(site, r.link), text, lines(r.report, 2000), DID.includes(r.did) ? r.did : 'ban_failed',
     );
   }
 
@@ -461,7 +478,7 @@ export class Crowd {
     this.db.run('DELETE FROM crowd WHERE last_seen <= ?', t - KEEP.away);
     this.db.run(`DELETE FROM pitches WHERE ${EXPIRES} AND at <= ?`, t - KEEP.away);
     this.db.run('DELETE FROM bots WHERE last_seen <= ?', t - KEEP.away);
-    this.db.run('DELETE FROM reports WHERE at <= ?', t - KEEP.away);
+    for (const site of Object.keys(SITES)) this.db.run('DELETE FROM cases WHERE site = ? AND at <= ?', site, t - keep(site));
     this.db.run(`DELETE FROM facts WHERE user_id NOT IN (SELECT user_id FROM crowd UNION SELECT user_id FROM pitches UNION SELECT user_id FROM bots)`);
   }
 
@@ -474,7 +491,7 @@ export class Crowd {
       first('SELECT MIN(last_seen) AS at FROM crowd', KEEP.away),
       first(`SELECT MIN(at) AS at FROM pitches WHERE ${EXPIRES}`, KEEP.away),
       first('SELECT MIN(last_seen) AS at FROM bots', KEEP.away),
-      first('SELECT MIN(at) AS at FROM reports', KEEP.away),
+      ...Object.keys(SITES).map((site) => first(`SELECT MIN(at) AS at FROM cases WHERE site = '${site}'`, keep(site))),
     );
     return next === Infinity ? null : next;
   }
@@ -495,7 +512,7 @@ export class Crowd {
       .map((r) => ({ at: r.at, user_id: r.user_id, login: r.login, name: r.name, kind: r.kind, text: r.text, did: r.did, said: r.said, age: r.age, ...facts(r) }));
     const bots = this.db.all('SELECT b.*, f.at AS facts_at, f.v AS facts FROM bots b LEFT JOIN facts f ON f.user_id = b.user_id ORDER BY b.last_seen DESC LIMIT 200')
       .map((r) => ({ user_id: r.user_id, login: r.login, name: r.name, first_seen: r.first_seen, last_seen: r.last_seen, nights: r.nights, minutes: r.minutes, ...facts(r) }));
-    const reports = this.db.all('SELECT * FROM reports ORDER BY at DESC LIMIT 50').map((r) => ({ ...r }));
+    const reports = this.db.all('SELECT * FROM cases ORDER BY at DESC LIMIT 300').map((r) => ({ ...r }));
     const rows = this.db.all('SELECT * FROM nights ORDER BY night DESC LIMIT ?', nights);
     const oldest = rows[Math.min(curves, rows.length) - 1];
     const minutes = {};
