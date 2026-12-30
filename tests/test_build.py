@@ -512,6 +512,23 @@ class BuildTest(unittest.TestCase):
                     missing.append(f"{css.relative_to(out)} -> {ref}")
         self.assertEqual(missing, [])
 
+    def test_loose_keys_are_on_every_page_but_two(self):
+        out = self.built("/pausebreak")
+        site = build.Site("t3st", "/pausebreak")
+        for page in out.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            found = re.findall(r'class="loose loose--(\w+)" href="([^"]+)"', text)
+            if page.parent.name in ("play", "overlay"):  # the game wants the whole screen, the overlay sits on the stream
+                self.assertEqual(found, [], page)
+                continue
+            self.assertEqual(len(found), 10, page)
+            for name, href in found:
+                self.assertRegex(href, r"^(https://|/pausebreak/)", f"{page}: {name}")
+            self.assertIn(site.stream["url"], dict(found)["twitch"])
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/pausebreak/" aria-current="page"><img', home)
+        self.assertEqual(len(re.findall(r'class="loose [^>]*aria-current', home)), 1)
+
     def test_quiet_moments_copy_and_rules(self):
         out = self.built()
         home = (out / "index.html").read_text(encoding="utf-8")

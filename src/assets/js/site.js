@@ -991,7 +991,27 @@
     });
   }
 
+  // the Fn key on a small screen: it opens the tray with all the loose keys
+  const keys = $('.keys');
+  const fnKey = $('.keys__fn');
+  function setKeys(open) {
+    keys.classList.toggle('is-open', open);
+    fnKey.setAttribute('aria-expanded', String(open));
+  }
+  if (keys && fnKey) {
+    fnKey.addEventListener('click', () => setKeys(!keys.classList.contains('is-open')));
+    document.addEventListener('click', (e) => {
+      if (keys.classList.contains('is-open') && !e.target.closest('.keys')) setKeys(false);
+    });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) setKeys(false); }); // back from a link: shut again
+  }
+
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && keys && keys.classList.contains('is-open')) {
+      setKeys(false);
+      fnKey.focus();
+      return;
+    }
     if (e.key === 'Escape' && nav && nav.classList.contains('is-open')) {
       setMenu(false);
       menuBtn.focus();
