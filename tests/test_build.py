@@ -134,6 +134,7 @@ class BuildTest(unittest.TestCase):
         for page in PAGES:
             text = (out / page).read_text(encoding="utf-8")
             self.assertIn('href="https://www.twitch.tv/PauseBreakTV"', text, page)
+            self.assertIn('href="https://www.instagram.com/pausebreaktv/"', text, page)
             if page != "live/index.html":
                 self.assertIn('href="/live/"', text, page)
 
