@@ -21,6 +21,7 @@ import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 import { Episodes } from './episodes.js';
+import { inTime } from './patience.js';
 import { door, visitor, makeRoom, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
 
 export default {
@@ -153,40 +154,48 @@ export class Station extends DurableObject {
     if (forced !== null) return { live: !!forced, title: '', game: '', forced: true };
     if (Date.now() - this.liveCache.at > 60000) {
       this.liveCache.at = Date.now();
-      const login = encodeURIComponent(this.env.CHANNEL_LOGIN);
-      try {
-        if (this.env.TWITCH_CLIENT_ID && this.env.TWITCH_CLIENT_SECRET) {
-          const token = await this.appToken();
-          const r = await timed(`${this.helixUrl}/helix/streams?user_login=${login}`, {
-            headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${token}` },
-          });
-          if (r.status === 401) this.ledger.del('app_token');
-          if (r.ok) {
-            const st = (await r.json()).data?.[0];
-            this.liveCache.live = !!st;
-            this.liveCache.title = st ? String(st.title || '').slice(0, 140) : '';
-            this.liveCache.game = st ? String(st.game_name || '').slice(0, 60) : '';
-          }
-        } else {
-          const r = await timed(`${this.decapiUrl}/twitch/uptime/${login}`, { headers: { 'user-agent': 'pausebreak-control' } });
-          const text = r.ok ? (await r.text()).trim().toLowerCase() : '';
-          if (/\boffline\b/.test(text)) {
-            this.liveCache.live = false; this.liveCache.title = ''; this.liveCache.game = '';
-          } else if (/\d+\s+(second|minute|hour|day)s?\b/.test(text)) {
-            if (!this.liveCache.live) {
-              const t = await timed(`${this.decapiUrl}/twitch/title/${login}`).catch(() => null);
-              this.liveCache.title = t && t.ok ? (await t.text()).trim().slice(0, 140) : '';
-            }
-            this.liveCache.live = true;
-          } // anything else (rate limit, outage): keep the last answer
-        }
-      } catch (e) { /* keep the last answer */ }
+      this.asking = this.askTwitch();
+      this.ctx.waitUntil(this.asking);
     }
+    // Twitch's helpers can take many seconds. Nobody waits longer than this: they get the last answer, the new one follows.
+    if (this.asking) await inTime(this.asking, 1500);
     const bot = this.ledger.get('bot_live', null);
     const botFresh = bot && Date.now() - bot.at < 600000;
     // goober hears Twitch's own stream.online/offline, so a fresh word from it wins
     const live = botFresh ? !!bot.live : this.liveCache.live;
     return { live, title: live ? this.liveCache.title : '', game: live ? this.liveCache.game : '', forced: false };
+  }
+
+  async askTwitch() {
+    const login = encodeURIComponent(this.env.CHANNEL_LOGIN);
+    try {
+      if (this.env.TWITCH_CLIENT_ID && this.env.TWITCH_CLIENT_SECRET) {
+        const token = await this.appToken();
+        const r = await timed(`${this.helixUrl}/helix/streams?user_login=${login}`, {
+          headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${token}` },
+        });
+        if (r.status === 401) this.ledger.del('app_token');
+        if (r.ok) {
+          const st = (await r.json()).data?.[0];
+          this.liveCache.live = !!st;
+          this.liveCache.title = st ? String(st.title || '').slice(0, 140) : '';
+          this.liveCache.game = st ? String(st.game_name || '').slice(0, 60) : '';
+        }
+      } else {
+        const r = await timed(`${this.decapiUrl}/twitch/uptime/${login}`, { headers: { 'user-agent': 'pausebreak-control' } });
+        const text = r.ok ? (await r.text()).trim().toLowerCase() : '';
+        if (/\boffline\b/.test(text)) {
+          this.liveCache.live = false; this.liveCache.title = ''; this.liveCache.game = '';
+        } else if (/\d+\s+(second|minute|hour|day)s?\b/.test(text)) {
+          if (!this.liveCache.live) {
+            const t = await timed(`${this.decapiUrl}/twitch/title/${login}`).catch(() => null);
+            this.liveCache.title = t && t.ok ? (await t.text()).trim().slice(0, 140) : '';
+          }
+          this.liveCache.live = true;
+        } // anything else (rate limit, outage): keep the last answer
+      }
+    } catch (e) { /* keep the last answer */ }
+    this.asking = null;
   }
 
   admins() {
