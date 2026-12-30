@@ -801,6 +801,7 @@ class Site:
             "DATA": self.data_json(mug_only=mug_page),
             "YOUTUBE": esc(net["youtube"]),
             "X": esc(net["x"]),
+            "INSTAGRAM": esc(net["instagram"]),
             "BLOCK_PLAYLIST": self.playlist(blk["playlist"]),
             "BLOCK_CHANNEL": esc(blk["channelUrl"]),
             "BLOCK_CHANNEL_NAME": esc(blk["channelName"]),
