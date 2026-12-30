@@ -1013,3 +1013,68 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
   .ep-nav__card--next { text-align: left; }
   .ep-nav__card--empty { display: none; }
 }
+
+/* ---------- the loose keys ----------
+   The clay keyboard on the front page has three keys. These are the rest: they float in the empty sides of a wide
+   window, and wait in a tray behind the Fn key in a small one. The footer keeps every link for everybody. */
+.keys { font-family: var(--font-mono); }
+.keys__side { list-style: none; margin: 0; padding: 0; }
+.keys img { display: block; width: auto; height: var(--key); -webkit-user-drag: none; }
+.loose { position: relative; display: block; text-decoration: none; color: var(--ink); border-radius: 18px; -webkit-tap-highlight-color: transparent; }
+.loose img { filter: drop-shadow(0 calc(var(--key) * 0.13) calc(var(--key) * 0.08) rgba(3, 4, 12, 0.5)); transition: transform 0.13s ease, filter 0.13s ease; }
+html[data-mode="day"] .loose img { filter: drop-shadow(0 calc(var(--key) * 0.13) calc(var(--key) * 0.08) rgba(72, 58, 30, 0.42)); }
+.loose:active img, .loose[aria-current] img { transform: translateY(5%) scale(0.93); filter: drop-shadow(0 2px 2px rgba(3, 4, 12, 0.5)); }
+@media (hover: hover) { .loose:hover img { transform: translateY(5%) scale(0.93); filter: drop-shadow(0 2px 2px rgba(3, 4, 12, 0.5)) brightness(1.06); } }
+.loose[aria-current] img { opacity: 0.62; }
+body[data-live="on"] .loose--live img { opacity: 1; filter: drop-shadow(0 0 16px rgba(255, 59, 37, 0.8)) brightness(1.12); }
+.loose__note { font-size: 0.75rem; line-height: 1.3; text-align: center; }
+.keys__fn { display: none; }
+
+@media (min-width: 1560px) and (min-height: 560px) {
+  .keys { --key: clamp(68px, 12.5vh, 88px); }
+  .keys__side { position: fixed; z-index: 25; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: clamp(4px, 2vh, 26px); width: 0; pointer-events: none; }
+  .keys__side--left { right: calc(50% + 612px); align-items: flex-end; }
+  .keys__side--right { left: calc(50% + 612px); align-items: flex-start; }
+  .keys__side li { pointer-events: auto; width: max-content; animation: loose 7s ease-in-out infinite alternate; }
+  .keys__side li:nth-child(2) { animation-duration: 8.6s; animation-delay: -3s; }
+  .keys__side li:nth-child(3) { animation-duration: 6.2s; animation-delay: -5s; }
+  .keys__side li:nth-child(4) { animation-duration: 9.4s; animation-delay: -1.4s; }
+  .keys__side li:nth-child(5) { animation-duration: 7.7s; animation-delay: -6.2s; }
+  .keys__side li:hover, .keys__side li:focus-within { animation-play-state: paused; }
+  .loose__note { position: absolute; left: 50%; top: 96%; transform: translateX(-50%); width: max-content; max-width: 170px; padding: 3px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line-2); opacity: 0; transition: opacity 0.13s ease; pointer-events: none; z-index: 1; }
+  .loose:focus-visible .loose__note { opacity: 1; }
+}
+@media (min-width: 1560px) and (min-height: 560px) and (hover: hover) { .loose:hover .loose__note { opacity: 1; } }
+/* more room: bigger keys, thrown wider */
+@media (min-width: 1880px) and (min-height: 560px) {
+  .keys { --key: clamp(72px, 13.5vh, 150px); --throw: calc((50vw - 620px) / 100); }
+  .keys__side--left li:nth-child(1) { margin-right: calc(var(--throw) * 14); }
+  .keys__side--left li:nth-child(2) { margin-right: calc(var(--throw) * 34); }
+  .keys__side--left li:nth-child(3) { margin-right: calc(var(--throw) * 7); }
+  .keys__side--left li:nth-child(4) { margin-right: calc(var(--throw) * 42); }
+  .keys__side--left li:nth-child(5) { margin-right: calc(var(--throw) * 16); }
+  .keys__side--right li:nth-child(1) { margin-left: calc(var(--throw) * 30); }
+  .keys__side--right li:nth-child(2) { margin-left: calc(var(--throw) * 9); }
+  .keys__side--right li:nth-child(3) { margin-left: calc(var(--throw) * 40); }
+  .keys__side--right li:nth-child(4) { margin-left: calc(var(--throw) * 12); }
+  .keys__side--right li:nth-child(5) { margin-left: calc(var(--throw) * 32); }
+}
+@keyframes loose { from { transform: translateY(-5px) rotate(-1.6deg); } to { transform: translateY(7px) rotate(1.8deg); } }
+
+@media (max-width: 1559px), (max-height: 559px) {
+  .keys { --key: 74px; position: fixed; z-index: 45; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .keys__fn { display: block; margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
+  .keys__fn img { height: 64px; filter: drop-shadow(0 6px 5px rgba(3, 4, 12, 0.5)); transition: transform 0.1s ease; }
+  .keys__fn:active img, .keys.is-open .keys__fn img { transform: translateY(4px) scale(0.92); }
+  .keys__tray { position: absolute; right: 0; bottom: 74px; display: none; width: min(430px, calc(100vw - 20px)); max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; padding: 16px 10px 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); }
+  .keys.is-open .keys__tray { display: block; }
+  .keys__side { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
+  .keys__side + .keys__side { margin-top: 8px; }
+  .loose__note { display: none; }
+  @media (max-height: 460px) { .keys { --key: 58px; } .keys__tray { width: min(520px, calc(100vw - 96px)); right: 76px; bottom: 0; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); } }
+  html:not([data-js]) .keys { display: none; } /* the Fn key needs the script; the footer has the links */
+  /* never on top of what somebody is typing */
+  body:has(:is(input, textarea, select):focus) .keys:not(.is-open) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .keys__side li { animation: none; } .loose img, .keys__fn img { transition: none; } }
+@media print { .keys { display: none; } }

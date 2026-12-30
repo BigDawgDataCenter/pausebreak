@@ -119,6 +119,25 @@ def load_lineup(path: Path = LINEUP_PATH) -> dict:
     return lu
 
 
+# The keys that came loose: picture, its size, what it says, the note under it, and where it goes (a path, or a name in "network", or "twitch").
+LOOSE_KEYS = {
+    "left": [
+        ("home", (318, 256), "Home", "Pause Break", "/"),
+        ("youtube", (434, 256), "YouTube", "@PauseBreakTV", "youtube"),
+        ("twitch", (381, 256), "Twitch", "@PauseBreakTV", "twitch"),
+        ("x", (255, 256), "X", "@PauseBreakTV", "x"),
+        ("instagram", (488, 256), "Instagram", "@PauseBreakTV", "instagram"),
+    ],
+    "right": [
+        ("live", (300, 256), "Live", "Master control", "/live/"),
+        ("mugs", (336, 256), "Mugs", "The Mug Network", "/mug-network/"),
+        ("fair", (309, 256), "Fair Game", "Two minutes, seven cases", "/play/"),
+        ("argue", (354, 256), "Argue", "Hand Steelman an argument", "/argue/"),
+        ("points", (372, 256), "Points", "The points desk", "/redeem/"),
+    ],
+}
+
+
 class Site:
     def __init__(self, version: str, base: str = "", now: datetime | None = None):
         self.v = version
@@ -767,6 +786,21 @@ class Site:
             raise BuildError(f"{meta.get('path')}: there is no src/assets/img/{name}.jpg (scripts/share-cards.html draws them)")
         return f"/assets/img/{name}.jpg", meta.get("share_alt", SHARE_ALT)
 
+    def loose_keys(self, meta: dict) -> str:
+        """The rest of the clay keyboard: the links beside every page, and behind the Fn key on a small screen."""
+        net, here = {**self.cfg["network"], "twitch": self.stream["url"]}, meta.get("path", "/")
+        out = []
+        for side, keys in LOOSE_KEYS.items():
+            out.append(f'      <ul class="keys__side keys__side--{side}">')
+            for name, (w, h), text, note, href in keys:
+                url = self.base + href if href.startswith("/") else net[href]
+                now = ' aria-current="page"' if href == here else ""
+                out.append(f'        <li><a class="loose loose--{name}" href="{esc(url)}"{now}>'
+                           f'<img src="{self.asset(f"img/keys/{name}.webp")}" width="{w}" height="{h}" alt="{esc(text)}" loading="lazy" decoding="async">'
+                           f'<span class="loose__note">{esc(note)}</span></a></li>')
+            out.append("      </ul>")
+        return "\n".join(out)
+
     def values(self, meta: dict) -> dict[str, str]:
         url = self.cfg["network"]["url"].rstrip("/") + meta.get("path", "/")
         mode = meta.get("mode", "clock")
@@ -801,6 +835,8 @@ class Site:
             "DATA": self.data_json(mug_only=mug_page),
             "YOUTUBE": esc(net["youtube"]),
             "X": esc(net["x"]),
+            "LOOSE_KEYS": self.loose_keys(meta),
+            "KEY_FN": self.asset("img/keys/fn.webp"),
             "INSTAGRAM": esc(net["instagram"]),
             "BLOCK_PLAYLIST": self.playlist(blk["playlist"]),
             "BLOCK_CHANNEL": esc(blk["channelUrl"]),
