@@ -468,7 +468,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("Can't get the tape.", desk_js)
         self.assertIn("No confirmation from the desk. Please try again.", desk_js)
         self.assertIn("@media (max-width: 380px)", css)
-        self.assertIn("#ar-title { font-size: 38px; }", css)
+        self.assertIn("#ar-title { font-size: 2.375rem; }", css)
 
     def test_episode_pages_respect_base_path(self):
         out = self.built("/pausebreak")
