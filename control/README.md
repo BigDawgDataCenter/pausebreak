@@ -37,13 +37,15 @@ Errors: `offline`, `paused`, `cooldown` (+`wait`), `not_enough_points` (+`points
 ## Canis (Tyler's private page) reads who watches
 
 `GET /api/crowd` with `Authorization: Bearer <Canis's key>`: everybody in the last 90 days, every show, the ads, the bots. A show keeps the date it began on, however long it runs (before 4 AM is still last night), and a stream that drops and is back within the hour is the same show. Ads for viewers or followers have no end date (Tyler, 12/21), and an account that only ever posted those is not in the headcount or on the leaderboard.
+In `reports` stand the cases a person has to hand in (Reports in Canis). goober and his YouTube guard send them with `POST /api/bot/crowd {"reports": [...]}`, and so can anything else that watches one of our pages. Leave `id` out then, it belongs to goober's own count. A repeat is harmless.
+`{"at": ms, "site": "youtube|instagram|threads|facebook|tiktok|x|twitch", "page": "whose page", "kind": "hate|threat|creepy|seller|swat", "user_id", "login", "display_name", "text", "link": "https://... on that site", "report": "ready to paste", "did": "ban|timeout|"}`. Kept: Twitch a year, YouTube 30 days (their rule), the rest 90 days. The privacy page of whoever's page it is has to say so first.
 Only the hash of that key is here (`CROWD_KEY_SHA256` in `wrangler.toml`); without it the answer is always 401.
 
 ## Opting out
 
 `!optout` in chat or "Stop counting me" on the points desk (`POST /api/out {"out": true}`) deletes everything about that
 person here, puts their Twitch ID on the list of people to leave out, and goober takes their words out of his own log.
-Only proof stays there for its 90 days: what got somebody banned, hate, threats, and anything under chat rule 5.
+Only proof stays: in his log for 90 days what got somebody banned, hate, threats, and anything under chat rule 5, and a case we reported for a year.
 
 ## Turning it on
 

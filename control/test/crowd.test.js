@@ -25,7 +25,7 @@ function fresh(before) {
   const C = new Crowd(db, L, clock.now, ['pausebreaktv']);
   let n = 0;
   const send = (b) => C.report({ id: `b${++n}`, at: clock.now(), live: true, ...b });
-  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'reports', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
+  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'cases', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
   return { L, C, db, clock, send, everything };
 }
 
@@ -411,10 +411,10 @@ test('someone who opted out leaves no ad and no bot row behind', () => {
 
 const swat = { user_id: '999', login: 'doorkicker', display_name: 'DoorKicker', at: SHOW - 60000, text: 'im sending swat to your house', report: 'Account: doorkicker\nWhat they wrote:\nim sending swat to your house', did: 'ban' };
 
-test('who threatened to send the police: the words and the report wait for a person to file it, for 90 days', () => {
+test('who threatened to send the police: the words and the report wait for a person to file it, for a year', () => {
   const { C, clock, send } = fresh();
   send({ people: [{ ...bob, msgs: 1 }], reports: [swat, { ...swat, at: 0 }, { ...swat, user_id: 'x' }, { ...swat, text: '' }, { ...swat, at: SHOW + DAY }, null] });
-  assert.deepEqual(C.read().reports, [{ at: SHOW - 60000, user_id: '999', login: 'doorkicker', name: 'DoorKicker', text: swat.text, report: swat.report, did: 'ban' }]);
+  assert.deepEqual(C.read().reports, [{ at: SHOW - 60000, user_id: '999', site: 'twitch', page: 'PauseBreakTV', kind: 'swat', login: 'doorkicker', name: 'DoorKicker', link: '', text: swat.text, report: swat.report, did: 'ban' }]);
   assert.deepEqual(C.read().people.map((p) => p.login), ['bob']); // it makes nobody a viewer
   send({ reports: [{ ...swat, report: 'better words', did: 'nonsense' }] }); // after a restart he sends them again
   assert.deepEqual(C.read().reports.map((r) => [r.report, r.did]), [['better words', 'ban_failed']]);
@@ -422,9 +422,42 @@ test('who threatened to send the police: the words and the report wait for a per
   assert.equal(C.read().reports[0].did, 'timeout');
   send({ reports: [{ ...swat, at: SHOW, text: 'x'.repeat(900), report: `a\r\nb\u0007${'y'.repeat(3000)}` }] });
   assert.deepEqual([C.read().reports[0].text.length, C.read().reports[0].report.length, C.read().reports[0].report.slice(0, 4)], [500, 2000, 'a\nb ']);
-  assert.ok(C.due() <= SHOW - 60000 + 90 * DAY);
+  clock.tick(364 * DAY);
+  assert.equal(C.read().reports.length, 2);
+  assert.equal(C.due(), SHOW - 60000 + 365 * DAY);
+  clock.tick(DAY);
+  assert.deepEqual(C.read().reports, []);
+});
+
+const hater = { site: 'youtube', kind: 'hate', user_id: `UC${'a'.repeat(22)}`, display_name: 'Hater', at: SHOW - 1000, text: 'the words', report: 'the report', did: 'ban', link: 'https://www.youtube.com/watch?v=abc_DEF-123&lc=Ugx.1-2' };
+
+test('a case from YouTube: its own kind of ID, a link that can only go there, and 30 days', () => {
+  const { C, clock, send } = fresh();
+  send({ reports: [hater, { ...hater, at: SHOW - 2, link: 'https://evil.example/watch?v=abcdefg' }, { ...hater, at: SHOW - 3, link: undefined, kind: '<b>' }, { ...hater, user_id: '999' }, { ...hater, user_id: 'UC"><b>' }, swat] });
+  assert.deepEqual(C.read().reports.map((r) => [r.site, r.kind, r.login, r.name, r.link]), [
+    ['youtube', 'hate', '', 'Hater', ''], ['youtube', 'swat', '', 'Hater', ''], ['youtube', 'hate', '', 'Hater', hater.link], ['twitch', 'swat', 'doorkicker', 'DoorKicker', '']]);
+  assert.deepEqual(C.read().people, []);
+  assert.equal(C.due(), SHOW - 1000 + 30 * DAY);
+  clock.tick(30 * DAY);
+  assert.deepEqual(C.read().reports.map((r) => r.site), ['twitch']);
+});
+
+test('cases from other pages and sites', () => {
+  const { C, clock, send } = fresh();
+  const ig = { ...hater, site: 'instagram', page: 'Some Clips', user_id: 'some.body_1', login: 'some.body_1', link: 'https://www.instagram.com/p/AbC-1/' };
+  send({ reports: [ig, { ...ig, at: SHOW - 2, site: 'constructor' }, { ...ig, at: SHOW - 3, site: 'x', link: 'https://x.com.evil.example/a' }, { ...ig, at: SHOW - 4, user_id: '<b>' }] });
+  assert.deepEqual(C.read().reports.map((r) => [r.site, r.page, r.login, r.link]), [['x', 'Some Clips', 'some.body_1', ''], ['instagram', 'Some Clips', 'some.body_1', ig.link]]);
   clock.tick(90 * DAY);
   assert.deepEqual(C.read().reports, []);
+});
+
+test('the threats from before there were cases move over once', () => {
+  const { L, C, db, clock, send } = fresh();
+  send({ reports: [swat] });
+  db.run('CREATE TABLE reports (at INTEGER, user_id TEXT, login TEXT, name TEXT, text TEXT, report TEXT, did TEXT)');
+  db.run("INSERT INTO reports VALUES (?, '5', 'old', 'Old', 'words', 'report', 'timeout')", SHOW - 5000);
+  for (let i = 0; i < 2; i++) assert.deepEqual(new Crowd(db, L, clock.now).read().reports.map((r) => [r.login, r.kind, r.did]), [['old', 'swat', 'timeout'], ['doorkicker', 'swat', 'ban']]);
+  assert.equal(C.read().reports.length, 2);
 });
 
 test('opting out erases everything but that threat', () => {
