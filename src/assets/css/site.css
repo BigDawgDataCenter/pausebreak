@@ -1025,8 +1025,9 @@ body[data-live="on"] .vu i:nth-child(5n) { animation-duration: 0.55s; animation-
 html[data-mode="day"] .loose img { filter: drop-shadow(0 calc(var(--key) * 0.13) calc(var(--key) * 0.08) rgba(72, 58, 30, 0.42)); }
 .loose:active img, .loose[aria-current] img { transform: translateY(5%) scale(0.93); filter: drop-shadow(0 2px 2px rgba(3, 4, 12, 0.5)); }
 @media (hover: hover) { .loose:hover img { transform: translateY(5%) scale(0.93); filter: drop-shadow(0 2px 2px rgba(3, 4, 12, 0.5)) brightness(1.06); } }
-.loose[aria-current] img { opacity: 0.62; }
-body[data-live="on"] .loose--live img { opacity: 1; filter: drop-shadow(0 0 16px rgba(255, 59, 37, 0.8)) brightness(1.12); }
+/* the page you are on: pushed in and a shade darker, never see-through, so its letters stay sharp */
+.loose[aria-current] img { filter: drop-shadow(0 1px 1px rgba(3, 4, 12, 0.6)) brightness(0.8); }
+body[data-live="on"] .loose--live img { filter: drop-shadow(0 0 16px rgba(255, 59, 37, 0.8)) brightness(1.12); }
 .loose__note { font-size: 0.75rem; line-height: 1.3; text-align: center; }
 .keys__fn { display: none; }
 
