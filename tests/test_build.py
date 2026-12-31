@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -308,6 +309,26 @@ class BuildTest(unittest.TestCase):
         site = build.Site("t3st")
         site.eps[0]["title"] = "</script><b>x"
         self.assertNotIn("</script>", site.data_json())
+
+    def with_first_episode(self, **changes):
+        archive = json.loads(build.EPISODES_PATH.read_text(encoding="utf-8"))
+        archive["episodes"][0].update(changes)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "episodes.json"
+        path.write_text(json.dumps(archive), encoding="utf-8")
+        with unittest.mock.patch.object(build, "EPISODES_PATH", path):
+            return self.built(), archive["episodes"][0]["id"]
+
+    def test_braces_in_a_title_read_as_typed(self):
+        out, vid = self.with_first_episode(title="Who {{EP_ID}} said }} that")
+        page = (out / "episodes" / vid / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Who &#123;&#123;EP_ID&#125;&#125; said &#125;&#125; that", page)
+
+    def test_an_episode_id_can_only_be_a_video_id(self):
+        for bad in ("../../index", "", "-VuJgc1-b6g\n"):
+            with self.assertRaises(build.BuildError):
+                self.with_first_episode(id=bad)
 
     def test_day_mode_opts_out_of_forced_dark(self):
         # Chrome's dark mode for websites repainted the cream day page brown;

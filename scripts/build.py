@@ -47,6 +47,7 @@ SHARE_ALT = "The Pause Break logo in clay letters next to a TV on a school cart 
 
 FRONT_RE = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
 INCLUDE_RE = re.compile(r"\{\{>\s*([a-z0-9_-]+)\s*\}\}")
+VIDEO_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 # If site.js never starts, the page goes back to its plain form: menu links and every archive row on show.
 FALLBACK = ('addEventListener("load",function(){var d=document.documentElement;'
@@ -72,7 +73,8 @@ class BuildError(Exception):
 
 
 def esc(value) -> str:
-    return html.escape(str(value), quote=True)
+    # braces too: a title with {{ }} in it must read as typed, not as one of our placeholders
+    return html.escape(str(value), quote=True).replace("{", "&#123;").replace("}", "&#125;")
 
 
 def load_lineup(path: Path = LINEUP_PATH) -> dict:
@@ -152,6 +154,8 @@ class Site:
         self.mug_keys = {s["key"] for s in self.mug_shows}
         eps = [e for e in archive["episodes"] if e.get("show") in self.show]
         for e in eps:
+            if not VIDEO_ID_RE.fullmatch(str(e.get("id"))):  # it becomes a folder name
+                raise BuildError(f"data/episodes.json: {e.get('id')!r} is not a YouTube video id")
             e["_t"] = datetime.fromisoformat(e["published"].replace("Z", "+00:00"))
         self.eps = sorted(eps, key=lambda e: e["_t"], reverse=True)
         self.mug_eps = [e for e in self.eps if e["show"] in self.mug_keys]
