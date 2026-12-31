@@ -98,6 +98,12 @@ class ParseTitle(unittest.TestCase):
         self.assertIsNone(r.parse_steelman("Steelman by the Fire: Half an Hour at 3 AM"))
 
 
+class ParseFeed(unittest.TestCase):
+    def test_only_real_video_ids_get_in(self):
+        rows = [(v, "x", "2026-12-08T00:00:00+00:00") for v in ("../../index", "short", "-VuJgc1-b6g", "a/b/c/d/e/f")]
+        self.assertEqual([e["id"] for e in r.parse_feed(feed(rows))], ["-VuJgc1-b6g"])
+
+
 class Refresh(unittest.TestCase):
     def test_adds_new_episode_and_numbers_it(self):
         feeds = empty_feeds()

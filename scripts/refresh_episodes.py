@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHOWS_PATH = ROOT / "data" / "shows.json"
 ARCHIVE_PATH = ROOT / "data" / "episodes.json"
 
+VIDEO_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
 NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
 FEED_URL = "https://www.youtube.com/feeds/videos.xml?{kind}={id}"
 FEED_LIMIT = 15  # YouTube feeds list the newest 15 videos
@@ -81,6 +82,9 @@ def parse_feed(xml_bytes: bytes) -> list[dict]:
         published = (entry.findtext("a:published", default="", namespaces=NS) or "").strip()
         link = entry.find("a:link", NS)
         href = (link.get("href") if link is not None else "") or ""
+        if vid and not VIDEO_ID_RE.fullmatch(vid):
+            warn(f"skipped an entry whose video id is not one: {vid!r}")
+            continue
         if vid and published:
             out.append({
                 "id": vid,
