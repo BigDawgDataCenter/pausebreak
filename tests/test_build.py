@@ -228,11 +228,12 @@ class BuildTest(unittest.TestCase):
         """/privacy/ is a promise. Change how long something is kept, and the page changes with it."""
         crowd = (ROOT / "control" / "src" / "crowd.js").read_text(encoding="utf-8")
         self.assertIn("KEEP = { facts: DAY, refresh: 20 * HOUR, away: 90 * DAY, lookup: 30 * DAY, twitch: 365 * DAY, youtube: 30 * DAY, other: 90 * DAY }", crowd)
+        self.assertIn("GONE_TWITCH = 90 * DAY", crowd)     # what we took down
         self.assertIn("""EXPIRES = "kind != 'scam'";""", crowd)     # viewers and followers for sale: no end date
         out = self.built()
         privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
         for promise in ("one day at most", "gone once you haven't been here for a month",
-                        "until 90 days after you were last here", "Between shows he counts who chats, and nobody who only looks in.", "Messages held or taken down: 90 days", "a year if it's from Twitch, 30 days if it's from YouTube", "YouTube's own API Services", "https://policies.google.com/privacy", "Chat lines: 14 days.",
+                        "until 90 days after you were last here", "Between shows he counts who chats, and nobody who only looks in.", "Messages and comments held or taken down: 90 days, from YouTube 30.", "All of it stands in one log, day by day", "a year if it's from Twitch, 30 days if it's from YouTube", "YouTube's own API Services", "https://policies.google.com/privacy", "Chat lines: 14 days.",
                         "Ads for fake viewers or followers, and the account that posted them: no end date.",
                         "Type <b>!optout</b> in our chat", "Nobody gets to erase the proof", 'href="/redeem/#your-data"'):
             self.assertIn(promise, privacy)
