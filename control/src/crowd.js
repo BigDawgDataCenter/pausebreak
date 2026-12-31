@@ -15,6 +15,9 @@
 //                    words, the link, and the report goober wrote. A year, because an answer by email can take that long.
 //                    From YouTube 30 days, that's their rule for programs (developers.google.com/youtube/terms/developer-policies,
 //                    III.E.4), from anywhere else 90. The one thing that opting out doesn't take back.
+//   removed          every comment and chat line we took down on any of our pages, for the day by day log in Canis: who, when, the words,
+//                    why, and what was done. 90 days, YouTube 30, counted from when it went. Opting out empties the words, except proof.
+//   removed_days     how many of those there were on a day. Numbers only, nobody's name, ID or words. Kept.
 // Someone who opted out (ledger.js keeps that list) never gets a row in any of the others.
 import { cleanUser } from './ledger.js';
 
@@ -26,6 +29,11 @@ const PAUSE = HOUR; // a stream that dropped and is back within this is the same
 const PITCH = ['plug', 'scam', 'offsite', 'link']; // the kinds of ad goober reports (ads.py says how he sorts them)
 const DID = ['ban', 'timeout']; // what goober did about one of the cases. Anything else: it didn't work
 const CASES = ['swat', 'threat', 'hate', 'creepy', 'seller'];
+const GONE = ['swat', 'threat', 'hate', 'creepy', 'insult', 'brigade', 'ad', 'ai', 'politics', 'spam', 'door', 'other']; // why a line went. 'door': nobody new got in just then
+const HOW = ['ban', 'timeout', 'delete', 'hold', 'hide'];
+const GONE_TWITCH = 90 * DAY; // like goober's own log. A case stays longer, a line that was only taken down doesn't
+const OLD = 2 * DAY; // written so long before it went: that was a clean-up, not that day's trouble
+const A_DAY = 2000; // lines of one day that Canis gets to see. The numbers count them all
 const EXPIRES = "kind != 'scam'"; // scam = viewers and followers for sale, the one kind with no end date
 const FEW = 5; // a night's make-up (how old the accounts are...) is only written down for this many people
 
@@ -53,6 +61,15 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS cases (
      at INTEGER NOT NULL, user_id TEXT NOT NULL, site TEXT NOT NULL, page TEXT NOT NULL, kind TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL,
      link TEXT NOT NULL, text TEXT NOT NULL, report TEXT NOT NULL, did TEXT NOT NULL, PRIMARY KEY (at, user_id))`,
+  `CREATE TABLE IF NOT EXISTS removed (
+     site TEXT NOT NULL, at INTEGER NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, page TEXT NOT NULL, kind TEXT NOT NULL,
+     login TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, link TEXT NOT NULL, why TEXT NOT NULL, did TEXT NOT NULL,
+     secs INTEGER NOT NULL, hand INTEGER NOT NULL, wrote INTEGER NOT NULL, roughly INTEGER NOT NULL, proof INTEGER NOT NULL,
+     PRIMARY KEY (site, at, user_id))`,
+  `CREATE INDEX IF NOT EXISTS removed_day ON removed(day)`,
+  `CREATE TABLE IF NOT EXISTS removed_days (
+     day TEXT NOT NULL, site TEXT NOT NULL, page TEXT NOT NULL, kind TEXT NOT NULL, did TEXT NOT NULL, old INTEGER NOT NULL,
+     n INTEGER NOT NULL, PRIMARY KEY (day, site, page, kind, did, old))`,
   `CREATE TABLE IF NOT EXISTS nights (
      night TEXT PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER NOT NULL, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS minutes (at INTEGER PRIMARY KEY, night TEXT NOT NULL, v TEXT NOT NULL)`,
@@ -79,6 +96,7 @@ const linkTo = (site, v) => (new RegExp(`^https://(www\\.)?${SITES[site].replace
 const someone = (r, site) => (site === 'youtube' ? /^UC[\w-]{22}$/ : /^[\w.-]{1,64}$/).test(r.user_id || '')
   ? { user_id: r.user_id, login: /^[\w.-]{1,40}$/.test(r.login || '') ? r.login : '', display_name: str(r.display_name, 60) || r.user_id } : null;
 const keep = (site) => KEEP[site] || KEEP.other;
+const keepGone = (site) => (site === 'twitch' ? GONE_TWITCH : keep(site));
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const date = (v) => { const t = typeof v === 'number' ? Math.trunc(v) : Date.parse(v); return Number.isFinite(t) && t > 0 ? t : 0; }; // Twitch's text or our milliseconds
 const add = (into, more, size) => Array.from({ length: size }, (_, i) => {
@@ -96,6 +114,12 @@ const EASTERN = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York',
 // The Eastern date a show belongs to if it begins at this moment. One that begins before 4 AM is still last night's.
 export function nightOf(ms) {
   const p = Object.fromEntries(EASTERN.formatToParts(new Date(ms - 4 * HOUR)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+// The plain Eastern date, midnight to midnight: "Tuesday was a heavy troll comment day"
+export function dayOf(ms) {
+  const p = Object.fromEntries(EASTERN.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
 }
 
@@ -226,6 +250,7 @@ export class Crowd {
     for (const p of list(b.between, 2000)) this.person(p, at); // chatted while we were off air
     this.pitches(list(b.pitches, 300), t);
     for (const r of list(b.reports, 50)) this.case(r, t);
+    for (const r of list(b.removed, 200)) this.gone(r, t);
     for (const f of list(b.facts, 200)) this.fact(f, t);
     for (const o of list(b.owners, 200)) this.owner(o, t);
     if (id) this.ledger.set('crowd_batch', id);
@@ -361,6 +386,28 @@ export class Crowd {
     );
   }
 
+  // One line we took down, anywhere. They all get sent again whenever goober or the guard starts, so the same one changes nothing, and its time
+  // is counted from when it went, never from when we heard of it.
+  gone(r, t) {
+    const site = Object.hasOwn(SITES, r?.site ?? 'twitch') ? r?.site ?? 'twitch' : '';
+    const at = date(r?.at);
+    if (!site || at <= t - keepGone(site) || at > t + 60000 || !GONE.includes(r.kind) || !HOW.includes(r.did)) return;
+    const user_id = /^@?[\p{L}\p{M}\p{N}_.\u00b7-]{1,64}$/u.test(r.user_id || '') ? r.user_id : '';
+    if (!user_id || (site === 'twitch' && !ID_RE.test(user_id))) return;
+    const proof = r.proof === true ? 1 : 0;
+    const text = site === 'twitch' && !proof && this.ledger.isOut(user_id) ? '' : str(r.text, 500);
+    const login = /^[\w.-]{1,40}$/.test(r.login || '') ? r.login : '';
+    const wrote = date(r.wrote) <= at ? date(r.wrote) : 0;
+    this.db.run(
+      `INSERT INTO removed (site, at, user_id, day, page, kind, login, name, text, link, why, did, secs, hand, wrote, roughly, proof)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(site, at, user_id) DO UPDATE SET text = excluded.text, kind = excluded.kind, why = excluded.why, did = excluded.did, proof = excluded.proof
+       WHERE text != excluded.text OR kind != excluded.kind OR why != excluded.why OR did != excluded.did OR proof != excluded.proof`,
+      site, at, user_id, dayOf(at), str(r.page, 40) || 'PauseBreakTV', r.kind, login, str(r.display_name, 60) || login || user_id, text, linkTo(site, r.link),
+      str(r.why, 120), r.did, num(r.secs, 1e8), r.hand === true ? 1 : 0, wrote, wrote && r.roughly === true ? 1 : 0, proof,
+    );
+  }
+
   // Sold viewers and never said a normal word: on the list of ads, not on the leaderboard (ledger.js asks)
   sellers() {
     return this.db.all(
@@ -447,6 +494,7 @@ export class Crowd {
   // ---- leaving ----
   forget(user_id) {
     for (const table of ['crowd', 'facts', 'pitches', 'bots']) this.db.run(`DELETE FROM ${table} WHERE user_id = ?`, String(user_id));
+    this.db.run("UPDATE removed SET text = '' WHERE site = 'twitch' AND user_id = ? AND proof = 0", String(user_id)); // that a line went stays, like in goober's log
   }
 
   // Never a viewer: our own accounts, known bots (those lose their points too) and somebody who only came to sell.
@@ -479,6 +527,16 @@ export class Crowd {
     this.db.run(`DELETE FROM pitches WHERE ${EXPIRES} AND at <= ?`, t - KEEP.away);
     this.db.run('DELETE FROM bots WHERE last_seen <= ?', t - KEEP.away);
     for (const site of Object.keys(SITES)) this.db.run('DELETE FROM cases WHERE site = ? AND at <= ?', site, t - keep(site));
+    for (const site of Object.keys(SITES)) {
+      const old = t - keepGone(site);
+      if (!this.db.one('SELECT 1 AS x FROM removed WHERE site = ? AND at <= ?', site, old)) continue;
+      // the number outlives the line. Both or neither: nothing else runs between these two
+      this.db.run(
+        `INSERT INTO removed_days (day, site, page, kind, did, old, n)
+         SELECT day, site, page, kind, did, wrote > 0 AND at - wrote > ${OLD}, COUNT(*) FROM removed WHERE site = ? AND at <= ? GROUP BY 1, 2, 3, 4, 5, 6
+         ON CONFLICT(day, site, page, kind, did, old) DO UPDATE SET n = n + excluded.n`, site, old);
+      this.db.run('DELETE FROM removed WHERE site = ? AND at <= ?', site, old);
+    }
     this.db.run(`DELETE FROM facts WHERE user_id NOT IN (SELECT user_id FROM crowd UNION SELECT user_id FROM pitches UNION SELECT user_id FROM bots)`);
   }
 
@@ -492,11 +550,29 @@ export class Crowd {
       first(`SELECT MIN(at) AS at FROM pitches WHERE ${EXPIRES}`, KEEP.away),
       first('SELECT MIN(last_seen) AS at FROM bots', KEEP.away),
       ...Object.keys(SITES).map((site) => first(`SELECT MIN(at) AS at FROM cases WHERE site = '${site}'`, keep(site))),
+      ...Object.keys(SITES).map((site) => first(`SELECT MIN(at) AS at FROM removed WHERE site = '${site}'`, keepGone(site))),
     );
     return next === Infinity ? null : next;
   }
 
   // ---- reading ----
+  // Reports in Canis, day by day (GET /api/removed, same key as /api/crowd): how many lines went on each day, and with ?day=2026-12-30 that day's lines too
+  readRemoved(day = '') {
+    this.sweep();
+    const days = this.db.all(
+      `SELECT day, site, page, kind, did, old, SUM(n) AS n FROM (
+         SELECT day, site, page, kind, did, wrote > 0 AND at - wrote > ${OLD} AS old, COUNT(*) AS n FROM removed GROUP BY 1, 2, 3, 4, 5, 6
+         UNION ALL SELECT day, site, page, kind, did, old, n FROM removed_days)
+       GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY day DESC LIMIT 5000`,
+    ).map((r) => ({ ...r }));
+    const out = { ok: true, now: this.now(), today: dayOf(this.now()), days };
+    if (/^\d{4}-\d\d-\d\d$/.test(day)) {
+      out.day = day;
+      out.lines = this.db.all('SELECT * FROM removed WHERE day = ? ORDER BY at DESC LIMIT ?', day, A_DAY).map(({ proof, ...r }) => ({ ...r }));
+    }
+    return out;
+  }
+
   // Everything, for the Audience tab in Canis (GET /api/crowd, behind its own key)
   read(nights = 90, curves = 14) {
     this.sweep();

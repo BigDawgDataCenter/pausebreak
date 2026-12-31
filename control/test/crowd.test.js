@@ -25,7 +25,7 @@ function fresh(before) {
   const C = new Crowd(db, L, clock.now, ['pausebreaktv']);
   let n = 0;
   const send = (b) => C.report({ id: `b${++n}`, at: clock.now(), live: true, ...b });
-  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'cases', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
+  const everything = () => JSON.stringify(['crowd', 'facts', 'owners', 'nights', 'minutes', 'pitches', 'bots', 'cases', 'removed', 'removed_days', 'viewers', 'kv'].map((x) => db.all(`SELECT * FROM ${x}`)));
   return { L, C, db, clock, send, everything };
 }
 
@@ -469,6 +469,59 @@ test('opting out erases everything but that threat', () => {
   assert.deepEqual([r.people.length, r.pitches.length, r.reports.length], [0, 0, 1]);
   send({ reports: [{ ...swat, at: SHOW, text: 'the cops are on their way to your house' }] });
   assert.equal(C.read().reports.length, 2);
+});
+
+const line = { site: 'twitch', kind: 'insult', user_id: '999', login: 'meanie', display_name: 'Meanie', at: SHOW - 60000, text: 'you are trash', why: 'an insult', did: 'timeout', secs: 600 };
+const sum = (r) => r.days.reduce((n, d) => n + d.n, 0);
+
+test('what we took down, day by day: once each, with the day it went', () => {
+  const { C, send } = fresh();
+  const yt = { ...line, site: 'youtube', page: 'Some Clips', user_id: '@Lauren\u00e9-1', login: '', display_name: '', at: SHOW - 5000, did: 'delete', secs: 0, wrote: SHOW - 30 * DAY, roughly: true, link: 'https://www.youtube.com/watch?v=abc&lc=Ugx.1' };
+  const late = { ...line, at: Date.parse('2026-12-23T00:30:00-05:00') - DAY };
+  const batch = [line, yt, late, { ...line, at: 0 }, { ...line, at: SHOW + DAY }, { ...line, kind: 'constructor' }, { ...line, did: 'delete_failed' }, { ...line, user_id: '@x' }, { ...line, site: 'evil' }, { ...yt, user_id: '<b>' }, null];
+  send({ removed: batch });
+  send({ removed: batch });
+  const r = C.readRemoved('2026-12-22');
+  assert.equal(r.today, '2026-12-22');
+  assert.deepEqual(r.days.map((d) => [d.day, d.site, d.page, d.kind, d.did, d.old, d.n]), [
+    ['2026-12-22', 'twitch', 'PauseBreakTV', 'insult', 'timeout', 0, 2], ['2026-12-22', 'youtube', 'Some Clips', 'insult', 'delete', 1, 1]]);
+  assert.deepEqual(r.lines.map((l) => [l.at, l.name, l.text, l.wrote, l.roughly, l.link]), [
+    [yt.at, yt.user_id, 'you are trash', yt.wrote, 1, yt.link], [line.at, 'Meanie', 'you are trash', 0, 0, ''], [late.at, 'Meanie', 'you are trash', 0, 0, '']]);
+  assert.ok(!('proof' in r.lines[0]));
+  assert.equal(C.readRemoved().lines, undefined);
+  assert.deepEqual(C.readRemoved("' OR 1").lines, undefined);
+  assert.deepEqual(C.readRemoved('2026-12-21').lines, []);
+  assert.deepEqual(C.read().people, []); // it makes nobody a viewer
+});
+
+test('the words go on time, sent again or not, and the number stays', () => {
+  const { C, db, clock, send, everything } = fresh();
+  const all = [line, { ...line, at: SHOW - 1 }, { ...line, site: 'youtube', at: SHOW - 2 }, { ...line, site: 'instagram', at: SHOW - 3 }];
+  send({ removed: all });
+  assert.equal(C.due(), SHOW - 2 + 30 * DAY);
+  clock.tick(30 * DAY - 2);
+  send({ removed: all });
+  assert.deepEqual(C.readRemoved('2026-12-22').lines.map((l) => l.site), ['twitch', 'instagram', 'twitch']);
+  assert.equal(sum(C.readRemoved()), 4);
+  clock.tick(60 * DAY + 2);
+  send({ removed: all });
+  assert.deepEqual([C.readRemoved('2026-12-22').lines, sum(C.readRemoved())], [[], 4]);
+  assert.deepEqual([db.all('SELECT * FROM removed'), everything().includes('eanie'), everything().includes('999')], [[], false, false]);
+  assert.equal(C.due(), null);
+});
+
+test('opting out empties the words, not the fact, and proof stays', () => {
+  const { L, C, send } = fresh();
+  const hate = { ...line, at: SHOW - 1, kind: 'hate', text: 'the hate', proof: true };
+  const batch = [line, hate, { ...line, site: 'instagram', at: SHOW - 2 }];
+  send({ removed: batch });
+  L.optOut('999');
+  C.forget('999');
+  const words = () => C.readRemoved('2026-12-22').lines.map((l) => l.text);
+  assert.deepEqual(words(), ['the hate', 'you are trash', '']);
+  send({ removed: batch }); // from before goober heard of it
+  assert.deepEqual(words(), ['the hate', 'you are trash', '']);
+  assert.equal(sum(C.readRemoved()), 3);
 });
 
 test('known bots that sat in the room, and how long everything about ads and bots stays', () => {

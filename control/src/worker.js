@@ -15,6 +15,7 @@
 //           POST /api/bot/crowd  POST /api/bot/out {user_id, out}
 //           (Authorization: Bearer <BOT_KEY>)
 // Canis:    GET  /api/crowd   who watches, for the Audience tab  (Authorization: Bearer <its own key>)
+//           GET  /api/removed?day=2026-12-30   what we took down, day by day, for the Reports tab  (same key)
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
 import { Crowd } from './crowd.js';
@@ -504,6 +505,10 @@ export class Station extends DurableObject {
       if (p === '/api/crowd' && m === 'GET') {
         if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
         return this.json(request, this.crowd.read());
+      }
+      if (p === '/api/removed' && m === 'GET') {
+        if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
+        return this.json(request, this.crowd.readRemoved(url.searchParams.get('day') || ''));
       }
 
       if (p === '/api/docket' || p === '/api/docket/back') return this.docketCall(request, p, m);
