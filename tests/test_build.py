@@ -234,7 +234,7 @@ class BuildTest(unittest.TestCase):
         out = self.built()
         privacy = (out / "privacy" / "index.html").read_text(encoding="utf-8")
         for promise in ("one day at most", "gone once you haven't been here for a month",
-                        "until 90 days after you were last here", "Between shows he counts who chats, and nobody who only looks in.", "Messages and comments held or taken down: 90 days, from YouTube 30.", "All of it stands in one log, day by day", "a year if it's from Twitch, 30 days if it's from YouTube", "YouTube's own API Services", "https://policies.google.com/privacy", "Chat lines: 14 days.",
+                        "until 90 days after you were last here", "Between shows he counts who chats, and nobody who only looks in.", "Messages and comments held or taken down: 90 days, from YouTube 30.", "All of it stands in one log, day by day", "A person takes these by hand. No program collects them.", "a year if it's from Twitch, 30 days if it's from YouTube", "YouTube's own API Services", "https://policies.google.com/privacy", "Chat lines: 14 days.",
                         "Ads for fake viewers or followers, and the account that posted them: no end date.",
                         "Type <b>!optout</b> in our chat", "Nobody gets to erase the proof", 'href="/redeem/#your-data"'):
             self.assertIn(promise, privacy)
