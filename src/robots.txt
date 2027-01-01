@@ -1,17 +1,14 @@
 # Humans only: https://bigdaddydatacenter.com/rules/
-# Google Search and link previews may read these pages. Nothing else may.
+# Google Search may read these pages, and X may fetch a link preview. Nothing else may.
 User-agent: Googlebot
-User-agent: facebookexternalhit
 User-agent: Twitterbot
-User-agent: Discordbot
-User-agent: Slackbot
-User-agent: Slack-ImgProxy
-User-agent: TelegramBot
-User-agent: WhatsApp
-User-agent: LinkedInBot
-User-agent: redditbot
-User-agent: Pinterestbot
 Allow: /
+
+# Clips are posted through Meta, which has to be able to read these
+User-agent: facebookexternalhit
+Allow: /privacy
+Allow: /terms
+Disallow: /
 
 User-agent: *
 Disallow: /
