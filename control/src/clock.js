@@ -10,6 +10,7 @@ export const SITES = ['https://pausebreak.live', 'https://bigdaddydatacenter.com
 // Apple's Private Relay and Cloudflare's WARP: ordinary phones, and their address may stand for a whole region
 const RELAYS = [13335, 36183, 54113];
 const NOWHERE = /^(?:utc|gmt|zulu|universal|uct|greenwich|etc\/.*)$/i; // a browser that hides its zone says this; it is no place
+const MASK = 'Atlantic/Reykjavik'; // Firefox's and Tor Browser's privacy mode says Iceland, which has the same time as UTC all year
 
 // Minutes ahead of UTC right now, or null for a zone nobody knows
 export function ahead(zone, now) {
@@ -24,6 +25,7 @@ export function ahead(zone, now) {
 // true: the clocks fit. false: they don't. null: nothing to compare. Zones with the same time on the clock are the same.
 export function fits(theirs, place, now) {
   if (!place || RELAYS.includes(Number(place.asn))) return null;
+  if (theirs === MASK && place.timezone !== MASK) return null;
   const a = ahead(theirs, now);
   const b = ahead(place.timezone, now);
   return a === null || b === null ? null : a === b;

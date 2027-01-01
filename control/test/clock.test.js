@@ -21,6 +21,8 @@ test('zones count by what the clock shows that day', () => {
 test('Apple and Cloudflare relays, hidden zones and nonsense are not counted', () => {
   for (const asn of [13335, 36183, 54113]) assert.equal(fits('America/New_York', { ...montana, asn }, WINTER), null);
   for (const z of ['UTC', 'Etc/GMT+5', '', 'Mars/Base', '<script>', 'x'.repeat(200)]) assert.equal(fits(z, montana, WINTER), null, z);
+  assert.equal(fits('Atlantic/Reykjavik', montana, WINTER), null); // a privacy mode, not a trip to Iceland
+  assert.equal(fits('Atlantic/Reykjavik', { asn: 1, timezone: 'Atlantic/Reykjavik' }, WINTER), true);
   assert.equal(fits('America/New_York', undefined, WINTER), null);
   assert.equal(fits('America/New_York', { asn: 1 }, WINTER), null);
 });
