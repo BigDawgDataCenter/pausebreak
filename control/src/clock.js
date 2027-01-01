@@ -3,6 +3,8 @@
 //
 // What it keeps and for how long. The privacy page of every site that asks (src/privacy/index.html here) says the same: change all.
 //   clock   for each day: how many clocks fit and how many didn't. No address, no time zone, no site, no browser. Gone after 90 days.
+//   tell    for each day: how often each other tell showed, and how many visits had none (n0), one (n1), two (n2), three or more (n3).
+//           Just numbers: nothing says which visit had which. Gone after 90 days.
 const DAY = 86400000;
 export const KEEP = 90 * DAY;
 export const SITES = ['https://pausebreak.live', 'https://bigdaddydatacenter.com', 'https://coffeezoomer.com', 'https://sheriff.bigdaddydatacenter.com',
@@ -36,36 +38,86 @@ export class Clock {
     this.db = db;
     this.now = now;
     db.run('CREATE TABLE IF NOT EXISTS clock (day TEXT PRIMARY KEY, fit INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0)');
+    db.run('CREATE TABLE IF NOT EXISTS tell (day TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, name))');
   }
 
   day(at) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); }
 
-  count(fit) {
+  count(fit, names = []) {
     this.sweep();
-    this.db.run('INSERT INTO clock (day, fit, off) VALUES (?, ?, ?) ON CONFLICT (day) DO UPDATE SET fit = fit + excluded.fit, off = off + excluded.off',
+    for (const name of names || []) this.db.run('INSERT INTO tell (day, name, n) VALUES (?, ?, 1) ON CONFLICT (day, name) DO UPDATE SET n = n + 1', this.day(this.now()), name);
+    if (fit !== null) this.db.run('INSERT INTO clock (day, fit, off) VALUES (?, ?, ?) ON CONFLICT (day) DO UPDATE SET fit = fit + excluded.fit, off = off + excluded.off',
       this.day(this.now()), fit ? 1 : 0, fit ? 0 : 1);
   }
 
   read() {
     this.sweep();
-    return { ok: true, days: this.db.all('SELECT day, fit, off FROM clock ORDER BY day') };
+    const days = {};
+    const of = (day) => (days[day] = days[day] || { day, fit: 0, off: 0 });
+    for (const r of this.db.all('SELECT day, fit, off FROM clock')) Object.assign(of(r.day), { fit: r.fit, off: r.off });
+    for (const r of this.db.all('SELECT day, name, n FROM tell')) of(r.day)[r.name] = r.n;
+    return { ok: true, days: Object.values(days).sort((a, b) => (a.day < b.day ? -1 : 1)) };
   }
 
   // the alarm lets go of old days even when nobody comes by
   due() {
-    const first = this.db.one('SELECT MIN(day) AS day FROM clock')?.day;
+    const first = this.db.one('SELECT MIN(day) AS day FROM (SELECT day FROM clock UNION ALL SELECT day FROM tell)')?.day;
     return first ? Date.parse(`${first}T05:00:00Z`) + KEEP + DAY : null;
   }
-  sweep() { this.db.run('DELETE FROM clock WHERE day < ?', this.day(this.now() - KEEP)); }
+  sweep() {
+    const first = this.day(this.now() - KEEP);
+    this.db.run('DELETE FROM clock WHERE day < ?', first);
+    this.db.run('DELETE FROM tell WHERE day < ?', first);
+  }
 }
 
-// POST /api/clock: a page of ours says what zone the browser is in. Compared right here; only yes or no goes on to the station.
+// The other small tells (Tyler, Jan 1 2027: "Keep finding shit like that"). Each is true (it shows), false or null (can't be told).
+//   mask    the zone's name and the time on the clock disagree: something fakes the zone
+//   robot   the browser says itself that a program drives it
+//   phone   it calls itself an iPhone and isn't one. The page looks, because only the page can; an iPhone is never named here
+//   far     the connection takes as long to answer as a trip across an ocean, from a country with a Cloudflare building nearby. Cloudflare
+//           timed it while the page loaded; nobody is pinged. The weakest: satellites and bad phone signal look the same
+export const TELLS = ['mask', 'robot', 'phone', 'far'];
+export const FAR = 150; // ms. London to New York and back is about 75
+const NEAR = ['US', 'CA', 'GB', 'IE', 'NL', 'BE', 'DE', 'FR', 'ES', 'PT', 'IT', 'CH', 'AT', 'CZ', 'PL', 'SE', 'NO', 'DK', 'FI', 'JP', 'KR', 'SG', 'AU', 'NZ'];
+
+export function tells(said, place, now) {
+  const named = ahead(said.zone, now);
+  const took = Number(place?.clientTcpRtt || place?.clientQuicRtt || 0);
+  return {
+    mask: named === null || !Number.isInteger(said.ahead) ? null : Math.abs(named - said.ahead) > 1,
+    robot: typeof said.robot === 'boolean' ? said.robot : null,
+    phone: typeof said.fake === 'boolean' ? said.fake : null,
+    far: !place || RELAYS.includes(Number(place.asn)) || !NEAR.includes(place.country) || !(took > 0) ? null : took >= FAR,
+  };
+}
+
+// How many show at once. A faked zone sets off both the clock and the mask, so those two are one.
+export const together = (fit, t) => Number(fit === false || t.mask === true) + Number(t.robot === true) + Number(t.phone === true) + Number(t.far === true);
+
+// What the page sent: {"zone", "ahead", "robot", "fake"}. A page from before Jan 1 2027, 7 PM sends the zone alone.
+function read(text) {
+  if (!text.startsWith('{')) return { zone: text, old: true };
+  try {
+    const it = JSON.parse(text);
+    return it && typeof it === 'object' ? it : null;
+  } catch (e) { return null; }
+}
+
+// POST /api/clock: a page of ours says what its browser looks like. Compared right here; only yes or no goes on to the station.
 // The answer is always the same, so nobody learns from it what we saw.
 export async function clockCall(request, station, place = request.cf) {
   const done = new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
   if (request.method !== 'POST' || !SITES.includes((request.headers.get('origin') || '').replace('://www.', '://'))) return done;
-  const zone = (await request.text()).slice(0, 80);
-  const fit = fits(zone, place, Date.now());
-  if (fit !== null) await station.clock(fit);
+  const said = read((await request.text()).slice(0, 300));
+  if (!said) return done;
+  const now = Date.now();
+  const fit = fits(said.zone, place, now);
+  if (said.old) {
+    if (fit !== null) await station.clock(fit, null);
+    return done;
+  }
+  const t = tells(said, place, now);
+  await station.clock(fit, [...TELLS.filter((k) => t[k]), `n${Math.min(together(fit, t), 3)}`]);
   return done;
 }

@@ -2,7 +2,7 @@
 // One Durable Object ("station") holds everything in SQLite and the live sockets.
 //
 // Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status  /api/episodes
-//           POST /api/clock {time zone}            (our sites: does the clock fit the place? Counted by day, nothing else: clock.js)
+//           POST /api/clock {time zone}            (our sites: does the clock fit the place, and the other small tells? Counted by day, nothing else: clock.js)
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
 // /argue/:  GET  /api/docket {open}   POST /api/docket {argument, mine, theirs, name}   -> {no, key}
 //           POST /api/docket/back {no, key}           (the site's own pages only; closed until the owner opens it)
@@ -233,8 +233,8 @@ export class Station extends DurableObject {
   }
 
   // Called by the Worker itself (clock.js), never from outside
-  async clock(fit) {
-    this.clocks.count(!!fit);
+  async clock(fit, names) {
+    this.clocks.count(fit, names);
     await this.arm();
   }
 
