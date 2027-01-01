@@ -2,6 +2,7 @@
 // One Durable Object ("station") holds everything in SQLite and the live sockets.
 //
 // Public:   GET  /api/rewards  /api/leaderboard  /api/feed  /api/status  /api/episodes
+//           POST /api/clock {time zone}            (our sites: does the clock fit the place? Counted by day, nothing else: clock.js)
 //           GET  /ws/overlay                         (OBS overlay, read-only feed)
 // /argue/:  GET  /api/docket {open}   POST /api/docket {argument, mine, theirs, name}   -> {no, key}
 //           POST /api/docket/back {no, key}           (the site's own pages only; closed until the owner opens it)
@@ -15,11 +16,13 @@
 //           POST /api/bot/crowd  POST /api/bot/out {user_id, out}
 //           (Authorization: Bearer <BOT_KEY>)
 // Canis:    GET  /api/crowd   who watches, for the Audience tab  (Authorization: Bearer <its own key>)
+//           GET  /api/clocks  how many clocks fit, day by day, for the Gatekeeper tab  (same key)
 //           GET  /api/removed?day=2026-12-30   what we took down, day by day, for the Reports tab  (same key)
 import { DurableObject } from 'cloudflare:workers';
 import { Ledger, cleanUser } from './ledger.js';
 import { Crowd } from './crowd.js';
 import { Docket } from './docket.js';
+import { Clock, clockCall } from './clock.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 import { Episodes } from './episodes.js';
 import { inTime } from './patience.js';
@@ -30,7 +33,9 @@ export default {
     const inside = await door(request, env);
     if (inside instanceof Response) return inside;
     try {
-      return await env.STATION.get(env.STATION.idFromName('station')).fetch(inside);
+      const station = env.STATION.get(env.STATION.idFromName('station'));
+      if (new URL(request.url).pathname === '/api/clock') return await clockCall(inside, station, request.cf); // the door hands on a copy, and a copy may lose where it came from
+      return await station.fetch(inside);
     } catch (e) { // too busy, or out for the day: an answer our pages can read instead of Cloudflare's error page
       console.error('station', e && e.stack || e);
       return no(503, 'busy', { 'retry-after': '60' });
@@ -93,6 +98,7 @@ export class Station extends DurableObject {
     this.ledger = new Ledger(db);
     this.crowd = new Crowd(db, this.ledger, () => Date.now(), [env.CHANNEL_LOGIN || '', ...this.admins()]);
     this.docket = new Docket(db, this.ledger);
+    this.clocks = new Clock(db);
     this.episodes = new Episodes(this.ledger, {
       fetch: (url, init) => timed(url, init, 8000),
     });
@@ -212,7 +218,7 @@ export class Station extends DurableObject {
 
   // ---- letting go of things on time (crowd.js, docket.js and ledger.js say what goes when) ----
   async arm() {
-    const all = [this.crowd.due(), this.docket.due(), this.ledger.due()].filter((at) => at !== null);
+    const all = [this.crowd.due(), this.docket.due(), this.ledger.due(), this.clocks.due()].filter((at) => at !== null);
     if (!all.length) return;
     const due = Math.min(...all);
     const set = await this.ctx.storage.getAlarm();
@@ -222,6 +228,13 @@ export class Station extends DurableObject {
     this.crowd.sweep();
     this.docket.sweep();
     this.ledger.sweep();
+    this.clocks.sweep();
+    await this.arm();
+  }
+
+  // Called by the Worker itself (clock.js), never from outside
+  async clock(fit) {
+    this.clocks.count(!!fit);
     await this.arm();
   }
 
@@ -520,6 +533,10 @@ export class Station extends DurableObject {
       if (p === '/api/crowd' && m === 'GET') {
         if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
         return this.json(request, this.crowd.read());
+      }
+      if (p === '/api/clocks' && m === 'GET') {
+        if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
+        return this.json(request, this.clocks.read());
       }
       if (p === '/api/removed' && m === 'GET') {
         if (!(await this.readerOk(request))) return this.json(request, { ok: false, error: 'bad_key' }, 401);
