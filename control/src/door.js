@@ -6,7 +6,7 @@ export const OVERLAYS = 500;          // overlay sockets in all
 export const LOGINS = 2000;           // logins somebody started and didn't finish
 export const LOGIN_MS = 600000;       // how long one may take
 
-const no = (status, error, more = {}) => new Response(JSON.stringify({ ok: false, error }), {
+export const no = (status, error, more = {}) => new Response(JSON.stringify({ ok: false, error }), {
   // open to every page on purpose: there is nothing in it, and ours should be able to read why
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', ...more },
 });
@@ -24,18 +24,19 @@ export function visitor(request) {
 
 // goober and Canis count apart from the viewers, so a full house at one address never silences them.
 export function group(path) {
-  return path.startsWith('/api/bot/') || path === '/ws/bot' || path === '/api/crowd' ? 'staff'
+  return path.startsWith('/api/bot/') || ['/ws/bot', '/api/crowd', '/api/removed'].includes(path) ? 'staff'
     : path.startsWith('/api/docket') ? 'docket' : path.startsWith('/auth/') || path.startsWith('/ws/') ? 'slow' : 'open';
 }
 
 // The overlays are full: whose oldest one makes room? The address that has the most open, so a crowd from a few addresses
-// never locks out OBS, which has one. `tags` is one list of tags per open socket, oldest first. Returns its place in it.
+// never locks out OBS, which has one. `tags` is one list of tags per open socket, oldest first. Returns its place in it, or -1
+// when nobody has more than one: then the newcomer is the one who waits, because the oldest may well be OBS.
 export function makeRoom(tags) {
   const who = tags.map((t) => t.find((x) => x.startsWith('a:')) || '');
   const n = {};
   for (const w of who) n[w] = (n[w] || 0) + 1;
   const most = Math.max(...Object.values(n));
-  return who.findIndex((w) => n[w] === most);
+  return most > 1 ? who.findIndex((w) => n[w] === most) : -1;
 }
 
 // The whole body, or null when it is bigger than `max`. A body can come without saying how big it is.
