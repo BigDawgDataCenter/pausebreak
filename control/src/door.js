@@ -24,7 +24,7 @@ export function visitor(request) {
 
 // goober and Canis count apart from the viewers, so a full house at one address never silences them.
 export function group(path) {
-  return path.startsWith('/api/bot/') || ['/ws/bot', '/api/crowd', '/api/removed'].includes(path) ? 'staff'
+  return path.startsWith('/api/bot/') || ['/ws/bot', '/api/crowd', '/api/removed', '/api/clocks'].includes(path) ? 'staff'
     : path.startsWith('/api/docket') ? 'docket' : path.startsWith('/auth/') || path.startsWith('/ws/') ? 'slow' : 'open';
 }
 
