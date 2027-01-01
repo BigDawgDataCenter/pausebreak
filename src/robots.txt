@@ -1,4 +1,19 @@
-User-agent: *
+# Humans only: https://bigdaddydatacenter.com/rules/
+# Google Search and link previews may read these pages. Nothing else may.
+User-agent: Googlebot
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: Slack-ImgProxy
+User-agent: TelegramBot
+User-agent: WhatsApp
+User-agent: LinkedInBot
+User-agent: redditbot
+User-agent: Pinterestbot
 Allow: /
+
+User-agent: *
+Disallow: /
 
 Sitemap: https://pausebreak.live/sitemap.xml
