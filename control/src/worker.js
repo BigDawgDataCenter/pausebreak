@@ -23,14 +23,18 @@ import { Docket } from './docket.js';
 import { publicRewards, lineOf, inSeason, stockingLine, BY_ID, REWARDS } from './rewards.js';
 import { Episodes } from './episodes.js';
 import { inTime } from './patience.js';
-import { door, visitor, makeRoom, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
+import { door, no, visitor, makeRoom, PER_ADDRESS, OVERLAYS, LOGINS, LOGIN_MS } from './door.js';
 
 export default {
   async fetch(request, env) {
     const inside = await door(request, env);
     if (inside instanceof Response) return inside;
-    const stub = env.STATION.get(env.STATION.idFromName('station'));
-    return stub.fetch(inside);
+    try {
+      return await env.STATION.get(env.STATION.idFromName('station')).fetch(inside);
+    } catch (e) { // too busy, or out for the day: an answer our pages can read instead of Cloudflare's error page
+      console.error('station', e && e.stack || e);
+      return no(503, 'busy', { 'retry-after': '60' });
+    }
   },
 };
 
@@ -297,7 +301,11 @@ export class Station extends DurableObject {
     if (tag === 'overlay') {
       tags = await this.overlayTags(request);
       const open = this.ctx.getWebSockets('overlay').filter((ws) => ws.readyState === 1);
-      if (open.length >= OVERLAYS) try { open[makeRoom(open.map((ws) => this.ctx.getTags(ws)))].close(1013, 'full house'); } catch (e) { /* gone */ }
+      if (open.length >= OVERLAYS) {
+        const leaves = open[makeRoom(open.map((ws) => this.ctx.getTags(ws)))];
+        if (!leaves) return no(503, 'full_house', { 'retry-after': '60' });
+        try { leaves.close(1013, 'full house'); } catch (e) { /* gone */ }
+      }
     }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], tags);
@@ -357,6 +365,23 @@ export class Station extends DurableObject {
     return Response.redirect(`${this.idUrl}/oauth2/authorize?${q}`, 302);
   }
 
+  // Who just said yes at Twitch, or nothing when Twitch says no. Throws when it can't be reached.
+  async twitchUser(form) {
+    const tr = await timed(`${this.idUrl}/oauth2/token`, { method: 'POST', body: new URLSearchParams(form) }, 10000);
+    if (!tr.ok) return null;
+    const { access_token } = await tr.json();
+    try {
+      const ur = await timed(`${this.helixUrl}/helix/users`, {
+        headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${access_token}` },
+      });
+      return ur.ok ? (await ur.json()).data?.[0] : null;
+    } finally { // we only needed who you are: hand the Twitch token straight back
+      this.ctx.waitUntil(fetch(`${this.idUrl}/oauth2/revoke`, {
+        method: 'POST', body: new URLSearchParams({ client_id: this.env.TWITCH_CLIENT_ID, token: access_token }),
+      }).catch(() => {}));
+    }
+  }
+
   async callback(request, url) {
     const state = url.searchParams.get('state') || '';
     const saved = /^[0-9a-f]{32}$/.test(state) ? this.ledger.get(`oauth:${state}`) : null;
@@ -374,18 +399,8 @@ export class Station extends DurableObject {
       grant_type: 'authorization_code', redirect_uri: `${url.origin}/auth/callback`,
     };
     if (this.env.TWITCH_CLIENT_SECRET) form.client_secret = this.env.TWITCH_CLIENT_SECRET; // only for a Confidential app
-    const tr = await timed(`${this.idUrl}/oauth2/token`, { method: 'POST', body: new URLSearchParams(form) }, 10000);
-    if (!tr.ok) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
-    const { access_token } = await tr.json();
-    const ur = await timed(`${this.helixUrl}/helix/users`, {
-      headers: { 'Client-Id': this.env.TWITCH_CLIENT_ID, Authorization: `Bearer ${access_token}` },
-    });
-    // we only needed who you are: hand the Twitch token straight back
-    this.ctx.waitUntil(fetch(`${this.idUrl}/oauth2/revoke`, {
-      method: 'POST', body: new URLSearchParams({ client_id: this.env.TWITCH_CLIENT_ID, token: access_token }),
-    }).catch(() => {}));
-    if (!ur.ok) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
-    const d = (await ur.json()).data?.[0];
+    let d;
+    try { d = await this.twitchUser(form); } catch (e) { console.error('login', e && e.stack || e); } // Twitch is slow or down
     const u = cleanUser({ user_id: d?.id, login: d?.login, display_name: d?.display_name });
     if (!u) return Response.redirect(`${saved.ret}#pb_error=twitch`, 302);
     if (!this.ledger.isOut(u.user_id)) this.ledger.touch(u);

@@ -55,6 +55,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pitches (
      at INTEGER NOT NULL, user_id TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
      text TEXT NOT NULL, did TEXT NOT NULL, said INTEGER NOT NULL DEFAULT 0, age TEXT NOT NULL DEFAULT '', PRIMARY KEY (at, user_id))`,
+  `CREATE INDEX IF NOT EXISTS pitches_sellers ON pitches(user_id) WHERE kind = 'scam'`, // the board asks for these every time it is drawn
   `CREATE TABLE IF NOT EXISTS bots (
      user_id TEXT PRIMARY KEY, login TEXT NOT NULL, name TEXT NOT NULL, first_seen INTEGER NOT NULL,
      last_seen INTEGER NOT NULL, nights INTEGER NOT NULL DEFAULT 0, night TEXT, minutes INTEGER NOT NULL DEFAULT 0)`,

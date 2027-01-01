@@ -94,6 +94,11 @@ export class Ledger {
     this.db.run('UPDATE viewers SET points = points + ?, lifetime = lifetime + MAX(?, 0) WHERE user_id = ?', n, n, user_id);
   }
 
+  // Points for being there, and when: one write instead of two. `column` is last_chat or last_present, never anybody's words.
+  earn(user_id, column, t, n) {
+    this.db.run(`UPDATE viewers SET ${column} = ?, points = points + ?, lifetime = lifetime + ? WHERE user_id = ?`, t, n, n, user_id);
+  }
+
   // The Christmas stocking (rewards.js). Returns the points it held, 0 when they had it already or it isn't Christmas.
   stocking(user_id) {
     if (!inSeason(STOCKING, this.now()) || this.get(`stocking:${user_id}`) || this.had(user_id)?.stocking) return 0;
@@ -130,15 +135,13 @@ export class Ledger {
       const row = this.touch(u);
       if (!live) continue;
       if (e.kind === 'chat' && t - row.last_chat >= EARN.chatEveryS * 1000) {
-        this.db.run('UPDATE viewers SET last_chat = ? WHERE user_id = ?', t, u.user_id);
-        this.add(u.user_id, EARN.chat);
+        this.earn(u.user_id, 'last_chat', t, EARN.chat);
         given += EARN.chat;
         const gift = this.stocking(u.user_id);
         given += gift;
         if (gift) onStocking(u.display_name);
       } else if (e.kind === 'present' && t - row.last_present >= EARN.presentEveryS * 1000) {
-        this.db.run('UPDATE viewers SET last_present = ? WHERE user_id = ?', t, u.user_id);
-        this.add(u.user_id, EARN.present);
+        this.earn(u.user_id, 'last_present', t, EARN.present);
         given += EARN.present;
       }
     }

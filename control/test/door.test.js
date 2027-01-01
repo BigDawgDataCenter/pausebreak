@@ -20,7 +20,7 @@ test('too many calls from one address stop at the door, and the staff counts apa
   assert.equal(r.status, 429);
   assert.ok(await door(from('203.0.113.9', '/api/bot/activity'), env) instanceof Request);
   assert.deepEqual(seen, ['open:203.0.113.9', 'staff:203.0.113.9']);
-  assert.deepEqual(['/auth/login', '/ws/overlay', '/ws/bot', '/api/crowd', '/api/rewards', '/api/docket/back'].map(group), ['slow', 'slow', 'staff', 'staff', 'open', 'docket']);
+  assert.deepEqual(['/auth/login', '/ws/overlay', '/ws/bot', '/api/removed', '/api/crowd', '/api/rewards', '/api/docket/back'].map(group), ['slow', 'slow', 'staff', 'staff', 'staff', 'open', 'docket']);
   assert.ok(await door(from('1.2.3.4'), { OPEN_LIMIT: { limit: async () => { throw new Error('down'); } } }) instanceof Request);
 });
 
@@ -49,4 +49,5 @@ test('unfinished logins go after ten minutes and never pile up', () => {
 
 test('a full house makes room at the address that has the most open, never at OBS', () => {
   assert.equal(makeRoom([['overlay', 'a:obs'], ['overlay', 'a:x'], ['overlay', 'a:y'], ['overlay', 'a:x']]), 1);
+  assert.equal(makeRoom([['overlay', 'a:obs'], ['overlay', 'a:x'], ['overlay', 'a:y']]), -1); // a crowd from as many addresses: nobody leaves
 });
