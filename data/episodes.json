@@ -1,6 +1,8 @@
 {
- "updated": "2026-12-31T23:05:02Z",
+ "updated": "2027-01-01T23:05:02Z",
  "episodes": [
+  {"id": "8JPgBdkgit0", "show": "home_planet", "ep": 7, "title": "Hello, Mother. No.", "published": "2027-01-01T23:00:28Z"},
+  {"id": "cjJd6lvCC2Q", "show": "source", "ep": 7, "title": "I checked. Twice.", "published": "2027-01-01T23:00:08Z"},
   {"id": "Fp-78ozIe2c", "show": "dead_air", "ep": 7, "title": "You can't kill a sound", "published": "2026-12-31T23:00:36Z"},
   {"id": "PKWFVAk2oT4", "show": "small_correction", "ep": 7, "title": "Small guess, kindly", "published": "2026-12-31T23:00:09Z"},
   {"id": "ZDoamlaLgUI", "show": "top10", "ep": 7, "title": "So we both understand", "published": "2026-12-30T23:00:24Z"},
