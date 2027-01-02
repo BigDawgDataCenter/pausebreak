@@ -11,77 +11,15 @@
   },
   "board": [
     {
-      "from": "2026-12-28",
-      "to": "2026-12-28",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "mug",
-      "title": "Mug Network Ep 6",
-      "note": "Report to the Home Planet.",
-      "shows": [
-        "home_planet"
-      ]
-    },
-    {
-      "from": "2026-12-28",
-      "to": "2026-12-28",
-      "time": "20:00",
-      "minutes": 14,
-      "where": "Twitch",
-      "href": "twitch",
-      "title": "Steelman Ep 2",
-      "note": "The premiere. Cups, beds, and do they know we love them.",
-      "line": "Three arguments about your pets, at three in the morning. Barb keeps order. Mostly. It is pre-recorded, so Twitch labels it [Rerun].",
-      "rundown": [
-        {
-          "at": 0,
-          "seg": "Please stand by",
-          "src": "GFX",
-          "note": "Five minutes on the studio's new security camera. It has opinions."
-        },
-        {
-          "at": 5,
-          "seg": "Previously on Steelman",
-          "src": "VTR",
-          "note": "Twenty seconds, in case you slept."
-        },
-        {
-          "at": 6,
-          "seg": "Steelman Ep 2",
-          "src": "VTR",
-          "note": "Cups, beds, and do they know we love them. First time anywhere."
-        },
-        {
-          "at": 12,
-          "seg": "The score",
-          "src": "GFX",
-          "note": "Who won the night. Then the camera stays on."
-        }
-      ]
-    },
-    {
-      "from": "2026-12-29",
-      "to": "2026-12-29",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "mug",
-      "title": "Mug Network Ep 6",
-      "note": "Ten Seconds and Grounds for Debate.",
-      "shows": [
-        "ten_seconds",
-        "gfd"
-      ]
-    },
-    {
-      "from": "2026-12-29",
+      "from": "2027-01-02",
       "to": "2027-01-03",
       "time": "20:00",
-      "minutes": 23,
+      "minutes": 24,
       "where": "Twitch",
       "href": "twitch",
       "title": "Encore week",
-      "note": "Steelman Ep 2 again, then Ep 1, then three Happy Accidents cartoons.",
-      "line": "Both Steelman episodes, then three Happy Accidents cartoons, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
+      "note": "Steelman Ep 2 again, then Ep 1, then four Happy Accidents cartoons. One of them is new.",
+      "line": "Both Steelman episodes, then four Happy Accidents cartoons, one of them new, every night through Sunday. It is pre-recorded, so Twitch labels it [Rerun].",
       "rundown": [
         {
           "at": 0,
@@ -105,53 +43,14 @@
           "at": 19,
           "seg": "Happy Accidents",
           "src": "VTR",
-          "note": "The Cloud That Forgot How to Rain, The Level Path Dips, then The Night a Reindeer Climbed a Dropped Stitch."
+          "note": "The Cloud That Forgot How to Rain, The Level Path Dips, The Night a Reindeer Climbed a Dropped Stitch, and the new one: The Tree That Leaned."
         },
         {
-          "at": 22,
+          "at": 23,
           "seg": "Sign-off",
           "src": "GFX",
           "note": "Thanks for watching."
         }
-      ]
-    },
-    {
-      "from": "2026-12-30",
-      "to": "2026-12-30",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "mug",
-      "title": "Mug Network Ep 7",
-      "note": "Weekly Top 10 and The Morning Brew.",
-      "shows": [
-        "top10",
-        "morning_brew"
-      ]
-    },
-    {
-      "from": "2026-12-31",
-      "to": "2026-12-31",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "mug",
-      "title": "Mug Network Ep 7",
-      "note": "Small Correction and Dead Air.",
-      "shows": [
-        "small_correction",
-        "dead_air"
-      ]
-    },
-    {
-      "from": "2027-01-01",
-      "to": "2027-01-01",
-      "time": "18:00",
-      "where": "YouTube",
-      "href": "mug",
-      "title": "Mug Network Ep 7",
-      "note": "Source? and Report to the Home Planet.",
-      "shows": [
-        "source",
-        "home_planet"
       ]
     },
     {
